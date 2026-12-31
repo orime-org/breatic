@@ -1,5 +1,5 @@
 diff --git a/src/lib.js b/src/lib.js
-index 3f484971b5daae6d81b17afb01e238b170d0b03b..334e9e7435a6f26cb85a412782970207be04cb44 100644
+index 3f484971b5daae6d81b17afb01e238b170d0b03b..3eba8111c820884dced9ff8e702a8ca973665734 100644
 --- a/src/lib.js
 +++ b/src/lib.js
 @@ -26,7 +26,21 @@ const updateMetas = () => {
@@ -26,7 +26,7 @@ index 3f484971b5daae6d81b17afb01e238b170d0b03b..334e9e7435a6f26cb85a412782970207
          tr.setMeta(key, val)
        })
 diff --git a/src/plugins/sync-plugin.js b/src/plugins/sync-plugin.js
-index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6e237fe35 100644
+index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..22009e22201f72bcfc2df2a9b389c81e57e1665f 100644
 --- a/src/plugins/sync-plugin.js
 +++ b/src/plugins/sync-plugin.js
 @@ -4,7 +4,7 @@
@@ -38,7 +38,32 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6
  import * as math from 'lib0/math'
  import * as object from 'lib0/object'
  import * as set from 'lib0/set'
-@@ -257,7 +257,37 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+@@ -131,6 +131,7 @@ export const ySyncPlugin = (yXmlFragment, {
+           isChangeOrigin: false,
+           isUndoRedoOperation: false,
+           addToHistory: true,
++          moved: null,
+           colors,
+           colorMapping,
+           permanentUserData
+@@ -145,6 +146,8 @@ export const ySyncPlugin = (yXmlFragment, {
+           }
+         }
+         pluginState.addToHistory = tr.getMeta('addToHistory') !== false
++        // PATCH (inner#2487): the ids a move says it moved, kept through what plugins append to it.
++        pluginState.moved = tr.getMeta('moved') || (tr.getMeta('appendedTransaction') ? pluginState.moved : null)
+         // always set isChangeOrigin. If undefined, this is not change origin.
+         pluginState.isChangeOrigin = change !== undefined &&
+           !!change.isChangeOrigin
+@@ -226,6 +229,7 @@ export const ySyncPlugin = (yXmlFragment, {
+               binding.mux(() => {
+                 /** @type {Y.Doc} */ (pluginState.doc).transact((tr) => {
+                   tr.meta.set('addToHistory', pluginState.addToHistory)
++                  binding.moved = pluginState.moved
+                   binding._prosemirrorChanged(view.state.doc)
+                 }, ySyncPluginKey)
+               })
+@@ -257,7 +261,37 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
          relSel.anchor,
          binding.mapping
        )
@@ -77,7 +102,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6
      } else {
        const anchor = relativePositionToAbsolutePosition(
          binding.doc,
-@@ -272,8 +302,24 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+@@ -272,8 +306,24 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
          binding.mapping
        )
        if (anchor !== null && head !== null) {
@@ -104,7 +129,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6
        }
      }
    }
-@@ -283,19 +329,31 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
+@@ -283,19 +333,31 @@ const restoreRelativeSelection = (tr, relSel, binding) => {
   * @param {ProsemirrorBinding} pmbinding
   * @param {import('prosemirror-state').EditorState} state
   */
@@ -149,7 +174,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6
  
  /**
   * Binding for prosemirror.
-@@ -730,6 +788,161 @@ export const createNodeFromYElement = (
+@@ -730,6 +792,161 @@ export const createNodeFromYElement = (
    prevSnapshot,
    computeYChange
  ) => {
@@ -311,7 +336,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6
    const children = []
    /**
     * @param {Y.XmlElement | Y.XmlText} type
-@@ -1109,7 +1322,25 @@ export const attributesToMarks = (attrs, schema) => {
+@@ -1109,7 +1326,25 @@ export const attributesToMarks = (attrs, schema) => {
    const marks = []
    for (const markName in attrs) {
      // remove hashes if necessary
@@ -338,7 +363,7 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6
    }
    return marks
  }
-@@ -1121,6 +1352,11 @@ export const attributesToMarks = (attrs, schema) => {
+@@ -1121,6 +1356,11 @@ export const attributesToMarks = (attrs, schema) => {
  const marksToAttributes = (marks, meta) => {
    const pattrs = {}
    marks.forEach((mark) => {
@@ -350,3 +375,122 @@ index dccfb76918c8c70fe5a5b12372cdabcc9d8c58dd..dbf105fcbc04dd73722c6feca638aae6
      if (mark.type.name !== 'ychange') {
        const isOverlapping = map.setIfUndefined(meta.isOMark, mark.type, () => !mark.type.excludes(mark.type))
        pattrs[isOverlapping ? `${mark.type.name}--${utils.hashOfJSON(mark.toJSON())}` : mark.type.name] = mark.attrs
+@@ -1129,6 +1369,91 @@ const marksToAttributes = (marks, meta) => {
+   return pattrs
+ }
+ 
++/**
++ * PATCH (inner#2487): what tells a child from the ones beside it: the id of a block.
++ *
++ * @param {any} child A child as Yjs or as ProseMirror has it.
++ * @param {any} schema
++ * @returns {any} The id, or undefined for one that cannot be told apart.
++ */
++const childId = (child, schema) => {
++  if (child instanceof Array || child instanceof Y.XmlText) return undefined
++  const isY = child instanceof Y.XmlElement
++  const type = isY ? schema.nodes[child.nodeName] : child.type
++  return type === undefined || type.isInline ? undefined : ((isY ? child.getAttribute('id') : child.attrs.id) ?? undefined)
++}
++
++/**
++ * PATCH (inner#2487): bring children that can be told apart in line one by one. Each stays the element it is, and one that moved is
++ * taken out where it was and put in where it is. Written over into one another, as below, what a peer typed in one ends up in
++ * another; replaced all, it is lost in those that never moved.
++ *
++ * @param {any} y
++ * @param {Y.XmlFragment} yDomFragment
++ * @param {Array<any>} yPart The children as they are, without those that match at either end.
++ * @param {Array<any>} pPart The children as they are to be, likewise.
++ * @param {number} left How many match ahead of them.
++ * @param {any} schema
++ * @param {any} meta
++ * @returns {boolean} False when they cannot be told apart.
++ */
++const updateChildrenById = (y, yDomFragment, yPart, pPart, left, schema, meta) => {
++  const yIds = yPart.map(child => childId(child, schema))
++  const pIds = pPart.map(child => childId(child, schema))
++  if (yIds.concat(pIds).includes(undefined) || yIds.length === 0 || pIds.length === 0) return false
++  const at = new Map(yIds.map((id, i) => [id, i]))
++  /** @type {Map<number, number>} Where each child was, by where it is to be. */
++  const from = new Map()
++  /** @type {Map<number, number>} The other way round. */
++  const to = new Map()
++  pIds.forEach((id, j) => {
++    const i = at.get(id)
++    if (i !== undefined && !to.has(i) && matchNodeName(yPart[i], pPart[j])) {
++      from.set(j, i)
++      to.set(i, j)
++    }
++  })
++  // Splitting a block at its very start gives its id to a new one ahead, and all it holds to one with a new id. It stays the element
++  // it is: whoever is typing in it goes on there.
++  for (const [j, i] of [...from]) {
++    const next = pPart[j + 1]
++    if (
++      next && !from.has(j + 1) && matchNodeName(yPart[i], next) && next.textContent !== '' &&
++      pPart[j].textContent === '' && equalYTypePNode(yPart[i].get(0), next.child(0))
++    ) {
++      from.delete(j)
++      from.set(j + 1, i)
++      to.set(i, j + 1)
++    }
++  }
++  // Two orders alone do not say which child moved past which, so a move names them; the others stay the elements they are.
++  const moves = id => (meta.moved || []).includes(id)
++  let i = 0
++  let j = 0
++  while (i < yPart.length || j < pPart.length) {
++    const [goes, came] = [to.get(i), from.get(j)]
++    const goesFirst = moves(yIds[i]) === moves(pIds[j]) ? goes - j > came - i : moves(yIds[i])
++    const both = i < yPart.length && j < pPart.length
++    if (both && goes === j) {
++      updateYFragment(y, yPart[i], pPart[j], meta)
++      left += 1
++      i += 1
++      j += 1
++    } else if (i < yPart.length && (!both || goes === undefined || (came !== undefined && goesFirst))) {
++      from.delete(goes)
++      meta.mapping.delete(yPart[i])
++      yDomFragment.delete(left, 1)
++      i += 1
++    } else {
++      to.delete(came)
++      yDomFragment.insert(left, [createTypeFromTextOrElementNode(pPart[j], meta)])
++      left += 1
++      j += 1
++    }
++  }
++  return true
++}
++
+ /**
+  * Update a yDom node by syncing the current content of the prosemirror node.
+  *
+@@ -1205,6 +1530,11 @@ export const updateYFragment = (y, yDomFragment, pNode, meta) => {
+     }
+   }
+   y.transact(() => {
++    if (
++      updateChildrenById(
++        y, yDomFragment, yChildren.slice(left, yChildCnt - right), pChildren.slice(left, pChildCnt - right), left, pNode.type.schema, meta
++      )
++    ) return
+     // try to compare and update
+     while (yChildCnt - left - right > 0 && pChildCnt - left - right > 0) {
+       const leftY = yChildren[left]
+@@ -1267,10 +1597,12 @@ export const updateYFragment = (y, yDomFragment, pNode, meta) => {
+           right += 1
+         } else {
+           meta.mapping.delete(yDomFragment.get(left))
+-          yDomFragment.delete(left, 1)
+-          yDomFragment.insert(left, [
++          // PATCH (inner#2487): put it in behind the one it takes the place of. Ahead of that one, an undo brings the old one back
++          // behind what a peer has put after the new one since: a block's list ahead of its words, which no document may hold.
++          yDomFragment.insert(left + 1, [
+             createTypeFromTextOrElementNode(leftP, meta)
+           ])
++          yDomFragment.delete(left, 1)
+           left += 1
+         }
+       }

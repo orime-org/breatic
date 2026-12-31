@@ -1656,7 +1656,7 @@ describe('Timeline edit session undo of the frame preset (breatic#1502)', () => 
     expect(session.getSnapshot()).toMatchObject({ canRedo: false });
   });
 
-  it('goes back to the peer\'s preset and then to the one before mine, when I set B, the peer C and I D', () => {
+  it('goes back to the peer\'s preset and stays there, when I set B, the peer C and I D', () => {
     const { mine, peer, session } = pair();
     session.edit(setFrame('9:16'));
     expect(applyTimelineEdit(peer, setFrame('1:1'), Symbol('peer'))).toMatchObject({ ok: true });
@@ -1664,7 +1664,7 @@ describe('Timeline edit session undo of the frame preset (breatic#1502)', () => 
     session.undo();
     for (const doc of [mine, peer]) expect(readTimelineDocument(doc).settings).toEqual(frameOf('1:1'));
     session.undo();
-    for (const doc of [mine, peer]) expect(readTimelineDocument(doc).settings).toEqual(frameOf('16:9'));
+    for (const doc of [mine, peer]) expect(readTimelineDocument(doc).settings).toEqual(frameOf('1:1'));
   });
 
   it('converges on one preset when two users set different presets at once', () => {

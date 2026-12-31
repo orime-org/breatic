@@ -75,7 +75,7 @@ describe('a read of Spaces a message draws (inner#2258)', () => {
       const view = toChatMessage(reply([request('req-1', 'output-available', { output })]));
 
       expect(view.toolCalls?.[0]).toMatchObject({ status: 'success' });
-      expect(view.failureLines).toBeUndefined();
+      expect(view.stepLines).toBeUndefined();
     }
   });
 
@@ -115,7 +115,7 @@ describe('a request the model sent wrong', () => {
       ]),
     );
 
-    expect(view.failureLines).toEqual([{ step: { key: 'chat.tool.step.requestSpace' }, reason: FAILURE_LINES.ourFault, count: 1 }]);
+    expect(view.stepLines).toEqual([{ step: { key: 'chat.tool.step.requestSpace' }, reason: FAILURE_LINES.ourFault, count: 1 }]);
   });
 });
 

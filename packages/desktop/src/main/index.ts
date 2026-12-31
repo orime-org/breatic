@@ -22,6 +22,7 @@ import { BUILD } from "@desktop/main/build-info.js";
 import { appImageDesktopEntry, findDeepLink } from "@desktop/main/deep-link.js";
 import { createDownloads, downloadIpcHandlers, type DockWindow, type Downloads } from "@desktop/main/downloads.js";
 import { desktopSentryOptions, keepsIntegration, scrubBreadcrumb, scrubEvent } from "@desktop/main/error-monitoring.js";
+import { startLocalAgents, type LocalAgents } from "@desktop/main/local-agents/client.js";
 import { createLogger } from "@desktop/main/logger.js";
 import { buildDockMenuTemplate, buildMenuTemplate } from "@desktop/main/menu.js";
 import { appCommandDirection, decideNavigation, decideWindowOpen, stepHistory } from "@desktop/main/navigation.js";
@@ -102,6 +103,8 @@ let firstShown = false;
 const stayListeners = new Map<WebContents, () => void>();
 /** This run's downloads; set in start(), once the server is known. */
 let downloads: Downloads | null = null;
+/** The local Agents of this computer; set in start(). */
+let localAgents: LocalAgents | null = null;
 /** Asks before a quit would cancel running downloads (design 7.3.1). */
 const quitGuard = createQuitGuard({ platform: process.platform, running: () => downloads?.running() ?? 0, ask: askToQuitWithDownloads });
 /** A packaged build with an update feed: electron-builder wrote app-update.yml beside the app. */
@@ -139,12 +142,14 @@ app.on("activate", () => showSomeWindow());
 
 // On Windows and Linux closing the last window ends the app (File > Quit ends it through app.quit()
 // without this event); during Restart now the updater quits instead.
-app.on("window-all-closed", () => {
-  if (updates.isRestarting()) return;
-  if (process.platform !== "darwin") app.quit();
-});
+app.on("window-all-closed", lastWindowClosed);
 
-app.on("before-quit", (event) => quitGuard.beforeQuit(event, () => app.quit()));
+app.on("will-quit", () => localAgents?.end());
+
+app.on("before-quit", (event) => {
+  quitGuard.beforeQuit(event, () => app.quit());
+  if (!event.defaultPrevented) localAgents?.quitting(true);
+});
 
 app.on("web-contents-created", (_event, contents) => attachPolicies(contents));
 
@@ -181,6 +186,12 @@ function start(): void {
   const tracked = downloads;
   session.defaultSession.on("will-download", (_event, item) => tracked.track(item));
   registerIpc(tracked);
+  localAgents = startLocalAgents({
+    brand: BRAND, serverOrigin, fromServer,
+    webPreferences: APP_WEB_PREFERENCES,
+    appWindows: () => appWindows.filter((window) => !window.isDestroyed()),
+    log: (err, what) => logger.error({ err }, what),
+  });
   buildMenu();
   openSplash();
   updates.start();
@@ -200,6 +211,11 @@ function start(): void {
   const link = queuedLink ?? findDeepLink(process.argv, BRAND.scheme);
   queuedLink = null;
   if (link) handleLink(link);
+}
+
+/** End the app with its last window, except on macOS and while Restart now goes on. */
+function lastWindowClosed(): void {
+  if (!updates.isRestarting() && process.platform !== "darwin") app.quit();
 }
 
 /** Register the build's scheme for this executable; an AppImage also writes its own desktop entry. */
@@ -361,6 +377,8 @@ function track(window: BrowserWindow): LoadTracker {
     tracker.closed();
     loads.delete(id);
     appWindows = appWindows.filter((other) => other !== window);
+    // The hidden page of local Agents is a window too, and would keep the app from hearing that all are closed.
+    if (appWindows.length === 0) lastWindowClosed();
   });
   contents.on("did-start-navigation", (details) => tracker.navigationStarted(details));
   contents.on("did-fail-provisional-load", (_event, errorCode, _description, url, isMainFrame) => tracker.errorEntryCommitted({ url, errorCode, isMainFrame }));
@@ -449,7 +467,7 @@ async function finishSplash(): Promise<void> {
  */
 async function closeAllWindows(): Promise<boolean> {
   // One at a time: once a page's user chooses Stay, the others stay open and are not asked.
-  for (const window of BrowserWindow.getAllWindows()) {
+  for (const window of appWindows) {
     const closed = await new Promise<boolean>((resolve) => {
       const contents = window.webContents;
       window.once("closed", () => {
@@ -464,6 +482,7 @@ async function closeAllWindows(): Promise<boolean> {
     });
     if (!closed) return false;
   }
+  localAgents?.end();
   return true;
 }
 
@@ -639,6 +658,7 @@ function attachPolicies(contents: WebContents): void {
     if (choice === 0) event.preventDefault();
     else {
       quitGuard.stayed(owner);
+      localAgents?.quitting(false);
       stayListeners.get(contents)?.();
     }
   });

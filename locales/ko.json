@@ -705,6 +705,74 @@
       "delete": "삭제",
       "listAria": "에이전트가 읽기를 기다리는 메시지"
     },
+    "local": {
+      "away": "오프라인",
+      "thisComputer": "이 컴퓨터",
+      "folder": "프로젝트 폴더",
+      "openFolder": "폴더 열기",
+      "changeFolder": "다른 폴더 사용…",
+      "folderMissing": "프로젝트 폴더를 찾을 수 없습니다. 이동되었거나 삭제되었을 수 있습니다.",
+      "folderChosen": "이제부터 이 폴더를 사용합니다",
+      "folderRefused": "이 폴더는 사용할 수 없습니다. 홈 폴더나 홈 폴더가 들어 있는 폴더는 선택하지 마세요.",
+      "elsewhere": "‘{name}’에서 실행",
+      "moveHere": "여기로 이동",
+      "moved": "이제부터 이 컴퓨터에서 실행되며 메시지도 모두 옮겨졌습니다",
+      "waitingAway": "‘{name}’의 데스크톱 앱이 온라인이 되기를 기다리고 있습니다. 온라인이 되면 자동으로 시작합니다.",
+      "placeholder": "할 일 입력, +로 파일 추가…",
+      "empty": "이 프로젝트를 편집하고 프로젝트 폴더의 파일을 사용할 수 있습니다.",
+      "giveFailed": "파일을 프로젝트 폴더로 복사하지 못했습니다. 다시 시도하세요.",
+      "working": "작업 중",
+      "workingOn": "작업 중: {detail}",
+      "show": "보기",
+      "goneSpace": "삭제된 스페이스",
+      "chooseProgram": "프로그램 선택",
+      "itsProgram": "실행 중인 프로그램",
+      "ask": {
+        "heading": "{name}에서 이 작업을 하려면 허용이 필요합니다",
+        "once": "한 번 허용",
+        "always": "항상 허용",
+        "deny": "허용 안 함"
+      },
+      "answered": {
+        "once": "한 번 허용함: {detail}",
+        "always": "항상 허용함: {detail}",
+        "deny": "허용하지 않음: {detail}"
+      },
+      "step": {
+        "command": "실행함: {detail}",
+        "write": "작성함: {detail}",
+        "read": "읽기 완료: {detail}",
+        "web": "웹에서 찾아봄: {detail}",
+        "plan": "작업 단계를 계획함",
+        "other": "사용함: {detail}",
+        "failed": "실패함: {detail}",
+        "outside": "{detail}: 프로젝트 폴더 밖에 있어 사용할 수 없습니다. +로 추가하면 사용할 수 있습니다.",
+        "watched": "미디어를 보거나 들음",
+        "watchFailed": "미디어를 보거나 듣지 못함",
+        "placed": "‘{space}’에 노드 {count}개를 배치함{generating, select, yes {, 생성 시작됨} other {}}",
+        "edited": "‘{space}’ 편집함{generating, select, yes {, 생성 시작됨} other {}}",
+        "arranged": "‘{space}’의 노드 {count}개를 정리함",
+        "replied": "‘{space}’의 주석에 답글을 남김",
+        "space": "‘{space}’ 만듦",
+        "undone": "‘{space}’에서 한 마지막 단계를 실행 취소함",
+        "uploaded": "업로드함: {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name}에 로그인되어 있지 않습니다. 로그인한 뒤 ‘계속’이라고 보내면 이어서 진행합니다.",
+        "local_quota": "{name}의 사용 한도를 모두 썼습니다. 한도가 초기화될 때까지 기다리거나 설정에서 다른 프로그램으로 바꾼 뒤 ‘계속’이라고 보내면 이어서 진행합니다.",
+        "local_program_failed": "{name}에서 오류가 발생해 멈췄습니다. ‘계속’이라고 보내 다시 시도하세요. 먼저 다른 프로그램으로 바꿔도 됩니다.",
+        "local_no_program": "이 컴퓨터에 사용할 수 있는 프로그램이 선택되어 있지 않습니다. 프로그램을 선택한 뒤 ‘계속’이라고 보내면 이어서 진행합니다.",
+        "local_folder_missing": "프로젝트 폴더를 찾을 수 없습니다. 이동되었거나 삭제되었을 수 있습니다. 폴더를 다시 선택한 뒤 ‘계속’이라고 보내면 이어서 진행합니다.",
+        "client_gone": "데스크톱 앱이 종료되었거나 연결이 끊겨 여기서 중단되었습니다. 앱을 열고 ‘계속’이라고 보내면 이어서 진행합니다."
+      },
+      "remedy": {
+        "local_signed_out": "로그인",
+        "local_quota": "프로그램 바꾸기",
+        "local_program_failed": "프로그램 바꾸기",
+        "local_no_program": "프로그램 선택",
+        "local_folder_missing": "폴더 선택"
+      }
+    },
     "agent": {
       "untitled": "제목 없는 에이전트",
       "new": "새 에이전트",
@@ -716,6 +784,24 @@
         "role": "역할",
         "create": "만들기",
         "save": "저장"
+      },
+      "home": {
+        "label": "실행 위치",
+        "online": "온라인",
+        "onlineDesc": "항상 사용할 수 있으며, 생각하는 데 크레딧이 듭니다",
+        "local": "로컬",
+        "localAway": "로컬, 오프라인",
+        "localDesc": "내 컴퓨터에서 실행되어 코드를 쓰고 내 파일을 사용합니다. 생각하는 데는 내 계정을 사용하고, 생성하거나 동영상을 보고 소리를 듣는 데는 크레딧이 듭니다",
+        "program": "실행 프로그램: {name}",
+        "noProgram": "실행할 프로그램을 선택하지 않았습니다",
+        "choose": "선택",
+        "change": "변경",
+        "folderToMake": "에이전트를 만들 때 이 폴더도 만들어지며, 에이전트는 그 안의 모든 파일을 읽고 쓸 수 있습니다.",
+        "folderUse": "에이전트는 이 폴더의 모든 파일을 읽고 쓸 수 있습니다.",
+        "folderShared": "이 프로젝트의 로컬 에이전트가 함께 사용합니다. 채팅 위쪽에서 바꿀 수 있습니다.",
+        "folderMissing": "이 폴더를 찾을 수 없습니다. 이동되었거나 삭제되었을 수 있습니다. 에이전트를 만들려면 폴더를 다시 선택하세요.",
+        "folderFailed": "프로젝트 폴더를 만들지 못했습니다. 다른 폴더를 선택한 뒤 다시 시도하세요.",
+        "chooseFolder": "폴더 선택"
       },
       "role": {
         "general": "일반",
@@ -6201,6 +6287,38 @@
       "audio": "오디오",
       "tts": "내레이션",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "로컬 에이전트",
+    "intro": "이 컴퓨터에 설치된 프로그램을 선택하세요. 이 컴퓨터의 모든 로컬 에이전트가 이 프로그램으로 실행됩니다. 생각하는 데는 내 계정을 사용하며 크레딧은 들지 않습니다. 생성하거나 동영상을 보고 소리를 듣는 데는 크레딧이 듭니다.",
+    "others": "다른 프로그램",
+    "search": "검색",
+    "noMatch": "검색 결과가 없습니다",
+    "untried": "아직 저희가 써 보지 않았습니다",
+    "missing": "설치 안 됨",
+    "outdated": "설치됨, 버전이 너무 오래되어 사용할 수 없음",
+    "installing": "설치 중",
+    "installingPercent": "설치 중 {percent}%",
+    "signedOut": "설치됨, 로그인 필요",
+    "signingIn": "브라우저에서 로그인을 완료하세요",
+    "ready": "사용 가능",
+    "readyInUse": "모든 로컬 에이전트가 사용 중",
+    "needsPackages": "터미널에서 이 명령을 실행한 뒤 다시 시도하세요:",
+    "installFailed": "설치하지 못함: {message}",
+    "signInFailed": "로그인하지 못함: {message}",
+    "install": "설치",
+    "update": "업데이트",
+    "retry": "다시 시도",
+    "signIn": "로그인",
+    "use": "사용",
+    "inUse": "사용 중",
+    "actionFailed": "실패했습니다. 다시 시도하세요.",
+    "loadFailed": "프로그램을 불러오지 못했습니다.",
+    "getClient": {
+      "title": "로컬 에이전트는 데스크톱 앱에서 사용합니다",
+      "body": "Claude Code, Codex 등 내 컴퓨터에 있는 프로그램으로 실행됩니다. 먼저 Breatic 데스크톱 앱을 설치하세요.",
+      "action": "데스크톱 앱 받기"
     }
   },
   "credits": {

@@ -320,7 +320,9 @@ describe('useDocumentEditor', () => {
       // user's next undo takes back something they never did.
       const { editor, handle } = await mountEditor();
 
-      write(editor, { type: 'paragraph', content: 'what the user wrote' });
+      act(() => {
+        editor.updateBlock(editor.document[0], { content: 'what the user wrote' } as never);
+      });
       await waitFor(() => expect(handle.undoManager.undoStack).toHaveLength(1));
       handle.undoManager.stopCapturing();
 

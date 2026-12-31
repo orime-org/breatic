@@ -188,7 +188,7 @@ export function useProjectMeta(projectId: string): ProjectMetaState {
  * @param doc - The project meta Y.Doc to read from.
  * @returns The current project spaces, with defaults applied for missing fields.
  */
-function readSpaces(doc: Y.Doc): ReadonlyArray<ProjectSpace> {
+export function readSpaces(doc: Y.Doc): ReadonlyArray<ProjectSpace> {
   const spacesMap = doc.getMap<Y.Map<unknown>>(SPACES_KEY);
   const out: ProjectSpace[] = [];
   spacesMap.forEach((m) => {

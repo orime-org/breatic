@@ -30,10 +30,10 @@
 import { createHash } from "node:crypto";
 import { asSchema } from "ai";
 import type { ModelMessage } from "ai";
-import { ASK_USER, PROPOSE_CANVAS_ACTION, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest, readDocumentSchema } from "@breatic/domain";
-import type { AgentPicture, AgentPicturePolicy, ReadDocument, ResolvedAgentConfig } from "@breatic/domain";
+import { ASK_USER, PROPOSE_CANVAS_ACTION, REQUEST_SPACE_CONTENT, expandAgentPictures, instructionsText, projectAgentRequest } from "@breatic/domain";
+import type { AgentPicture, AgentPicturePolicy, ResolvedAgentConfig } from "@breatic/domain";
 import { z } from "zod";
-import { readCanvasSchema, type ChatAttachedChip, type MessageData, type MessagePart, type ReadCanvas } from "@breatic/shared";
+import { readCanvasSchema, readDocumentSchema, withCanvasReads, withoutProposed, type ChatAttachedChip, type MessageData, type MessagePart, type ReadCanvas, type ReadDocument } from "@breatic/shared";
 
 import { UNANSWERED_ASK, UNANSWERED_SPACE_REQUEST } from "@server/agent/ask-result.js";
 import { toModelMessages } from "@server/agent/model-messages.js";
@@ -477,42 +477,6 @@ export function canvasReadsOfChips(chips: readonly ChatAttachedChip[]): ReadCanv
   });
 }
 
-/** What of a canvas proposal's answer says which nodes of the canvas it changes. */
-const proposalAnswer = z.object({
-  spaceId: z.string(),
-  nodes: z.array(z.object({ existing: z.string().optional(), before: z.unknown().optional(), remove: z.literal(true).optional() })),
-  removeEdges: z.array(z.object({ fromIndex: z.number(), toIndex: z.number() })).optional(),
-});
-
-/**
- * Canvases as read, without the nodes a canvas proposal changes (inner#2039):
- * the conversation cannot see whether the user pressed the card, so what it
- * read of them no longer holds, and the next proposal on one of them has it
- * read again. A node whose words @ a node it removes, or unwires from it,
- * changes too: those words lose that @. Their edges stay: a change to a node leaves its edges, and an
- * edge a card removed is taken as done when the next card removes it.
- * @param canvases - The canvases as read so far.
- * @param answer - What the proposal tool answered.
- * @returns The canvases.
- * @throws {never} Never.
- */
-export function withoutProposed(canvases: readonly ReadCanvas[], answer: unknown): ReadCanvas[] {
-  const parsed = proposalAnswer.safeParse(answer);
-  if (!parsed.success) return [...canvases];
-  const { spaceId, nodes, removeEdges = [] } = parsed.data;
-  const changed = new Set(nodes.flatMap((node) => (node.before === undefined ? [] : [node.existing])));
-  const removed = new Set(nodes.flatMap((node) => (node.remove === true ? [node.existing] : [])));
-  const unwired = new Set(removeEdges.map(({ fromIndex, toIndex }) => `${nodes[fromIndex]?.existing ?? ""}>${nodes[toIndex]?.existing ?? ""}`));
-  return canvases.map((canvas) =>
-    canvas.spaceId !== spaceId
-      ? canvas
-      : {
-        ...canvas,
-        nodes: canvas.nodes.filter((node) =>
-          !changed.has(node.id) && !Object.keys(node.mentions ?? {}).some((source) => removed.has(source) || unwired.has(`${source}>${node.id}`))),
-      });
-}
-
 /** One thing a stored message did to the canvases as read: read some, or proposed changing some nodes. */
 type CanvasEvent = { reads: ReadCanvas[] } | { proposed: unknown };
 
@@ -549,28 +513,6 @@ function canvasEventsOf(row: ReplayRow): CanvasEvent[] {
     else if (part.toolName === PROPOSE_CANVAS_ACTION && part.status === "success") events.push({ proposed: part.output });
   }
   return events;
-}
-
-/**
- * Canvases as read so far with newer reads laid over them (inner#2039): each
- * node as its newest read showed it, and each edge as the newest read of the
- * node it goes into had it.
- * @param known - The canvases as read so far.
- * @param reads - Newer reads, oldest first.
- * @returns The canvases, one per Space.
- * @throws {never} Never.
- */
-export function withCanvasReads(known: readonly ReadCanvas[], reads: readonly ReadCanvas[]): ReadCanvas[] {
-  const last = new Map(known.map((canvas) => [canvas.spaceId, canvas]));
-  for (const read of reads) {
-    const before = last.get(read.spaceId);
-    const shown = new Set(read.nodes.map((node) => node.id));
-    const nodes = new Map((before?.nodes ?? []).map((node) => [node.id, node]));
-    for (const node of read.nodes) nodes.set(node.id, node);
-    const edges = (before?.edges ?? []).filter((edge) => !shown.has(edge.target));
-    last.set(read.spaceId, { spaceId: read.spaceId, spaceName: read.spaceName, nodes: [...nodes.values()], edges: [...edges, ...read.edges] });
-  }
-  return [...last.values()];
 }
 
 /**

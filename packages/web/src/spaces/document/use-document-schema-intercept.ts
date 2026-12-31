@@ -33,6 +33,16 @@ function readPublished(metaDoc: Y.Doc): Record<string, unknown> | undefined {
 }
 
 /**
+ * Whether this build must not edit the project's documents, asked once: the
+ * reading of {@link useDocumentSchemaIntercept} for a caller with no component.
+ * @param metaDoc - The project's meta document.
+ * @returns True when the server publishes another vocabulary.
+ */
+export function documentsIntercepted(metaDoc: Y.Doc): boolean {
+  return documentSchemaDiffers(DOCUMENT_SCHEMA_VERSION, readPublished(metaDoc));
+}
+
+/**
  * Whether this build should refuse to open a document Space, and why the user
  * is being told about it now.
  *

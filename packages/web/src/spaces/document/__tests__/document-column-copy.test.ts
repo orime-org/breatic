@@ -26,6 +26,8 @@ import { readTopBlocks } from '@web/spaces/document/document-blocks-read';
 import { tableClippedBlocks } from '@web/spaces/document/document-table-copy';
 import { blocksMarkdown } from '@web/spaces/document/document-table-markdown';
 import { columnsBlock, para } from '@web/spaces/document/__tests__/column-fixtures';
+import { written } from '@web/spaces/document/__tests__/paste-harness';
+import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
 
 type Editor = ReturnType<typeof buildDocumentEditor>;
 
@@ -97,6 +99,39 @@ describe('what leaves the document from a column group', () => {
     const clipped = tableClippedBlocks(view);
     expect(clipped?.blocks.map((block: { type: string }) => block.type)).toEqual(['paragraph', 'paragraph']);
     expect(clipped?.slice?.content.firstChild?.type.name).toBe('blockGroup');
+  });
+
+  it.each([['words', 'gamma', 5], ['a table', 'cell', 4]] as const)('copies from an item nested in the first column to %s in the next, that item leading', (_what, last, length) => {
+    const nested = { type: 'bulletListItem', content: 'one', children: [{ type: 'bulletListItem', content: 'two', children: [{ type: 'bulletListItem', content: 'three' }] }, { type: 'bulletListItem', content: 'four' }] };
+    const editor = editorWith([columnsBlock({ blocks: [nested, para('five')] }, { blocks: [last === 'cell' ? tableBlock({ rows: [{ cells: ['cell'] }] }) : para('gamma')] })]);
+    const view = editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, posOf(view.state.doc, 'three'), posOf(view.state.doc, last) + length)));
+    const clipped = tableClippedBlocks(view);
+    const group = clipped?.blocks[0] as unknown as { type: string; children: { children: { type: string; children: unknown[] }[] }[] };
+    expect(group.type).toBe('docColumnList');
+    expect(group.children[0]!.children.map((block) => [block.type, block.children.length])).toEqual([['bulletListItem', 0], ['bulletListItem', 0], ['paragraph', 0]]);
+    expect(() => view.serializeForClipboard(view.state.selection.content())).not.toThrow();
+  });
+
+  it.each([['the next column', 'gamma'], ['the line under the columns', 'under']])('copies in a cell from an item nested in the first column to %s, that item leading', (_what, last) => {
+    const nested = { type: 'bulletListItem', content: 'one', children: [{ type: 'bulletListItem', content: 'two', children: [{ type: 'bulletListItem', content: 'three' }] }] };
+    const editor = editorWith([tableBlock({ rows: [{ cells: [{ blocks: [columnsBlock({ blocks: [nested] }, ['gamma']), para('under')] }, 'other'] }] } as never)]);
+    const view = editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, posOf(view.state.doc, 'three'), posOf(view.state.doc, last) + last.length)));
+    const blocks = tableClippedBlocks(view)?.blocks as unknown as { type: string; children: { children: { type: string; children: unknown[] }[] }[] }[];
+    expect(blocks.map((block) => block.type)).toEqual(last === 'under' ? ['docColumnList', 'paragraph'] : ['docColumnList']);
+    expect(blocks[0]!.children.map((column) => column.children.map((block) => [block.type, block.children.length]))).toEqual([[['bulletListItem', 0]], [['paragraph', 0]]]);
+  });
+
+  it('copies words in a cell of a table nested in a list item of a column', () => {
+    const item = { type: 'bulletListItem', content: 'item', children: [tableBlock({ rows: [{ cells: [{ blocks: [para('hello'), para('world')] }, 'other'] }] } as never)] };
+    const editor = editorWith([columnsBlock({ blocks: [item] }, ['gamma']), para('under')]);
+    const view = editor.prosemirrorView;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, posOf(view.state.doc, 'hello'), posOf(view.state.doc, 'world') + 5)));
+    const clipped = tableClippedBlocks(view)!;
+    expect(clipped.blocks.map((block) => (block as { type: string }).type)).toEqual(['paragraph', 'paragraph']);
+    view.focus();
+    expect(written(view.dom, 'copy')['text/plain']).toBe('hello\n\nworld');
   });
 
   it('reads a group as one lossy block for the Agent', () => {

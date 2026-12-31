@@ -97,7 +97,7 @@ const PROJECT = 'p-1';
 const ISO = '2026-11-29T08:00:00.000Z';
 const MODEL = { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' };
 const IDLE_SYNC = { pending: [], running: false, awaiting: false, read_advanced: false, next_sync_ms: 60_000 };
-const NOTHING_RUNNING = { running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] };
+const NOTHING_RUNNING = { running_ids: [], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [], offline_ids: [] };
 
 /** The role template keys, in the order the dialog shows them. */
 const TEMPLATES = ['general', 'screenwriter', 'director', 'art_director', 'storyboard_artist', 'character'] as const;
@@ -179,7 +179,7 @@ function renderRail(): ReturnType<typeof render> {
       <TooltipProvider delayDuration={0}>{children}</TooltipProvider>
     </QueryClientProvider>
   );
-  return render(<AgentRail projectId={PROJECT} />, { wrapper });
+  return render(<AgentRail projectId={PROJECT} projectName='Film' />, { wrapper });
 }
 
 /** Render the rail and open this Project's chat. */
@@ -410,6 +410,44 @@ describe('the rail', () => {
   });
 });
 
+/**
+ * The role cards of the open dialog.
+ * @returns Their radio buttons, in order.
+ */
+function roleRadios(): HTMLElement[] {
+  return within(dialog()).getAllByRole('radio').filter((radio) => radio.dataset.testid?.startsWith('role-'));
+}
+
+describe('a local Agent (inner#2487)', () => {
+  /** Two local Agents, one of them on a computer that is away, and an online one. */
+  const LOCAL = [
+    row('c-1', 0, { runsOn: 'local', computerId: 'm-1', computerName: 'Studio Mac' }),
+    row('c-2', 1, { runsOn: 'local', computerId: 'm-2', computerName: 'Laptop' }),
+    row('c-3', 2, { runsOn: 'online', computerId: null, computerName: null }),
+  ];
+
+  it('is badged, faded while its computer is away, and its tooltip says so', async () => {
+    opensWith(LOCAL, 'c-3');
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ ...NOTHING_RUNNING, offline_ids: ['c-2'] });
+    await openRail();
+    await waitFor(() => expect(within(item('c-2')!).getByTestId('local-badge')).toHaveAttribute('data-away', 'true'));
+    expect(within(item('c-1')!).getByTestId('local-badge')).not.toHaveAttribute('data-away');
+    expect(within(item('c-3')!).queryByTestId('local-badge')).toBeNull();
+    expect(await hover('c-2')).toHaveTextContent('Local, offline');
+  });
+
+  it('has what it is doing in the same corner as any other Agent, and its badge in the corner across', async () => {
+    opensWith(LOCAL, 'c-2');
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ ...NOTHING_RUNNING, awaiting_ids: ['c-1', 'c-3'] });
+    await openRail();
+    await waitFor(() => expect(markOf('c-1')).toBe('awaiting'));
+    const [local, online] = ['c-1', 'c-3'].map((id) => within(item(id)!).getByTestId('status-mark').className);
+    expect(local).toBe(online);
+    expect(local).toContain('-bottom-0.5');
+    expect(within(item('c-1')!).getByTestId('local-badge')).toHaveClass('-bottom-0.5', 'inset-s-0');
+  });
+});
+
 describe('what each Agent is doing', () => {
   it('shows running, waiting for the user and a new result, one mark each, running first', async () => {
     opensWith(FIVE, 'c-1');
@@ -433,7 +471,7 @@ describe('what each Agent is doing', () => {
 
   it('marks the Agent on screen too, except for a new result, which it is showing', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: ['c-1', 'c-2'], awaiting_read_ids: [] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: [], unread_ids: ['c-1', 'c-2'], awaiting_read_ids: [], offline_ids: [] } as never);
     await openRail();
     await waitFor(() => {
       expect(markOf('c-2')).toBe('unread');
@@ -444,7 +482,7 @@ describe('what each Agent is doing', () => {
 
   it('shows the Agent on screen running', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: ['c-1'], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: ['c-1'], awaiting_ids: [], unread_ids: [], awaiting_read_ids: [], offline_ids: [] } as never);
     await openRail();
 
     await waitFor(() => {
@@ -466,7 +504,7 @@ describe('what each Agent is doing', () => {
 
   it('says what an Agent is doing in its tooltip', async () => {
     opensWith(FIVE, 'c-1');
-    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: ['c-3'], unread_ids: [], awaiting_read_ids: [] } as never);
+    vi.mocked(chatApi.agentStatus).mockResolvedValue({ running_ids: [], awaiting_ids: ['c-3'], unread_ids: [], awaiting_read_ids: [], offline_ids: [] } as never);
     await openRail();
     await waitFor(() => {
       expect(markOf('c-3')).toBe('awaiting');
@@ -493,7 +531,7 @@ describe('what each Agent is doing', () => {
     const user = userEvent.setup();
     opensWith(FIVE, 'c-1');
     vi.mocked(chatApi.agentStatus)
-      .mockResolvedValueOnce({ running_ids: [], awaiting_ids: [], unread_ids: ['c-2'], awaiting_read_ids: [] } as never)
+      .mockResolvedValueOnce({ running_ids: [], awaiting_ids: [], unread_ids: ['c-2'], awaiting_read_ids: [], offline_ids: [] } as never)
       // Any later read is still out: only this page's own knowledge can drop the mark.
       .mockReturnValue(new Promise(() => {}));
     await openRail();
@@ -636,7 +674,7 @@ describe('creating an Agent', () => {
     await openRail();
     await user.click(screen.getByTestId('rail-new'));
 
-    const radios = within(dialog()).getAllByRole('radio');
+    const radios = roleRadios();
     expect(radios.map((r) => r.getAttribute('data-testid'))).toEqual([
       'role-general',
       'role-screenwriter',
@@ -650,8 +688,7 @@ describe('creating an Agent', () => {
     await user.click(within(dialog()).getByTestId('role-director'));
     await user.click(within(dialog()).getByTestId('role-art_director'));
 
-    const checked = within(dialog())
-      .getAllByRole('radio')
+    const checked = roleRadios()
       .filter((r) => r.getAttribute('aria-checked') === 'true')
       .map((r) => r.getAttribute('data-testid'));
     expect(checked).toEqual(['role-art_director']);
@@ -794,7 +831,7 @@ describe('creating an Agent', () => {
 
     expect(box).toHaveValue(template('zh-CN', 'general'));
     expect(
-      within(dialog()).getAllByRole('radio').map((r) => r.closest('label')?.textContent ?? ''),
+      roleRadios().map((r) => r.closest('label')?.textContent ?? ''),
     ).toEqual(TEMPLATES.map((key) => expect.stringContaining(t(`chat.agent.role.${key}`)) as unknown as string));
     expect(TEMPLATES.map((key) => t(`chat.agent.role.${key}`))).toEqual(['通用', '编剧', '导演', '美术', '分镜师', '演员']);
     await user.click(within(dialog()).getByTestId('role-storyboard_artist'));

@@ -15,6 +15,7 @@ import { parseClipboard } from '@web/spaces/canvas/node-clipboard';
 import { planCanvasPaste, type PastedItem } from '@web/spaces/document/document-canvas-paste';
 import type { BlockSpec, PasteHandler } from '@web/spaces/document/document-file-input';
 import { putBlocks, putContent } from '@web/spaces/document/document-put';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import { pendingBlock } from '@web/spaces/document/document-uploads';
 import type { UploadSource } from '@web/spaces/document/document-upload-controller';
 
@@ -80,6 +81,9 @@ export function canvasPasteHandler(sink: CanvasPasteSink, next: PasteHandler): P
     const { editor } = context;
     const view = editor.prosemirrorView;
     if (view !== undefined && view !== null && items.length > 0) {
+      // Asked before anything is built or uploads, as an insert asks
+      // (`document-canvas-insert.ts`): refused, nothing is told as left out too.
+      if (!takesAdd(view.state)) return true;
       if (items.every((item) => item.kind === 'text')) {
         const lines = items.flatMap((item) => (item.kind === 'text' ? item.lines : []));
         // Built here, the words go in by a dispatch of their own: no paste

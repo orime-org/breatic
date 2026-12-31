@@ -705,6 +705,74 @@
       "delete": "Excluir",
       "listAria": "Mensagens aguardando o agente"
     },
+    "local": {
+      "away": "Offline",
+      "thisComputer": "Este computador",
+      "folder": "Pasta do projeto",
+      "openFolder": "Abrir a pasta",
+      "changeFolder": "Usar outra pasta…",
+      "folderMissing": "A pasta do projeto não foi encontrada. Ela pode ter sido movida ou excluída.",
+      "folderChosen": "Esta pasta será usada a partir de agora",
+      "folderRefused": "Não é possível usar esta pasta. Escolha uma que não seja sua pasta pessoal nem a contenha.",
+      "elsewhere": "Executado em “{name}”",
+      "moveHere": "Mover para cá",
+      "moved": "A partir de agora ele é executado neste computador, com todas as mensagens",
+      "waitingAway": "Aguardando o aplicativo para desktop em “{name}” ficar online. Depois disso, começa sozinho.",
+      "placeholder": "Peça algo, + para arquivos…",
+      "empty": "Ele pode editar este projeto e usar os arquivos da pasta do projeto.",
+      "giveFailed": "Não foi possível copiar os arquivos para a pasta do projeto. Tente novamente.",
+      "working": "Trabalhando",
+      "workingOn": "Trabalhando em {detail}",
+      "show": "Ver",
+      "goneSpace": "um espaço excluído",
+      "chooseProgram": "Escolher programa",
+      "itsProgram": "O programa que o executa",
+      "ask": {
+        "heading": "{name} precisa da sua permissão para isto",
+        "once": "Permitir uma vez",
+        "always": "Permitir sempre",
+        "deny": "Não permitir"
+      },
+      "answered": {
+        "once": "Permitido uma vez: {detail}",
+        "always": "Permitido sempre: {detail}",
+        "deny": "Não permitido: {detail}"
+      },
+      "step": {
+        "command": "Executou {detail}",
+        "write": "Escreveu {detail}",
+        "read": "Leu {detail}",
+        "web": "Pesquisou {detail}",
+        "plan": "Planejou as etapas",
+        "other": "Usou {detail}",
+        "failed": "Não funcionou: {detail}",
+        "outside": "Não pode usar {detail}, que está fora da pasta do projeto. Adicione com + para que ele possa usar.",
+        "watched": "Assistiu ou ouviu a mídia",
+        "watchFailed": "Não conseguiu assistir ou ouvir a mídia",
+        "placed": "Colocou {count, plural, one {# nó} many {# de nós} other {# nós}} em “{space}”{generating, select, yes { e começou a gerar} other {}}",
+        "edited": "Editou “{space}”{generating, select, yes { e começou a gerar} other {}}",
+        "arranged": "Organizou {count, plural, one {# nó} many {# de nós} other {# nós}} em “{space}”",
+        "replied": "Respondeu a uma anotação em “{space}”",
+        "space": "Criou “{space}”",
+        "undone": "Desfez a última etapa em “{space}”",
+        "uploaded": "Fez upload de {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} está sem login. Faça login e envie “prossiga” para seguir daqui.",
+        "local_quota": "{name} esgotou a cota de uso. Aguarde até que ela reinicie ou troque de programa nas configurações e envie “prossiga” para seguir daqui.",
+        "local_program_failed": "{name} parou com um erro. Envie “prossiga” para tentar novamente ou troque de programa antes.",
+        "local_no_program": "Nenhum programa disponível foi escolhido neste computador. Escolha um e envie “prossiga” para seguir daqui.",
+        "local_folder_missing": "A pasta do projeto não foi encontrada. Ela pode ter sido movida ou excluída. Escolha a pasta novamente e envie “prossiga” para seguir daqui.",
+        "client_gone": "O aplicativo para desktop foi fechado ou perdeu a conexão, então o trabalho parou aqui. Abra-o e envie “prossiga” para seguir."
+      },
+      "remedy": {
+        "local_signed_out": "Fazer login",
+        "local_quota": "Trocar de programa",
+        "local_program_failed": "Trocar de programa",
+        "local_no_program": "Escolher programa",
+        "local_folder_missing": "Escolher a pasta"
+      }
+    },
     "agent": {
       "untitled": "Agente sem nome",
       "new": "Novo agente",
@@ -716,6 +784,24 @@
         "role": "Papel",
         "create": "Criar",
         "save": "Salvar"
+      },
+      "home": {
+        "label": "Onde ele é executado",
+        "online": "Online",
+        "onlineDesc": "Sempre disponível; pensar consome créditos",
+        "local": "Local",
+        "localAway": "Local, offline",
+        "localDesc": "É executado no seu computador, escreve código e usa seus arquivos; para pensar, usa sua própria conta; gerar, assistir a vídeos e ouvir áudio consome créditos",
+        "program": "Executado com {name}",
+        "noProgram": "Nenhum programa foi escolhido para executá-lo",
+        "choose": "Escolher",
+        "change": "Alterar",
+        "folderToMake": "Esta pasta é criada junto com o agente, que pode ler e gravar tudo o que há nela.",
+        "folderUse": "O agente pode ler e gravar tudo o que há nesta pasta.",
+        "folderShared": "Todos os agentes locais deste projeto a compartilham. Você pode alterá-la na parte superior do chat deles.",
+        "folderMissing": "Esta pasta não foi encontrada. Ela pode ter sido movida ou excluída. Escolha-a novamente para criar o agente.",
+        "folderFailed": "Não foi possível criar a pasta do projeto. Escolha outra pasta e tente novamente.",
+        "chooseFolder": "Escolher pasta"
       },
       "role": {
         "general": "Geral",
@@ -6201,6 +6287,38 @@
       "audio": "Áudio",
       "tts": "Narração",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Agentes locais",
+    "intro": "Escolha um programa instalado neste computador. Todos os agentes locais deste computador são executados com ele; para pensar, eles usam sua própria conta e não consomem créditos. Gerar, assistir a vídeos e ouvir áudio consome créditos.",
+    "others": "Outros programas",
+    "search": "Pesquisar",
+    "noMatch": "Nada encontrado",
+    "untried": "Ainda não testamos estes",
+    "missing": "Não instalado",
+    "outdated": "Instalado, antigo demais para usar",
+    "installing": "Instalando",
+    "installingPercent": "Instalando {percent}%",
+    "signedOut": "Instalado, sem login",
+    "signingIn": "Conclua o login no navegador",
+    "ready": "Pronto",
+    "readyInUse": "Todos os agentes locais usam este programa",
+    "needsPackages": "Execute este comando em um terminal e tente novamente:",
+    "installFailed": "Não instalado: {message}",
+    "signInFailed": "Login não concluído: {message}",
+    "install": "Instalar",
+    "update": "Atualizar",
+    "retry": "Tentar novamente",
+    "signIn": "Fazer login",
+    "use": "Usar",
+    "inUse": "Em uso",
+    "actionFailed": "Não funcionou. Tente novamente.",
+    "loadFailed": "Não foi possível carregar os programas.",
+    "getClient": {
+      "title": "Os agentes locais funcionam no aplicativo para desktop",
+      "body": "Eles são executados por programas do seu computador, como Claude Code e Codex. Instale primeiro o aplicativo do Breatic para desktop.",
+      "action": "Baixar o aplicativo para desktop"
     }
   },
   "credits": {

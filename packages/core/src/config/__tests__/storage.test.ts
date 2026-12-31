@@ -133,6 +133,7 @@ describe("storageConfigSchema — the transfer section", () => {
       canvas_paste: 25165824,
       node_history_snapshot: 25165824,
       document_version_save: 25165824,
+      local_tool_call: 25165824,
     },
     reference_ttl_seconds: 3600,
     read_lock_seconds: 60,

@@ -266,7 +266,7 @@ export function columnDropHook(next: DropPositionHook, flyingRowId: () => string
     const rtl = runsRightToLeft(view.dom);
     const x = alongReading(event.clientX, rtl);
     const row = rowAt(view, event.clientX, event.clientY, fromMargin ? 0 : null);
-    const group = view.dom.firstElementChild?.getBoundingClientRect();
+    const group = view.dom.querySelector('.bn-block-group')?.getBoundingClientRect();
     const held =
       fromMargin &&
       ((row !== null && x <= readingExtent(row.holder, rtl).start) || (group !== undefined && (event.clientY <= group.top || event.clientY >= group.bottom)));

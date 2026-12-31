@@ -4,6 +4,7 @@
 import type {
   AgentModelChoice,
   AgentRole,
+  AgentRunsOn,
   ChatQueueRemoveAnswer,
   ChatAgentStatusAnswer,
   ChatSendAnswer,
@@ -11,6 +12,7 @@ import type {
   ChatSyncAnswer,
   ConversationEntity,
   StoredMessageMetadata,
+  LocalComputer,
 } from '@breatic/shared';
 import type { UIMessage } from 'ai';
 
@@ -62,6 +64,8 @@ export interface AgentDraft {
   title?: string;
   avatarEmoji?: string;
   role?: AgentRole;
+  /** The computer a local Agent runs on (inner#2487); an online one names none. */
+  computer?: LocalComputer;
 }
 
 /** What one change to an Agent carries; a null emoji puts the default avatar back (inner#2250). */
@@ -305,9 +309,10 @@ export const chatApi = {
    * @returns The conversation that was just created
    */
   createConversation(projectId: string, key: string, draft: AgentDraft = {}): Promise<ChatConversationOnTheWire> {
-    return apiPost<ChatConversationOnTheWire, AgentFieldsBody & { project_id: string }>(
+    const { computer } = draft;
+    return apiPost<ChatConversationOnTheWire, AgentFieldsBody & { project_id: string; runs_on?: AgentRunsOn; computer?: LocalComputer }>(
       '/chat/conversations',
-      { project_id: projectId, ...agentFields(draft) },
+      { project_id: projectId, ...agentFields(draft), ...(computer !== undefined && { runs_on: 'local', computer }) },
       runOnceRequest(key),
     );
   },

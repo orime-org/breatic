@@ -32,6 +32,9 @@
  * the ceiling the over-ceiling one. The comment highlight sync is refused
  * without one.
  *
+ * An input method's composition is refused whole beside this filter, by
+ * `refused-composition.ts`.
+ *
  * Backspace in an empty block is taken over before the editor's own keys
  * while full: the block goes whole, instead of first being turned into a
  * paragraph or merged.
@@ -83,21 +86,6 @@ function onlyMarks(tr: Transaction, marks: readonly string[]): boolean {
 }
 
 /**
- * Throws away what the browser wrote into the DOM during a refused
- * composition and redraws it from the state, which never took it.
- *
- * `docView.markDirty` is internal to prosemirror-view: without it
- * `updateState` with an unchanged document finds nothing to do and leaves the
- * composed characters on screen.
- * @param view - The editor view.
- */
-function redrawFromState(view: EditorView): void {
-  const { docView } = view as unknown as { docView: { markDirty: (from: number, to: number) => void } };
-  docView.markDirty(0, view.state.doc.content.size);
-  view.updateState(view.state);
-}
-
-/**
  * The node Backspace in an empty block removes: the text block, climbing to
  * each wrapper below the document it is the only child of (BlockNote's
  * container, then a nested group it would leave empty).
@@ -120,14 +108,12 @@ function emptyBlockAt(view: EditorView): number | null {
 
 /**
  * The filter for one editor. Build one per editor: it keeps that editor's
- * view, for the executor and for redrawing after a refused composition.
+ * view, for the executor.
  * @param options - The editor's sync key and document name.
  * @returns The ProseMirror plugin.
  */
 export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
   let view: EditorView | null = null;
-  /** A composition was refused and its characters are still on screen. */
-  let refusedComposition = false;
   /** The dispatch running now was triggered by Backspace, Delete or cut. */
   let deleteTriggered = false;
 
@@ -269,29 +255,24 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
       },
     },
     filterTransaction: (tr, state): boolean => {
-      if (!tr.docChanged || tr.getMeta(options.syncKey) !== undefined) return true;
+      if (tr.getMeta(options.syncKey) !== undefined) return true;
+      if (!tr.docChanged) return true;
       const name = options.docName();
       if (name === null) return true;
       const size = readDocSize(name);
-      const composing = view?.composing === true || tr.getMeta('composition') !== undefined;
-      if (size.phase === 'resyncing') {
-        if (composing) refusedComposition = true;
-        return false;
-      }
+      if (size.phase === 'resyncing') return false;
       if (size.phase !== 'full') return true;
       // Step 0: appended after a root, or before the view exists.
       if (view === null || state !== view.state) return false;
       if (onlyMarks(tr, options.derivedMarks ?? [])) return false;
       const binding = bindingOf(view);
       /**
-       * Refuses the transaction with a toast, unless a machine made it
-       * (`addToHistory: false`) or a composition already refused has said so.
+       * Refuses the transaction with a toast, unless a machine made it (`addToHistory: false`).
        * @param message - The sentence.
        * @returns False.
        */
       const refuse = (message: string | null): false => {
-        if (message !== null && tr.getMeta('addToHistory') !== false && !(composing && refusedComposition)) toast.warning(message);
-        if (composing) refusedComposition = true;
+        if (message !== null && tr.getMeta('addToHistory') !== false) toast.warning(message);
         return false;
       };
       // Step 7 before any planning: part of one XmlText.
@@ -307,16 +288,6 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
     },
     view: (editorView) => {
       view = editorView;
-      /** Redraws once the last composition has ended, if one was refused. */
-      const onEnd = (): void => {
-        // After ProseMirror's own handler has run for this event.
-        setTimeout(() => {
-          if (!refusedComposition || editorView.isDestroyed || editorView.composing) return;
-          refusedComposition = false;
-          redrawFromState(editorView);
-        }, 0);
-      };
-      editorView.dom.addEventListener('compositionend', onEnd);
       // Whether the Yjs transaction whose observers run now (y-prosemirror
       // redraws from them) is this client's own.
       let local = false;
@@ -337,7 +308,6 @@ export function spaceSizeFilterPlugin(options: SpaceSizeFilterOptions): Plugin {
           if (local) writeAppended(updated, redrawn);
         },
         destroy: (): void => {
-          editorView.dom.removeEventListener('compositionend', onEnd);
           yDoc.off('beforeObserverCalls', onBeforeObservers);
           view = null;
         },

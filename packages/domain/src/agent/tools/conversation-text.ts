@@ -211,15 +211,16 @@ export function cutText(text: string, max: number): string {
  * A stored message's readable text: what was said, attached, asked and
  * answered, in order, one part after another on its own line.
  * @param parts - The message's parts.
+ * @param max - How many characters of each written text to keep, from its start.
  * @returns The text.
  * @throws {never} Never.
  */
-export function messageText(parts: MessagePart[]): string {
+export function messageText(parts: MessagePart[], max = getAgentConfig().records_page_max_chars): string {
   return parts
     .flatMap((part): string[] => {
       switch (part.type) {
         case "text":
-          return [cutText(part.text, getAgentConfig().records_page_max_chars)];
+          return [cutText(part.text, max)];
         case "attachment":
           return [`[attached: ${part.chip.name}]`];
         case "tool":
@@ -227,7 +228,7 @@ export function messageText(parts: MessagePart[]): string {
         // A message the user sent while the turn ran is the user's line
         // inside the reply, where the model read it (inner#1717).
         case "user-message":
-          return [`user: ${messageText(part.parts)}`];
+          return [`user: ${messageText(part.parts, max)}`];
         default:
           return [];
       }

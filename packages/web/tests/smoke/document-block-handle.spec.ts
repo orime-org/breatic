@@ -1121,52 +1121,37 @@ test('a drag puts the caret back in the row that travelled', async () => {
     .toBe('beta|gamma|alpha here!');
 });
 
-test('a text drag in the body does not become a block drag', async () => {
-  // A19's other half, as far as a driven mouse reaches. The handle's drag and
-  // a text drag are two gestures on one surface: BlockNote's own drop handler
-  // returns early while ProseMirror is dragging text (`SideMenu/blockDropHandling.ts`),
-  // which is what keeps the block drag from taking the text drag's place.
-  //
-  // WHAT THIS DOES NOT ESTABLISH: that the words moved. Measured 2026-09-18,
-  // the document after this sequence is `alpha beta\n\nsecond row` — unchanged
-  // — because the mouse steps do not take ProseMirror's own text-drag path.
-  // What the assertions below do catch is a block drag firing instead (a whole
-  // row would have moved) and a drop lost by both handlers (the words would be
-  // gone). A19's moving half is checked by hand in the app.
+test('words dragged in the body go where they are dropped, and one undo puts them back', async () => {
+  // A19's other half: the handle's drag and a text drag are two gestures on one
+  // surface, and BlockNote's own drop handler returns early while ProseMirror is
+  // dragging text (`SideMenu/blockDropHandling.ts`). A block drag firing instead
+  // would have moved the whole row.
   await openFreshDocument(page);
-  await typeLines(page, ['alpha beta', 'second row']);
+  // Two rows ahead, so that the bubble bar stands above the words and off the row they go to.
+  await typeLines(page, ['one', 'two', 'alpha beta', 'second row']);
 
-  // Select the first word, then carry it to the end of the second row.
-  const first = page.locator(`${EDITOR} .bn-block-content`).nth(0);
-  const second = page.locator(`${EDITOR} .bn-block-content`).nth(1);
-  const firstBox = await first.boundingBox();
-  const secondBox = await second.boundingBox();
-  if (firstBox === null || secondBox === null) throw new Error('no rows');
-  await page.mouse.move(firstBox.x + 2, firstBox.y + firstBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(firstBox.x + 38, firstBox.y + firstBox.height / 2, {
-    steps: 6,
-  });
-  await page.mouse.up();
-  expect(await page.evaluate(() => window.getSelection()?.toString())).not.toBe('');
+  const first = await page.locator(`${EDITOR} .bn-inline-content`).nth(2).boundingBox();
+  const second = await page.locator(`${EDITOR} .bn-inline-content`).nth(3).boundingBox();
+  if (first === null || second === null) throw new Error('no rows');
+  const grab = { x: first.x + 12, y: first.y + first.height / 2 };
+  await page.mouse.dblclick(grab.x, grab.y);
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('alpha');
 
-  await page.mouse.move(firstBox.x + 20, firstBox.y + firstBox.height / 2);
+  // ProseMirror takes a third press within 500 ms for a triple click.
+  await page.waitForTimeout(600);
   await page.mouse.down();
-  await page.mouse.move(firstBox.x + 28, firstBox.y + firstBox.height / 2 + 6, {
-    steps: 4,
-  });
-  await page.mouse.move(
-    secondBox.x + secondBox.width - 4,
-    secondBox.y + secondBox.height / 2,
-    { steps: 10 },
-  );
+  // Chromium on macOS starts a drag of selected words only after a 150 ms hold.
+  await page.waitForTimeout(300);
+  await page.mouse.move(grab.x + 8, grab.y + 6, { steps: 4 });
+  const drop = { x: second.x + 1, y: second.y + second.height / 2 };
+  await page.mouse.move(drop.x, drop.y, { steps: 10 });
+  await page.mouse.move(drop.x, drop.y + 1);
   await page.mouse.up();
 
-  // Two rows are still two rows and the words are still in the document.
-  const text = await page.locator(EDITOR).innerText();
-  expect(text).toContain('alpha');
-  expect(text).toContain('second row');
-  expect(text.split('\n').filter((line) => line.trim() !== '')).toHaveLength(2);
+  const rows = page.locator(`${EDITOR} .bn-block-content`);
+  await expect(rows).toHaveText(['one', 'two', ' beta', 'alphasecond row']);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(rows).toHaveText(['one', 'two', 'alpha beta', 'second row']);
 });
 
 test('a selection swept out to the left takes no extra rows', async () => {

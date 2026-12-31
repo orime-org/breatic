@@ -705,6 +705,74 @@
       "delete": "Löschen",
       "listAria": "Nachrichten, die auf den Agenten warten"
     },
+    "local": {
+      "away": "Offline",
+      "thisComputer": "Dieser Computer",
+      "folder": "Projektordner",
+      "openFolder": "Ordner öffnen",
+      "changeFolder": "Anderen Ordner verwenden…",
+      "folderMissing": "Der Projektordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht.",
+      "folderChosen": "Ab jetzt wird dieser Ordner verwendet",
+      "folderRefused": "Dieser Ordner kann nicht verwendet werden. Wähle nicht deinen Benutzerordner und keinen Ordner, der ihn enthält.",
+      "elsewhere": "Läuft auf „{name}“",
+      "moveHere": "Hierher verschieben",
+      "moved": "Läuft ab jetzt auf diesem Computer, alle Nachrichten sind mitgekommen",
+      "waitingAway": "Wartet, bis die Desktop-App auf „{name}“ online ist. Danach geht es von selbst los.",
+      "placeholder": "Aufgabe eingeben, + für Dateien…",
+      "empty": "Er kann dieses Projekt bearbeiten und die Dateien im Projektordner verwenden.",
+      "giveFailed": "Die Dateien konnten nicht in den Projektordner kopiert werden. Versuche es erneut.",
+      "working": "Arbeitet",
+      "workingOn": "Arbeitet: {detail}",
+      "show": "Anzeigen",
+      "goneSpace": "einen gelöschten Bereich",
+      "chooseProgram": "Programm wählen",
+      "itsProgram": "Das ausführende Programm",
+      "ask": {
+        "heading": "{name} braucht hierfür deine Erlaubnis",
+        "once": "Einmal erlauben",
+        "always": "Immer erlauben",
+        "deny": "Nicht erlauben"
+      },
+      "answered": {
+        "once": "Einmal erlaubt: {detail}",
+        "always": "Immer erlaubt: {detail}",
+        "deny": "Nicht erlaubt: {detail}"
+      },
+      "step": {
+        "command": "Ausgeführt: {detail}",
+        "write": "Geschrieben: {detail}",
+        "read": "Gelesen: {detail}",
+        "web": "Nachgeschlagen: {detail}",
+        "plan": "Schritte geplant",
+        "other": "Verwendet: {detail}",
+        "failed": "Fehlgeschlagen: {detail}",
+        "outside": "{detail} kann nicht verwendet werden, weil es außerhalb des Projektordners liegt. Füge es mit + hinzu, dann geht es.",
+        "watched": "Medien angesehen oder angehört",
+        "watchFailed": "Medien konnten nicht angesehen oder angehört werden",
+        "placed": "{count, plural, one {# Knoten} other {# Knoten}} in „{space}“ platziert{generating, select, yes { und Generierung gestartet} other {}}",
+        "edited": "„{space}“ bearbeitet{generating, select, yes { und Generierung gestartet} other {}}",
+        "arranged": "{count, plural, one {# Knoten} other {# Knoten}} in „{space}“ angeordnet",
+        "replied": "Auf eine Anmerkung in „{space}“ geantwortet",
+        "space": "„{space}“ erstellt",
+        "undone": "Letzten Schritt in „{space}“ rückgängig gemacht",
+        "uploaded": "Hochgeladen: {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} ist nicht angemeldet. Melde dich an und sende dann „weiter“, um hier fortzufahren.",
+        "local_quota": "{name} hat das Nutzungskontingent aufgebraucht. Warte, bis es zurückgesetzt wird, oder wechsle in den Einstellungen das Programm. Sende dann „weiter“, um hier fortzufahren.",
+        "local_program_failed": "{name} wurde mit einem Fehler beendet. Sende „weiter“, um es erneut zu versuchen, oder wechsle vorher das Programm.",
+        "local_no_program": "Auf diesem Computer ist kein nutzbares Programm ausgewählt. Wähle eines aus und sende dann „weiter“, um hier fortzufahren.",
+        "local_folder_missing": "Der Projektordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht. Wähle den Ordner neu aus und sende dann „weiter“, um hier fortzufahren.",
+        "client_gone": "Die Desktop-App wurde beendet oder hat die Verbindung verloren, deshalb wurde hier abgebrochen. Öffne sie und sende dann „weiter“, um fortzufahren."
+      },
+      "remedy": {
+        "local_signed_out": "Anmelden",
+        "local_quota": "Programm wechseln",
+        "local_program_failed": "Programm wechseln",
+        "local_no_program": "Programm wählen",
+        "local_folder_missing": "Ordner auswählen"
+      }
+    },
     "agent": {
       "untitled": "Unbenannt",
       "new": "Neuer Agent",
@@ -716,6 +784,24 @@
         "role": "Rolle",
         "create": "Erstellen",
         "save": "Speichern"
+      },
+      "home": {
+        "label": "Wo er läuft",
+        "online": "Online",
+        "onlineDesc": "Immer verfügbar; das Denken kostet Credits",
+        "local": "Lokal",
+        "localAway": "Lokal, offline",
+        "localDesc": "Läuft auf deinem Computer, schreibt Code und verwendet deine Dateien; das Denken läuft über dein eigenes Konto, Generieren sowie das Ansehen von Videos und Anhören von Audio kosten Credits",
+        "program": "Läuft mit {name}",
+        "noProgram": "Es ist noch kein Programm ausgewählt",
+        "choose": "Auswählen",
+        "change": "Ändern",
+        "folderToMake": "Dieser Ordner wird mit dem Agenten erstellt; er kann alles darin lesen und schreiben.",
+        "folderUse": "Der Agent kann alles in diesem Ordner lesen und schreiben.",
+        "folderShared": "Alle lokalen Agenten dieses Projekts nutzen ihn gemeinsam. Ändern kannst du ihn oben in ihrem Chat.",
+        "folderMissing": "Dieser Ordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht. Wähle ihn neu aus, um den Agenten zu erstellen.",
+        "folderFailed": "Der Projektordner konnte nicht erstellt werden. Wähle einen anderen Ordner und versuche es erneut.",
+        "chooseFolder": "Ordner auswählen"
       },
       "role": {
         "general": "Allgemein",
@@ -6201,6 +6287,38 @@
       "audio": "Audio",
       "tts": "Voiceover",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Lokale Agenten",
+    "intro": "Wähle ein Programm, das auf diesem Computer installiert ist. Alle lokalen Agenten auf diesem Computer laufen damit; das Denken läuft über dein eigenes Konto und kostet keine Credits. Generieren sowie das Ansehen von Videos und Anhören von Audio kosten Credits.",
+    "others": "Weitere Programme",
+    "search": "Suchen",
+    "noMatch": "Nichts gefunden",
+    "untried": "Von uns noch nicht getestet",
+    "missing": "Nicht installiert",
+    "outdated": "Installiert, zu alt zum Verwenden",
+    "installing": "Wird installiert",
+    "installingPercent": "Wird installiert: {percent} %",
+    "signedOut": "Installiert, nicht angemeldet",
+    "signingIn": "Schließe die Anmeldung in deinem Browser ab",
+    "ready": "Bereit",
+    "readyInUse": "Alle lokalen Agenten verwenden es",
+    "needsPackages": "Führe diesen Befehl in einem Terminal aus und versuche es dann erneut:",
+    "installFailed": "Nicht installiert: {message}",
+    "signInFailed": "Nicht angemeldet: {message}",
+    "install": "Installieren",
+    "update": "Aktualisieren",
+    "retry": "Erneut versuchen",
+    "signIn": "Anmelden",
+    "use": "Verwenden",
+    "inUse": "In Verwendung",
+    "actionFailed": "Das hat nicht geklappt. Versuche es erneut.",
+    "loadFailed": "Die Programme konnten nicht geladen werden.",
+    "getClient": {
+      "title": "Lokale Agenten gibt es in der Desktop-App",
+      "body": "Sie werden von Programmen auf deinem Computer ausgeführt, zum Beispiel Claude Code und Codex. Installiere zuerst die Breatic Desktop-App.",
+      "action": "Desktop-App herunterladen"
     }
   },
   "credits": {

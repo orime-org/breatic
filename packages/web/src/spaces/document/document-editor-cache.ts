@@ -418,10 +418,11 @@ export function getDocumentEditor(
 /**
  * The editor already built for a document, without building one.
  * @param name - The canonical document name.
+ * @param doc - The document as it is now; an editor of one since replaced then counts as none.
  * @returns The handle, or undefined when no editor has been built for it.
  */
-export function peekDocumentEditor(name: string): DocumentEditorHandle | undefined {
-  return cache.peek(name);
+export function peekDocumentEditor(name: string, doc?: Y.Doc): DocumentEditorHandle | undefined {
+  return cache.peek(name, doc);
 }
 
 /**

@@ -25,7 +25,7 @@ import { newId, t } from '@breatic/shared';
 import { toast } from '@web/lib/toast';
 
 import { columnsBarredAt, holds, holdsColumns } from '@web/spaces/document/document-column-entry';
-import { DOC_COLUMN } from '@web/spaces/document/document-column-geometry';
+import { DOC_COLUMN, DOC_COLUMN_LIST } from '@web/spaces/document/document-column-geometry';
 import { landingSlice, withoutRowIds } from '@web/spaces/document/document-comment-paste';
 import { gapAtDrop, insertAtGapTr, quotedBeside } from '@web/spaces/document/document-file-input';
 import { QUOTED } from '@web/spaces/document/document-list-block';
@@ -33,9 +33,11 @@ import { isMediaBlockType } from '@web/spaces/document/document-media-types';
 import type { Read, ReadBlock } from '@web/spaces/document/document-paste-read';
 import { isWordsLine, rowsOf, WORDS, type Rows } from '@web/spaces/document/document-paste-slice';
 import { DOC_TABLE, isTableCell, keepTablesWhole, settingCardAround, squareSelectedTable, unfoldTables } from '@web/spaces/document/document-table-nodes';
-import { heldTables, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
+import { heldTables, makeWay, swapHeldTables } from '@web/spaces/document/document-table-leave-selection';
 import { textblockWords } from '@web/spaces/document/document-math';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import { HOLD_PRE_EDIT_SELECTION } from '@web/spaces/document/document-undo-selection';
+import { tellLaidWords } from '@web/spaces/document/moved-words';
 
 /** How a medium lands: its props as they go in, or null when it is left out. */
 export type JudgeMedium = (props: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>> | null;
@@ -295,6 +297,17 @@ function pasteSlice(view: EditorView, slice: Slice, handlers: boolean): void {
 }
 
 /**
+ * Where what goes in at the selection lands: a selected block's own place,
+ * else the caret left once what is selected made way.
+ * @param view - The view.
+ * @returns The place.
+ */
+function landingOf(view: EditorView): ResolvedPos {
+  const { selection, tr } = view.state;
+  return selection instanceof NodeSelection && !selection.node.isInline ? selection.$from : makeWay(tr).selection.$from;
+}
+
+/**
  * Puts one line of words in at the selection, as words joining the line
  * there; its paste handlers see it for a paste or a drop, not for content
  * built here (canvas, files).
@@ -304,13 +317,14 @@ function pasteSlice(view: EditorView, slice: Slice, handlers: boolean): void {
  * @returns Where the words landed.
  */
 function putWords(view: EditorView, line: PMNode, byPaste: boolean): Placed {
-  const { from, $from, $to } = view.state.selection;
+  const { from } = view.state.selection;
+  const $from = landingOf(view);
   const target = lineAt($from);
   let put = line;
   // A line left with no words of its own (empty, or its words all selected)
   // keeps its type and quote and gives them to the words (§5.4.3):
   // ProseMirror would put the pasted line's in their place.
-  const emptied = $from.parent.isTextblock && $from.sameParent($to) && $from.parentOffset === 0 && $to.parentOffset === $from.parent.content.size;
+  const emptied = $from.parent.isTextblock && $from.parent.content.size === 0;
   if (target !== null && emptied && $from.parent.type.name !== 'paragraph') put = retyped(put, target.node);
   if (target?.node.firstChild?.attrs[QUOTED] === true) put = quoted([put])[0]!;
   pasteSlice(view, openLines(view.state.schema, [put]), byPaste);
@@ -345,7 +359,7 @@ function textOnlyAt($at: ResolvedPos): { node: PMNode; pos: number } | null {
 /**
  * Every medium among blocks in reading order, nested lines and table cells
  * included, and the blocks without them, a medium's nested lines taking its
- * place: what goes beside a block that takes only words, and what goes inside it.
+ * place and a column left with nothing gone: what goes beside a block that takes only words, and what goes inside it.
  * @param rows - The blocks.
  * @returns The media and the rest.
  */
@@ -364,7 +378,8 @@ function takeMedia(rows: readonly PMNode[]): { beside: PMNode[]; inside: PMNode[
         media.push(node.type.create(node.attrs, own));
         return node.lastChild?.type.name === 'blockGroup' ? strip(node.lastChild.children) : [];
       }
-      return [node.copy(Fragment.from(strip(node.children)))];
+      const rest = strip(node.children);
+      return rest.length === 0 && (node.type.name === DOC_COLUMN || node.type.name === DOC_COLUMN_LIST) ? [] : [node.copy(Fragment.from(rest))];
     });
   const inside = strip(rows);
   return { beside: media, inside };
@@ -372,7 +387,7 @@ function takeMedia(rows: readonly PMNode[]): { beside: PMNode[]; inside: PMNode[
 
 /**
  * The words of blocks, one line each, nested lines too, a table's cells
- * split by tabs and its rows by line breaks.
+ * split by tabs and its rows by line breaks, columns one after the other.
  * @param rows - The blocks.
  * @returns The text.
  */
@@ -381,6 +396,8 @@ function wordsOf(rows: readonly PMNode[]): string {
     if (node.type.name === DOC_TABLE) {
       return node.children.map((row) => row.children.map((cell) => wordsOf(cell.children)).join('\t')).join('\n');
     }
+    // A range within one group holds its columns without the group.
+    if (node.type.name === DOC_COLUMN_LIST || node.type.name === DOC_COLUMN) return wordsOf(node.children);
     const nested = node.lastChild?.type.name === 'blockGroup' ? node.lastChild.children : [];
     // A leaf reads as its `leafText`: a formula block as its `$$` lines.
     return [node.firstChild!.isTextblock ? wordsIn(node.firstChild!) : node.firstChild!.textContent, ...nested.map((child) => wordsOf([child]))].join('\n');
@@ -626,7 +643,7 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   const { doc, selection, schema } = view.state;
   const $drop = options.dropAt === undefined ? null : doc.resolve(options.dropAt);
   const opened = $drop !== null && !$drop.parent.isTextblock;
-  const $at = $drop ?? (selection instanceof CellSelection ? selection.$anchorCell : view.state.tr.deleteSelection().selection.$from);
+  const $at = $drop ?? (selection instanceof CellSelection ? selection.$anchorCell : landingOf(view));
   const cell = selection instanceof CellSelection && $drop === null ? selection.$anchorCell : cellAround($at);
   const inCell = cell !== null && ($drop !== null || heldTables(selection) === null);
   // HTML with no media takes a code block's plain-text paste where the paste
@@ -643,9 +660,9 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
    * Places content at its target, all of it or none: a placement that fails
    * part way leaves the body and the selection as they were. A drop's point is aimed first and its
    * hold on the selection from before the drop let go once the placement
-   * ends. A paste over a selection whose ends are both in code blocks can go
-   * to BlockNote's plain text paste, an input the body handles as its own, so
-   * the tables it takes whole are turned into empty lines first (inner#1619).
+   * ends. Over a selection whose ends are both in code blocks the tables it
+   * takes whole are turned into empty lines first, so that a line put in
+   * reads the line in the table's place and not code in its cell (inner#1619).
    * @param place - Puts the content at the selection.
    * @returns Where it landed.
    * @throws {Error} What the placement threw, the body and the selection put back first.
@@ -669,7 +686,11 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
     }
   };
   if (!opened && textOnlyAt($at)?.node.firstChild?.type.name === 'codeBlock' && plain !== null) {
+    if (!takesAdd(view.state)) return null;
     return atTarget(() => {
+      // BlockNote's plain text paste is an input the body handles as its own,
+      // which knows no columns, no tables taken whole and no edge of the body.
+      if ($drop === null && !view.state.selection.empty) view.dispatch(makeWay(view.state.tr));
       const from = view.state.selection.from;
       editor.pasteText(plain);
       return { kind: 'range', from, to: view.state.selection.head };
@@ -683,6 +704,10 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
     toast.warning(t('spaces.document.columns.unavailable'));
     return null;
   }
+  // Asked before any medium is judged or anything moves, as a drag asks
+  // (`dropAsPaste`): refused, the content is not told as left out too.
+  const parsed = content.source.kind === 'slice' && content.source.parsed;
+  if (holdsContent(rowsOf(source).rows, parsed) && !takesAdd(view.state)) return null;
   options.leaveOut?.(content.lost);
   // Every medium is judged once, before anything moves: a medium left out at
   // an end of the slice leaves that end at the line after it.
@@ -690,7 +715,7 @@ export function putContent(editor: Editor, content: Read, options: PutOptions): 
   source.content.forEach((node) => top.push(node));
   const kept = new Slice(Fragment.from(judged(top, options.judge, schema)), source.openStart, source.openEnd);
   const lines = rowsOf(kept);
-  if (kept.content.size === 0 || !holdsContent(lines.rows, content.source.kind === 'slice' && content.source.parsed)) return null;
+  if (kept.content.size === 0 || !holdsContent(lines.rows, parsed)) return null;
   return atTarget(() => putAtSelection(editor, kept, lines, options, opened));
 }
 
@@ -733,7 +758,7 @@ function putAtSelection(editor: Editor, kept: Slice, lines: Rows, options: PutOp
   // placed by the gap like any other content.
   if (words && selection.$from.parent.isTextblock && textOnlyAt(selection.$from) === null) return putWords(view, pasted[0], options.byPaste);
   const replaced = !selection.empty || opened;
-  if (!selection.empty) view.dispatch(view.state.tr.deleteSelection());
+  if (!selection.empty) view.dispatch(makeWay(view.state.tr));
   const $caret = view.state.selection.$from;
   const target = textOnlyAt($caret);
   const content = transformedRows();
@@ -878,6 +903,7 @@ function putInLine(view: EditorView, content: Rows, $caret: ResolvedPos, replace
     laid = [...(frontLine === null ? [] : [frontLine]), ...middle, ...(backLine === null ? [] : [backLine])];
     tr.replaceWith(start, end, laid);
     const backStart = startOf(laid, laid.length - 1);
+    if (backLine !== null) tellLaidWords(tr, $caret.pos, $caret.pos + backOwn.size, backStart + 2 + (lastJoined?.size ?? 0));
     const frontWords = start + 2 + frontOwn.size;
     // A split line's own halves bound what went in: the front's end and the
     // back's start, so a range over it takes leading and trailing media. At

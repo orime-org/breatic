@@ -705,6 +705,74 @@
       "delete": "删除",
       "listAria": "等待智能体读取的消息"
     },
+    "local": {
+      "away": "不在线",
+      "thisComputer": "这台电脑",
+      "folder": "项目文件夹",
+      "openFolder": "打开文件夹",
+      "changeFolder": "换一个文件夹…",
+      "folderMissing": "找不到项目文件夹，可能已被移走或删除。",
+      "folderChosen": "以后用这个文件夹",
+      "folderRefused": "不能用这个文件夹。不要选用户主目录，也不要选包含它的文件夹。",
+      "elsewhere": "在「{name}」上运行",
+      "moveHere": "移到这台电脑",
+      "moved": "以后在这台电脑上运行，消息都带过来了",
+      "waitingAway": "等「{name}」上的桌面版上线，上线后自动开始。",
+      "placeholder": "让它做点什么，或点 + 加文件…",
+      "empty": "它能编辑这个项目，也能用项目文件夹里的文件。",
+      "giveFailed": "文件没能复制到项目文件夹，请重试。",
+      "working": "正在做",
+      "workingOn": "正在做：{detail}",
+      "show": "去看",
+      "goneSpace": "已删除的空间",
+      "chooseProgram": "选择程序",
+      "itsProgram": "运行它的程序",
+      "ask": {
+        "heading": "{name} 要你同意这一步",
+        "once": "允许一次",
+        "always": "一直允许",
+        "deny": "不允许"
+      },
+      "answered": {
+        "once": "你允许了一次：{detail}",
+        "always": "你设为一直允许：{detail}",
+        "deny": "你没有允许：{detail}"
+      },
+      "step": {
+        "command": "运行了 {detail}",
+        "write": "写了 {detail}",
+        "read": "读了 {detail}",
+        "web": "查了网页 {detail}",
+        "plan": "规划了步骤",
+        "other": "用了 {detail}",
+        "failed": "没有成功：{detail}",
+        "outside": "用不了 {detail}，它在项目文件夹外面。点 + 添加后，它就能用。",
+        "watched": "看了或听了媒体",
+        "watchFailed": "看或听媒体没有成功",
+        "placed": "在「{space}」放入了 {count} 个节点{generating, select, yes {，并开始生成} other {}}",
+        "edited": "编辑了「{space}」{generating, select, yes {，并开始生成} other {}}",
+        "arranged": "整理了「{space}」里的 {count} 个节点",
+        "replied": "回复了「{space}」里的批注",
+        "space": "创建了「{space}」",
+        "undone": "撤销了在「{space}」的上一步",
+        "uploaded": "上传了 {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} 没有登录。登录后发送「继续」，它会接着做。",
+        "local_quota": "{name} 的额度用完了。等额度重置，或者在设置里换一个程序，然后发送「继续」，它会接着做。",
+        "local_program_failed": "{name} 出错停下了。发送「继续」再试一次，也可以先换一个程序。",
+        "local_no_program": "这台电脑还没有选好能用的程序。选好后发送「继续」，它会接着做。",
+        "local_folder_missing": "找不到项目文件夹，可能已被移走或删除。重新选好文件夹后发送「继续」，它会接着做。",
+        "client_gone": "桌面版关闭或断开连接了，这次做到这里中断。打开桌面版后发送「继续」，它会接着做。"
+      },
+      "remedy": {
+        "local_signed_out": "登录",
+        "local_quota": "换一个程序",
+        "local_program_failed": "换一个程序",
+        "local_no_program": "选择程序",
+        "local_folder_missing": "重新选文件夹"
+      }
+    },
     "agent": {
       "untitled": "未命名智能体",
       "new": "新建智能体",
@@ -716,6 +784,24 @@
         "role": "角色",
         "create": "创建",
         "save": "保存"
+      },
+      "home": {
+        "label": "在哪里运行",
+        "online": "线上",
+        "onlineDesc": "随时能用，思考扣积分",
+        "local": "本地",
+        "localAway": "本地，不在线",
+        "localDesc": "在你的电脑上运行，能写代码、用本机文件，思考用你自己的账号，生成和看视频、听声音扣积分",
+        "program": "由 {name} 运行",
+        "noProgram": "还没选用哪个程序运行",
+        "choose": "去选择",
+        "change": "更换",
+        "folderToMake": "创建时会新建这个文件夹，它能读写里面的所有文件。",
+        "folderUse": "它能读写这个文件夹里的所有文件。",
+        "folderShared": "这个项目的本地智能体共用它，可以在聊天面板上更换。",
+        "folderMissing": "找不到这个文件夹，可能已被移走或删除。重新选好才能创建。",
+        "folderFailed": "项目文件夹没有建成，请换一个文件夹再试。",
+        "chooseFolder": "选择文件夹"
       },
       "role": {
         "general": "通用",
@@ -6201,6 +6287,38 @@
       "audio": "音频",
       "tts": "配音",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "本地智能体",
+    "intro": "选一个装在这台电脑上的程序。这台电脑上的本地智能体都由它运行，思考用你自己的账号，不扣积分；生成和看视频、听声音扣积分。",
+    "others": "其他程序",
+    "search": "搜索",
+    "noMatch": "没有找到",
+    "untried": "我们还没试过",
+    "missing": "没有安装",
+    "outdated": "装好了，版本太旧，更新后才能用",
+    "installing": "正在安装",
+    "installingPercent": "正在安装 {percent}%",
+    "signedOut": "装好了，还没登录",
+    "signingIn": "在浏览器里完成登录",
+    "ready": "可以用",
+    "readyInUse": "所有本地智能体都用它",
+    "needsPackages": "在终端里运行这条命令，再点重试：",
+    "installFailed": "没装上：{message}",
+    "signInFailed": "没登录上：{message}",
+    "install": "安装",
+    "update": "更新",
+    "retry": "重试",
+    "signIn": "登录",
+    "use": "使用",
+    "inUse": "正在使用",
+    "actionFailed": "没有成功，请重试",
+    "loadFailed": "没能加载这台电脑上的程序。",
+    "getClient": {
+      "title": "本地智能体在桌面版里用",
+      "body": "它由你电脑上的 Claude Code、Codex 等程序运行，要先安装 Breatic 桌面版。",
+      "action": "下载桌面版"
     }
   },
   "credits": {

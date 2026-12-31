@@ -112,7 +112,7 @@ function copyRedone(real: Y.Doc, copy: Y.Doc): void {
  * @returns The copy.
  */
 function copyEntry(entry: StackItem): StackItem {
-  return { insertions: entry.insertions, deletions: entry.deletions, meta: new Map() };
+  return { insertions: entry.insertions, deletions: entry.deletions, meta: new Map(entry.meta) };
 }
 
 /**
@@ -127,6 +127,8 @@ function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKi
   const copy = new Y.Doc({ gc: false });
   try {
     Y.applyUpdate(copy, Y.encodeStateAsUpdate(real));
+    // yjs tells the user's own values from other people's by it.
+    copy.clientID = real.clientID;
     const scope: Array<Y.AbstractType<unknown>> = [];
     for (const type of manager.scope) {
       const found = copyScopeType(type, real, copy);
@@ -135,9 +137,12 @@ function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKi
       scope.push(found);
     }
     copyRedone(real, copy);
-    const copyManager = new Y.UndoManager(scope, {
+    // Its own class, which a document's body brings its delete rule with.
+    const History = manager.constructor as typeof Y.UndoManager;
+    const copyManager = new History(scope, {
       deleteFilter: manager.deleteFilter,
       ignoreRemoteMapChanges: manager.ignoreRemoteMapChanges,
+      restoreFilter: manager.restoreFilter,
       captureTimeout: 0,
     });
     copyManager.undoStack = manager.undoStack.map(copyEntry);

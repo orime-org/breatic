@@ -171,6 +171,7 @@
       "chat.documentProposal.appliedComment",
       "chat.documentProposal.failedComment",
       "chat.documentProposal.mediaLeftOut",
+      "chat.local.step.outside",
       "members.modal.transferNoCandidates",
       "promoter.addChannel",
       "promoter.channelsRequired",
@@ -6147,7 +6148,11 @@
       "ru": [
         "canvas.shortcuts.row.exitPick"
       ]
-    }
+    },
+    "except": [
+      "chat.local.ending.client_gone",
+      "chat.local.ending.local_program_failed"
+    ]
   },
   {
     "id": "range",
@@ -7887,6 +7892,7 @@
     "except": [
       "canvas.miniTool.videoUI.transparentSource",
       "canvas.task.failure.missing_source",
+      "chat.local.step.failed",
       "canvas.understand.preset.video.camera.label",
       "canvas.understand.preset.video.camera.prompt",
       "chat.tool.readingGuide",
@@ -7894,6 +7900,8 @@
       "chat.tool.step.modelUsage",
       "chat.tool.step.productGuide",
       "decision.body",
+      "localAgents.actionFailed",
+      "localAgents.getClient.title",
       "membership.overLimit.storage",
       "membership.overLimit.storageEnterprise",
       "membership.overLimit.teamStudios",
@@ -9902,7 +9910,10 @@
         "صفحتك الرئيسية",
         "صفحة رئيسية"
       ]
-    }
+    },
+    "except": [
+      "chat.local.folderRefused"
+    ]
   },
   {
     "id": "split",
@@ -10940,6 +10951,8 @@
       "chat.agent.menu.edit",
       "chat.empty.capabilities",
       "chat.instructions.lastEdited",
+      "chat.local.empty",
+      "chat.local.step.edited",
       "chat.proposal.conflict.changed",
       "chat.tool.failure.noPermission",
       "model-catalog:descriptions.gpt-image-2.6-flare-edit",
@@ -12180,6 +12193,7 @@
       "chat.agent.dialog.namePlaceholder",
       "chat.error.turnFailed",
       "chat.loadEarlier",
+      "chat.local.moved",
       "chat.tool.readGaveUp",
       "chat.waiting.awaitingCard",
       "chat.waiting.listAria",
@@ -12216,7 +12230,7 @@
       ]
     },
     "family": "message",
-    "en": "\\bmessages?\\b",
+    "en": "(?<!\\{)\\bmessages?\\b",
     "except": [
       "decision.reason",
       "server.mail.footer",
@@ -12292,7 +12306,7 @@
       ]
     },
     "family": "message",
-    "en": "\\bmessages?\\b",
+    "en": "(?<!\\{)\\bmessages?\\b",
     "accepted": {
       "ru": [
         "сообщен*"
@@ -12468,6 +12482,7 @@
       "canvas.miniTool.image.upscale.note.natural",
       "canvas.miniTool.videoUI.connectionUnavailable",
       "canvas.record.missingBody",
+      "chat.local.ending.client_gone",
       "connection.banner.disconnected.text",
       "membership.card.connections",
       "membership.countConnections",
@@ -14865,6 +14880,12 @@
       "chat.composer.sending",
       "chat.error.turnFailed",
       "chat.instructions.description",
+      "chat.local.ending.client_gone",
+      "chat.local.ending.local_folder_missing",
+      "chat.local.ending.local_no_program",
+      "chat.local.ending.local_program_failed",
+      "chat.local.ending.local_quota",
+      "chat.local.ending.local_signed_out",
       "chat.tool.readGaveUp",
       "chat.waiting.awaitingCard",
       "consent.banner.gpc",
@@ -15001,6 +15022,7 @@
       "byok.replaceBody",
       "byok.saveHint",
       "canvas.miniTool.videoUI.connectionUnavailable",
+      "chat.local.ending.client_gone",
       "connection.banner.disconnected.text",
       "membership.card.connections",
       "membership.countConnections",
@@ -19485,6 +19507,8 @@
       "byok.runsSummary",
       "byok.runsSummaryOpenRouter",
       "canvas.miniTool.videoUI.mediaError",
+      "chat.local.step.watchFailed",
+      "chat.local.step.watched",
       "chat.tool.step.understandMedia",
       "chat.tool.understanding",
       "spaces.document.comment.mediaGone",
@@ -22973,8 +22997,13 @@
       "canvas.template.product-hero-motion.description",
       "canvas.template.property-full-tour.step.more",
       "canvas.template.stop-motion-short.description",
+      "chat.agent.home.folderMissing",
       "canvas.understand.preset.video.motion.prompt",
       "chat.agent.roleDesc.storyboard_artist",
+      "chat.local.ending.local_folder_missing",
+      "chat.local.folderMissing",
+      "chat.local.moveHere",
+      "chat.local.moved",
       "chat.proposal.conflict.model",
       "credits.assignEmptyNotice.body",
       "credits.assignNote",
@@ -23480,7 +23509,9 @@
     "except": [
       "canvas.template.comic-drama-voice-line.node.line.prompt#note",
       "canvas.template.comic-drama-voice-line.prompt#note",
-      "canvas.template.talking-presenter.prompt#note"
+      "canvas.template.talking-presenter.prompt#note",
+      "chat.agent.home.localDesc",
+      "localAgents.intro"
     ],
     "exceptIn": {
       "ko": [
@@ -24507,6 +24538,8 @@
       "canvas.task.waitUpstream",
       "canvas.task.waitUpstreamEach",
       "chat.composer.sendWhileRunning",
+      "chat.local.step.plan",
+      "chat.local.step.undone",
       "server.mini_tool.lipSyncStepTooLong"
     ],
     "approved": {
@@ -25097,6 +25130,7 @@
     "keys": [
       "chat.composer.sendWhileRunning",
       "chat.error.turnContentBlocked",
+      "chat.local.step.read",
       "chat.proposal.conflicted",
       "chat.tool.failure.pageEmpty",
       "chat.tool.failure.pageRefused",
@@ -25154,6 +25188,8 @@
       "canvas.task.failure.understand_over_cap",
       "canvas.task.failure.understand_unsupported_type",
       "canvas.understand.sourceGone",
+      "chat.agent.home.folderToMake",
+      "chat.agent.home.folderUse",
       "chat.empty.role.character.intro",
       "chat.empty.role.character.quick.q1",
       "chat.load.failedBody",
@@ -25640,6 +25676,7 @@
     "keys": [
       "canvas.miniTool.panel.outputsNote",
       "canvas.shortcuts.row.cancelNote",
+      "chat.local.step.placed",
       "chat.proposal.place",
       "spaces.sizeCap.proposal",
       "spaces.threeD.generateDialog.descriptionBlank",
@@ -25763,6 +25800,7 @@
       "chat.proposal.totalAtLeast",
       "chat.proposal.totalAtMost",
       "chat.proposal.totalLeftOut",
+      "localAgents.needsPackages",
       "model-catalog:switchHints.happywan-image-to-video.prime",
       "model-catalog:switchHints.happywan-motion-control.prime",
       "model-catalog:switchHints.happywan-reference-to-video.prime",
@@ -25828,7 +25866,18 @@
       "canvas.template.extreme-sports-run.name",
       "canvas.template.seamless-bridge.step.join",
       "canvas.template.section-mapped-score.step.join",
+      "chat.agent.home.label",
+      "chat.agent.home.localDesc",
+      "chat.agent.home.noProgram",
+      "chat.agent.home.program",
+      "chat.local.elsewhere",
+      "chat.local.ending.local_no_program",
+      "chat.local.itsProgram",
+      "chat.local.moved",
+      "chat.local.step.command",
       "chat.tool.failure.accountKey",
+      "localAgents.getClient.body",
+      "localAgents.intro",
       "spaces.sizeCap.compound"
     ],
     "accepted": {
@@ -26099,6 +26148,7 @@
       "canvas.annotation.replyPlaceholder",
       "canvas.annotation.targetGone",
       "canvas.mediaAnnotation.replies",
+      "chat.local.step.replied",
       "notifications.headline.annotationReply",
       "notifications.headline.commentReply",
       "spaces.document.comment.deleteReply",
@@ -26473,7 +26523,7 @@
       ]
     },
     "family": "detail",
-    "en": "\\bdetails?\\b",
+    "en": "(?<!\\{)\\bdetails?\\b",
     "except": [
       "canvas.understand.preset.image.describe.prompt",
       "canvas.understand.preset.video.motion.prompt",
@@ -30948,6 +30998,143 @@
       "ar": [
         "جانب",
         "جوانب"
+      ]
+    }
+  },
+  {
+    "id": "local-agent",
+    "sense": "local Agent: an Agent that a program on the user's own computer runs",
+    "en": "\\blocal Agents?\\b",
+    "approved": {
+      "zh-CN": "本地智能体",
+      "zh-TW": "本機智能體",
+      "ja": "ローカルエージェント",
+      "ko": "로컬 에이전트",
+      "ru": "локальный агент",
+      "uk": "локальний агент",
+      "th": "เอเจนต์ในเครื่อง",
+      "es": "agente local",
+      "pt-BR": "agente local",
+      "de": "lokaler Agent",
+      "fr": "agent local",
+      "tr": "yerel ajan",
+      "ar": "وكيل محلي"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "外置智能体",
+        "外部智能体"
+      ],
+      "zh-TW": [
+        "外部智能體"
+      ]
+    },
+    "family": "local-agent",
+    "accepted": {
+      "ru": [
+        "локальны* агент*"
+      ],
+      "uk": [
+        "локальн* агент*"
+      ],
+      "fr": [
+        "agents locaux"
+      ],
+      "es": [
+        "agentes locales"
+      ],
+      "pt-BR": [
+        "agentes locais"
+      ],
+      "de": [
+        "lokale* Agenten"
+      ],
+      "tr": [
+        "yerel ajan*"
+      ],
+      "ar": [
+        "الوكلاء المحليون",
+        "الوكلاء المحليين"
+      ]
+    }
+  },
+  {
+    "id": "project-folder",
+    "sense": "project folder: the folder on the user's computer that a local Agent works in for one Project",
+    "en": "\\bproject folder\\b",
+    "approved": {
+      "zh-CN": "项目文件夹",
+      "zh-TW": "專案資料夾",
+      "ja": "プロジェクトフォルダー",
+      "ko": "프로젝트 폴더",
+      "ru": "папка проекта",
+      "uk": "папка проєкту",
+      "th": "โฟลเดอร์โปรเจกต์",
+      "es": "carpeta del proyecto",
+      "pt-BR": "pasta do projeto",
+      "de": "Projektordner",
+      "fr": "dossier du projet",
+      "tr": "proje klasörü",
+      "ar": "مجلد المشروع"
+    },
+    "forbidden": {},
+    "family": "project-folder",
+    "accepted": {
+      "ru": [
+        "папк* проекта"
+      ],
+      "uk": [
+        "папк* проєкту"
+      ],
+      "tr": [
+        "proje klasör*"
+      ],
+      "de": [
+        "Projektordner*"
+      ]
+    }
+  },
+  {
+    "id": "desktop-app",
+    "sense": "desktop app: our app installed on the user's computer",
+    "en": "\\bdesktop app\\b",
+    "approved": {
+      "zh-CN": "桌面版",
+      "zh-TW": "桌面版",
+      "ja": "デスクトップアプリ",
+      "ko": "데스크톱 앱",
+      "ru": "приложение для компьютера",
+      "uk": "застосунок для комп’ютера",
+      "th": "แอปเดสก์ท็อป",
+      "es": "aplicación de escritorio",
+      "pt-BR": "aplicativo para desktop",
+      "de": "Desktop-App",
+      "fr": "application de bureau",
+      "tr": "masaüstü uygulaması",
+      "ar": "تطبيق سطح المكتب"
+    },
+    "forbidden": {},
+    "family": "desktop-app",
+    "accepted": {
+      "pt-BR": [
+        "aplicativo do Breatic para desktop"
+      ],
+      "tr": [
+        "masaüstü uygulama*"
+      ],
+      "ru": [
+        "приложени* для компьютера",
+        "приложени* Breatic для компьютера"
+      ],
+      "uk": [
+        "застосунк* для комп’ютера",
+        "застосунок Breatic для комп’ютера"
+      ],
+      "es": [
+        "aplicaciones de escritorio"
+      ],
+      "ar": [
+        "تطبيق Breatic لسطح المكتب"
       ]
     }
   },

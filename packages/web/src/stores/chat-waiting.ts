@@ -11,7 +11,7 @@
  * takes it in (`data-user-message` on the stream) or when it is taken back.
  */
 import { create } from 'zustand';
-import type { ChatPendingItem } from '@breatic/shared';
+import type { ChatPendingItem, LocalComputer } from '@breatic/shared';
 
 /** What one conversation's waiting area holds. */
 export interface WaitingArea {
@@ -27,6 +27,8 @@ export interface WaitingArea {
   ownKey: 'self' | 'admin' | null;
   /** What waits could not open a run past a spend limit: the sentence that says so (inner#1968). */
   capNote: string | null;
+  /** Where a local Agent runs and whether its client is connected; undefined for an online one. */
+  computer?: LocalComputer & { online: boolean };
   /** Which messages are being taken back, and whether into the box or away. */
   busy: Record<string, 'retract' | 'delete'>;
 }
@@ -71,8 +73,9 @@ export const chatWaiting = {
    * @param seen.blocked - The balance cannot pay for a run.
    * @param seen.ownKey - Whose own key runs the model, so the balance pays for the paid tools; null on our keys.
    * @param seen.capNote - A spend limit stopped the run: what says so.
+   * @param seen.computer - Where a local Agent runs.
    */
-  fromSync(conversationId: string, seen: { pending: ChatPendingItem[]; awaiting: boolean; blocked: boolean; ownKey: 'self' | 'admin' | null; capNote: string | null }): void {
+  fromSync(conversationId: string, seen: { pending: ChatPendingItem[]; awaiting: boolean; blocked: boolean; ownKey: 'self' | 'admin' | null; capNote: string | null; computer?: WaitingArea['computer'] }): void {
     update(conversationId, () => seen);
   },
   /**

@@ -132,5 +132,7 @@ export function moveRowTo(view: EditorView, blockId: string, at: number): void {
   const tr = view.state.tr;
   tr.delete(leaving.from, leaving.to);
   tr.insert(tr.mapping.map(landing), row.node);
+  // What moved, for the write to Yjs: the rows it went past stay the elements collaborators type in.
+  tr.setMeta('moved', [blockId]);
   view.dispatch(tr);
 }

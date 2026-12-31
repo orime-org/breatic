@@ -53,7 +53,7 @@ describe('a failed step in a reply', () => {
   it('sits between the prose before and after it, naming the step and the cause', () => {
     const view = toChatMessage(reply([text('Let me look.'), failedSearch('s1', 'poster'), text('Carrying on.')]));
 
-    expect(view.failureLines).toEqual([
+    expect(view.stepLines).toEqual([
       { step: { key: 'chat.tool.step.webSearch', params: { query: 'poster' } }, reason: FAILURE_LINES.busy, count: 1 },
     ]);
     expect(view.body).toBe(`Let me look.\n\n${failurePlaceholder(0)}\n\nCarrying on.`);
@@ -69,7 +69,7 @@ describe('a failed step in a reply', () => {
       reply([{ type: `tool-${tool}`, toolCallId: 'r1', state: 'output-error', input: {}, errorText: 'chat.tool.failure.notMember' }]),
     );
 
-    expect(view.failureLines).toEqual([{ step: { key }, reason: 'chat.tool.failure.notMember', count: 1 }]);
+    expect(view.stepLines).toEqual([{ step: { key }, reason: 'chat.tool.failure.notMember', count: 1 }]);
   });
 
   it.each([
@@ -81,7 +81,7 @@ describe('a failed step in a reply', () => {
       reply([{ type: `tool-${tool}`, toolCallId: 'm1', state: 'output-error', input: {}, errorText: FAILURE_LINES.busy }]),
     );
 
-    expect(view.failureLines).toEqual([{ step: { key }, reason: FAILURE_LINES.busy, count: 1 }]);
+    expect(view.stepLines).toEqual([{ step: { key }, reason: FAILURE_LINES.busy, count: 1 }]);
   });
 
   it('names the step of get_generation_template that could not read the template', () => {
@@ -89,7 +89,7 @@ describe('a failed step in a reply', () => {
       reply([{ type: 'tool-get_generation_template', toolCallId: 'g1', state: 'output-error', input: { id: 'costume-sheet' }, errorText: FAILURE_LINES.busy }]),
     );
 
-    expect(view.failureLines).toEqual([{ step: { key: 'chat.tool.step.readTemplate' }, reason: FAILURE_LINES.busy, count: 1 }]);
+    expect(view.stepLines).toEqual([{ step: { key: 'chat.tool.step.readTemplate' }, reason: FAILURE_LINES.busy, count: 1 }]);
   });
 
   it('leaves the prose the user copies as it was', () => {
@@ -101,21 +101,21 @@ describe('a failed step in a reply', () => {
   it('is drawn even when the reply has no prose', () => {
     const view = toChatMessage(reply([failedSearch('s1', 'poster')]));
 
-    expect(view.failureLines).toHaveLength(1);
+    expect(view.stepLines).toHaveLength(1);
     expect(view.content).toBe('');
   });
 
   it('is not drawn when the same tool worked right after it', () => {
     const view = toChatMessage(reply([text('Let me look.'), failedSearch('s1', 'poster'), foundSearch('s2'), text('Found it.')]));
 
-    expect(view.failureLines).toBeUndefined();
+    expect(view.stepLines).toBeUndefined();
     expect(view.body).toBeUndefined();
   });
 
   it('shows the same line twice in a row once, with how many times', () => {
     const view = toChatMessage(reply([failedSearch('s1', 'cats'), failedSearch('s2', 'cats')]));
 
-    expect(view.failureLines).toEqual([
+    expect(view.stepLines).toEqual([
       { step: { key: 'chat.tool.step.webSearch', params: { query: 'cats' } }, reason: FAILURE_LINES.busy, count: 2 },
     ]);
   });
@@ -123,13 +123,13 @@ describe('a failed step in a reply', () => {
   it('keeps two steps with different queries as two lines', () => {
     const view = toChatMessage(reply([failedSearch('s1', 'cats'), failedSearch('s2', 'dogs')]));
 
-    expect(view.failureLines?.map((line) => line.step.params?.query)).toEqual(['cats', 'dogs']);
+    expect(view.stepLines?.map((line) => ('step' in line ? line.step.params?.query : null))).toEqual(['cats', 'dogs']);
   });
 
   it('names a step stored before its cause was recorded, with no cause', () => {
     const view = toChatMessage(reply([failedSearch('s1', 'poster', LEGACY_FAILURE_LINES.generic)]));
 
-    expect(view.failureLines?.[0]?.reason).toBeNull();
+    expect(view.stepLines?.[0]).toMatchObject({ reason: null });
   });
 
   it('waits for an open code block to close before it is placed', () => {
@@ -149,20 +149,20 @@ describe('where a code fence is', () => {
 
 describe('a step that draws no line', () => {
   it('is one that never ran', () => {
-    expect(toChatMessage(reply([failedSearch('s1', 'q', NEVER_RAN)])).failureLines).toBeUndefined();
+    expect(toChatMessage(reply([failedSearch('s1', 'q', NEVER_RAN)])).stepLines).toBeUndefined();
   });
 
   it('is one the turn ended around before it finished', () => {
     const left = { type: 'tool-web_search', toolCallId: 's1', state: 'input-available', input: { query: 'q' } };
-    expect(toChatMessage(reply([left])).failureLines).toBeUndefined();
+    expect(toChatMessage(reply([left])).stepLines).toBeUndefined();
   });
 
   it('is one the user stopped', () => {
     const left = { type: 'tool-web_search', toolCallId: 's1', state: 'input-available', input: { query: 'q' } };
-    expect(toChatMessage(reply([left, { type: 'data-interrupted', data: {} }])).failureLines).toBeUndefined();
+    expect(toChatMessage(reply([left, { type: 'data-interrupted', data: {} }])).stepLines).toBeUndefined();
   });
 
   it('is one turned away to steer the model', () => {
-    expect(toChatMessage(reply([failedSearch('s1', 'q', TURNED_AWAY)])).failureLines).toBeUndefined();
+    expect(toChatMessage(reply([failedSearch('s1', 'q', TURNED_AWAY)])).stepLines).toBeUndefined();
   });
 });
