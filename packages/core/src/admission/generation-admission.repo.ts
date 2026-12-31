@@ -102,7 +102,7 @@ export async function pause(operator: string): Promise<PauseAnswer> {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${LOCK_KEY}, 0))`);
     const open = await openIn(tx);
     if (open !== null) return { paused: true, ...open, alreadyPaused: true };
-    const [row] = await tx.insert(generationAdmissionPauses).values({ pausedAt: sql`now()`, pausedBy })
+    const [row] = await tx.insert(generationAdmissionPauses).values({ pausedAt: sql`clock_timestamp()`, pausedBy })
       .returning({ pausedAt: generationAdmissionPauses.pausedAt, pausedBy: generationAdmissionPauses.pausedBy });
     if (!row) throw new Error("Generation pause insertion returned no row");
     return { paused: true, ...row, alreadyPaused: false };
@@ -120,7 +120,7 @@ export async function resume(operator: string): Promise<ResumeAnswer> {
   const resumedBy = operatorOf(operator);
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${LOCK_KEY}, 0))`);
-    const [row] = await tx.update(generationAdmissionPauses).set({ resumedAt: sql`now()`, resumedBy, updatedAt: sql`now()` }).where(OPEN)
+    const [row] = await tx.update(generationAdmissionPauses).set({ resumedAt: sql`clock_timestamp()`, resumedBy, updatedAt: sql`now()` }).where(OPEN)
       .returning({ resumedAt: generationAdmissionPauses.resumedAt, resumedBy: generationAdmissionPauses.resumedBy });
     return row === undefined
       ? { paused: false, resumedAt: null, resumedBy: null, wasPaused: false }

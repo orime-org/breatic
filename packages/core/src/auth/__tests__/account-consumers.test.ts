@@ -23,7 +23,40 @@ class Subscriber extends EventEmitter {
   async quit(): Promise<string> { subscribers.delete(this); return "OK"; }
 }
 
+const zsets = new Map<string, Map<string, number>>();
+
+/**
+ * A transaction over the stub: commands run in order and each answers [error, value], as ioredis's exec does.
+ * @returns The command chain.
+ */
+function multi(): Record<string, unknown> {
+  const steps: Array<() => Promise<unknown>> = [];
+  const zset = (key: string): Map<string, number> => { if (!zsets.has(key)) zsets.set(key, new Map()); return zsets.get(key)!; };
+  const bound = (raw: string | number): number => raw === "-inf" ? -Infinity : raw === "+inf" ? Infinity : Number(String(raw).replace("(", ""));
+  const chain: Record<string, unknown> = {
+    set: (...args: unknown[]) => { steps.push(() => mocks.set(...args)); return chain; },
+    del: (key: string) => { steps.push(() => redis.del(key)); return chain; },
+    zadd: (key: string, score: number, member: string) => { steps.push(async () => zset(key).set(member, score)); return chain; },
+    zrem: (key: string, member: string) => { steps.push(async () => zset(key).delete(member)); return chain; },
+    zremrangebyscore: (key: string, min: string | number, max: string | number) => {
+      steps.push(async () => { for (const [m, v] of zset(key)) if (v >= bound(min) && v <= bound(max)) zset(key).delete(m); }); return chain;
+    },
+    pexpire: () => { steps.push(async () => 1); return chain; },
+    zcount: (key: string, min: string, max: string) => {
+      const open = min.startsWith("(");
+      steps.push(async () => [...zset(key).values()].filter((v) => (open ? v > bound(min) : v >= bound(min)) && v <= bound(max)).length); return chain;
+    },
+    exec: async () => {
+      const out: Array<[unknown, unknown]> = [];
+      for (const step of steps) { try { out.push([null, await step()]); } catch (error) { out.push([error, null]); } }
+      return out;
+    },
+  };
+  return chain;
+}
+
 const redis = {
+  multi,
   set: mocks.set,
   get: vi.fn(async (key: string) => values.get(key) ?? null),
   mget: vi.fn(async (...keys: string[]) => keys.map((key) => values.get(key) ?? null)),
@@ -61,7 +94,7 @@ function gate(): { promise: Promise<void>; resolve: () => void } {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers(); vi.clearAllMocks(); values.clear(); subscribers.clear();
+  vi.useFakeTimers(); vi.clearAllMocks(); values.clear(); zsets.clear(); subscribers.clear();
   mocks.wall = 0; mocks.mono = 0; mocks.setFailure = false;
   mocks.state = { status: "active", accessVersion: 0 };
   mocks.access.mockImplementation(async () => ({ ...mocks.state }));
@@ -240,6 +273,7 @@ describe("counting live consumers by kind (inner#2522)", () => {
   const otherUser = "00000000-0000-4000-8000-000000002522";
 
   it("counts every user's live consumers of each asked kind across instances, and nothing else", async () => {
+    mocks.wall = Date.now();
     const one = runtime("one"); const two = runtime("two");
     const handles = [
       await one.register({ userId, accessVersion: 0, kind: "agent", stop: vi.fn(), onError: vi.fn() }),
@@ -256,6 +290,20 @@ describe("counting live consumers by kind (inner#2522)", () => {
 
     for (const handle of handles) await handle.release();
     expect(await countAccountConsumers(["agent", "agent-admission", "text"])).toEqual({ agent: 0, "agent-admission": 0, text: 0 });
+  });
+
+  it("stops counting a consumer whose lease ran out, as when its instance died", async () => {
+    mocks.wall = Date.now();
+    await runtime("one").register({ userId, accessVersion: 0, kind: "agent", stop: vi.fn(), onError: vi.fn() });
+    expect(await countAccountConsumers(["agent"])).toEqual({ agent: 1 });
+    vi.setSystemTime(mocks.wall + 15000);
+    expect(await countAccountConsumers(["agent"])).toEqual({ agent: 0 });
+  });
+
+  it("reads every kind in one transaction, so a hand-over between kinds is never seen as zero", async () => {
+    const reads = vi.spyOn(redis, "multi");
+    await countAccountConsumers(["agent", "agent-admission", "text"]);
+    expect(reads).toHaveBeenCalledTimes(1);
   });
 
   it("answers zero for every asked kind when no consumer is registered", async () => {

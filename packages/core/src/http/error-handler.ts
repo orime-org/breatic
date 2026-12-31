@@ -48,6 +48,24 @@ export type ErrorHandlerEvent =
   | { kind: "unhandled"; err: unknown; status?: number };
 
 /**
+ * The JSON body every refused request is answered with, so routes that answer an `AppError` themselves send the same
+ * envelope.
+ * @param err - The refusal.
+ * @returns The `{ error }` body.
+ */
+export function appErrorBody(err: AppError): { error: Record<string, unknown> } {
+  return {
+    error: {
+      code: err.statusCode,
+      message: err.message,
+      ...(err instanceof RequestShapeError ? { reason: REQUEST_SHAPE_REASON } : {}),
+      ...(err.reason !== undefined ? { reason: err.reason } : {}),
+      ...(err instanceof SpendCapReachedError ? { scope: err.scope, limit: err.limit, resetsAt: err.resetsAt } : {}),
+    },
+  };
+}
+
+/**
  * Build a public listener's error handler.
  * @param deps - The log sink.
  * @param deps.report - Log one event.
@@ -90,24 +108,10 @@ export function createErrorHandler(deps: { report: (event: ErrorHandlerEvent) =>
           { "Retry-After": String(err.retryAfterSeconds) },
         );
       }
-      if (err instanceof GenerationPausedError) {
-        return c.json(
-          { error: { code: err.statusCode, message: err.message, reason: err.reason } },
-          503,
-          { "Retry-After": String(err.retryAfterSeconds) },
-        );
-      }
       return c.json(
-        {
-          error: {
-            code: err.statusCode,
-            message: err.message,
-            ...(err instanceof RequestShapeError ? { reason: REQUEST_SHAPE_REASON } : {}),
-            ...(err.reason !== undefined ? { reason: err.reason } : {}),
-            ...(err instanceof SpendCapReachedError ? { scope: err.scope, limit: err.limit, resetsAt: err.resetsAt } : {}),
-          },
-        },
+        appErrorBody(err),
         err.statusCode as 400,
+        err instanceof GenerationPausedError ? { "Retry-After": String(err.retryAfterSeconds) } : undefined,
       );
     }
 

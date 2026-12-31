@@ -208,7 +208,7 @@ export {
 export { redactSessionError, type RedactedSessionError } from "@core/infra/session-error.js";
 export { readAccountAccess, lockActorAccess, tryLockActorAccess, type AccountAccess } from "@core/auth/account-access.repo.js";
 export { withActorAdmission, AccountAccessError, type AccountIdentity } from "@core/auth/account-access.js";
-export { createAccountConsumerRuntime, registerAccountConsumer, startAccountConsumers, requestAccountConsumerFreeze, closeAccountConsumers, countAccountConsumers } from "@core/auth/account-consumers.js";
+export { createAccountConsumerRuntime, registerAccountConsumer, startAccountConsumers, requestAccountConsumerFreeze, closeAccountConsumers, countAccountConsumers, ACCOUNT_CONSUMER_KIND } from "@core/auth/account-consumers.js";
 export type { AccountConsumerInput, AccountConsumer, AccountStopCause, AccountFreezeControl, AccountConsumerRuntime, AccountConsumerRuntimeOptions } from "@core/auth/account-consumers.js";
 export { runWithContext, tryGetContext, getContext } from "@core/infra/request-context.js";
 
@@ -529,7 +529,7 @@ export {
   type AccountLookupAnswer,
   type ReferralBindingEvent,
 } from "@core/commerce/contract.js";
-export { createErrorHandler, type ErrorHandlerEvent } from "@core/http/error-handler.js";
+export { appErrorBody, createErrorHandler, type ErrorHandlerEvent } from "@core/http/error-handler.js";
 export { createInternalErrorHandler, type InternalErrorHandlerDeps } from "@core/http/internal-errors.js";
 export { createLogRequest, type InternalRequestLine } from "@core/http/log-request.js";
 export { membershipReadingsAt, type MembershipSnapshotRow } from "@core/auth/membership.repo.js";
