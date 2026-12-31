@@ -94,8 +94,9 @@ export function replaceFigure(scene: PoseScene, f: PoseFigure): PoseScene {
  * @returns True when they do.
  */
 export function drawnAlike(a: PoseFigure, b: PoseFigure, frame: Frame): boolean {
-  const [one, other] = [a, b].map((f) => JSON.stringify({ ...held(f, frame), bones: null }, (_key, value: unknown) => (typeof value === 'number' ? Math.round(value * 1e5) / 1e5 : value)));
-  return one === other && Object.entries(bonesOf(a)).every(([name, bone]) => same(bone, bonesOf(b)[name]));
+  const [one, other] = [a, b].map((f): Record<string, unknown> => ({ mirrored: false, ...held(f, frame), bones: null }));
+  return Object.entries(one).every(([key, value]) => (typeof value === 'number' ? Math.abs(value - Number(other[key])) < 1e-5 : value === other[key]))
+    && Object.entries(bonesOf(a)).every(([name, bone]) => same(bone, bonesOf(b)[name]));
 }
 
 /**

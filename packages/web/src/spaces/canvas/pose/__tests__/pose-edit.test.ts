@@ -59,6 +59,15 @@ describe('the figures of a pose image', () => {
     expect(drawnAlike(lying, moveFigure(lying, 0, -40, base), base)).toBe(false);
   });
 
+  it('sees no difference in a place a rounding error apart, on whichever sides of a digit', () => {
+    const base = freshScene();
+    const f = { ...base.figures[0]!, x: 0.065625 - 2e-16, y: 0.5 };
+    expect(drawnAlike(f, { ...f, x: 0.065625 + 2e-16 }, base)).toBe(true);
+    expect(drawnAlike(f, { ...f, x: 0.0657 }, base)).toBe(false);
+    expect(drawnAlike(f, { ...f, facing: 'back' }, base)).toBe(false);
+    expect(drawnAlike(f, { ...f, mirrored: true }, base)).toBe(false);
+  });
+
   it('adds in front, chosen, and beside the ones already there', () => {
     const { scene, selectedId } = addFigure(freshScene(), 'cat')!;
     expect(ids(scene)).toEqual([1, 2]);
