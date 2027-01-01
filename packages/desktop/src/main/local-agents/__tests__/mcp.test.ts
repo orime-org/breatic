@@ -44,6 +44,13 @@ describe("the tool server", () => {
     expect(await (await post(address, { method: "tools/call", params: { name: "echo", arguments: { a: 1 } } })).json()).toMatchObject({ result: { content: [{ type: "text", text: 'echo {"a":1}' }] } });
   });
 
+  it("hands the program a picture beside the words", async () => {
+    const { address } = await serverWith(async () => ({ text: "the scene", png: "aGk=" }));
+    expect(await (await post(address, { method: "tools/call", params: { name: "echo" } })).json()).toMatchObject({
+      result: { content: [{ type: "text", text: "the scene" }, { type: "image", data: "aGk=", mimeType: "image/png" }] },
+    });
+  });
+
   it("tells the program of a call that failed as a result it can read", async () => {
     const { address } = await serverWith(async () => {
       throw new Error("the node is locked");

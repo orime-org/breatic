@@ -387,6 +387,15 @@ describe('tools of ours', () => {
     expect(sent(batches).at(-1)).toEqual({ type: 'tool-output-available', toolCallId: 'q1', output: { text: 'A cat jumps.', credits: 1.5 } });
   });
 
+  it('hands the program a picture, which the reply does not keep', async () => {
+    const { deps, batches, host } = world();
+    deps.callTool = vi.fn(async () => ({ text: 'The scene.', png: 'aGk=' }));
+    const run = begin(deps);
+    await hear(run, { kind: 'call', id: 'q1', name: 'view_scene', input: {} });
+    expect(host.toolResult).toHaveBeenCalledWith('r1', 'q1', { text: 'The scene.', png: 'aGk=' });
+    expect(sent(batches).at(-1)).toEqual({ type: 'tool-output-available', toolCallId: 'q1', output: 'The scene.' });
+  });
+
   it('keeps what a call that failed cost all the same', async () => {
     const { deps, batches, host } = world();
     deps.callTool = vi.fn(async () => ({ text: 'No answer came.', error: true, credits: 1.5 }));

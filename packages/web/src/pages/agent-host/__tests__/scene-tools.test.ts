@@ -23,6 +23,9 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
 // jsdom never decodes the format probe images.
 vi.mock('@web/spaces/three-d/model-texture-format', () => ({ detectTextureFormatSupport: async () => ({ webp: true, avif: true }) }));
 
+const drawScene = vi.hoisted(() => vi.fn());
+vi.mock('@web/pages/agent-host/scene-view', () => ({ drawScene }));
+
 import { canvasApi } from '@web/data/api/canvas';
 import * as sceneApi from '@web/data/api/scene';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
@@ -32,6 +35,7 @@ import type { PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { callAgentTool } from '@web/pages/agent-host/page-tools';
 import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { IMPORT_LIMITS } from '@web/spaces/three-d/__tests__/scene-import-fixtures';
+import * as derivedImages from '@web/spaces/canvas/upload-derived-image';
 import * as pictureSizes from '@web/spaces/three-d/look-picture-size';
 
 const PID = 'p1';
@@ -43,6 +47,7 @@ const CHAIR = { url: 'https://cdn.example/chair.glb', mimeType: 'model/gltf-bina
 const CONTROLS = {
   import: { ...IMPORT_LIMITS, maxTextureBytes: 1_000_000, maxPictureHeaderBytes: 1000 },
   director: { maxLights: 2 },
+  capture: { longEdgePx: 2048 },
 };
 
 const openScene = vi.fn();
@@ -257,6 +262,39 @@ describe('read_scene', () => {
     expect(read.objects).toHaveLength(20);
     expect(read.objects[0]).toEqual({ id: expect.any(String) as string, name: 'Box 0', what: 'box' });
     expect(read.note).toContain('object_ids');
+  });
+});
+
+describe('view_scene', () => {
+  const png = (text: string): Blob => new Blob([text], { type: 'image/png' });
+
+  it('shows the whole scene, saying what could not be drawn', async () => {
+    drawScene.mockResolvedValue({ pictures: [png('hi')], missing: ['"A" is not drawn: 404'] });
+    await edit(agent(), { do: 'add', what: 'box', name: 'A' });
+    openScene.mockReset();
+    const answer = await call(agent(), 'view_scene', {});
+    expect(answer).toMatchObject({ png: 'aGk=', text: expect.stringContaining('"A" is not drawn: 404') as string });
+    expect(answer.error).toBeUndefined();
+    expect(drawScene).toHaveBeenCalledWith(expect.objectContaining({ objects: [expect.objectContaining({ name: 'A' })] }), null, [1024], CONTROLS, expect.any(AbortSignal));
+    expect(openScene).toHaveBeenCalledWith(NAME, false);
+  });
+
+  it('looks through a camera or from a point, and keeps the picture for the canvas when asked', async () => {
+    drawScene.mockResolvedValue({ pictures: [png('hi'), png('large')], missing: [] });
+    const upload = vi.spyOn(derivedImages, 'uploadDerivedImage').mockResolvedValue('https://cdn.example/shot.png');
+    await edit(agent(), { do: 'add', what: 'camera', name: 'Front' }, { do: 'add', what: 'box', name: 'B' });
+    const { Front, B } = byName();
+    openScene.mockReset();
+    const kept = await call(agent(), 'view_scene', { camera_id: Front!.id, keep: true });
+    expect(kept.text).toContain('https://cdn.example/shot.png');
+    expect(kept.png).toBe('aGk=');
+    expect(drawScene).toHaveBeenLastCalledWith(expect.anything(), { camera: expect.objectContaining({ id: Front!.id }) }, [1024, 2048], CONTROLS, expect.any(AbortSignal));
+    expect(upload).toHaveBeenCalledWith(expect.objectContaining({ type: 'image/png', size: 5 }), { projectId: PID, spaceId: SCENE });
+    expect(openScene).toHaveBeenCalledWith(NAME, true);
+    await call(agent(), 'view_scene', { position: [0, 1, 5], target: [0, 1, 0] });
+    expect(drawScene).toHaveBeenLastCalledWith(expect.anything(), { view: { position: [0, 1, 5], target: [0, 1, 0] } }, [1024], CONTROLS, expect.any(AbortSignal));
+    expect(await call(agent(), 'view_scene', { camera_id: B!.id })).toMatchObject({ error: true, text: expect.stringContaining(Front!.id) as string });
+    expect(await call(agent(), 'view_scene', { position: [0, 1, 5] })).toMatchObject({ error: true });
   });
 });
 

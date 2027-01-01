@@ -3,7 +3,7 @@
 
 /** The tools a local Agent builds 3D scenes with (inner#2488). */
 
-import { isSceneModelFile, SCENE_POSE_HIPS_KEY, t, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
+import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, SCENE_POSE_HIPS_KEY, SceneVectorSchema, t, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
 import { z } from 'zod';
 
 import { canvasApi } from '@web/data/api/canvas';
@@ -14,7 +14,9 @@ import { AGENT_SCENE_ORIGIN, asAgentStep } from '@web/pages/agent-host/agent-ste
 import { assertSpace, changed, pageTool, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { planSceneChanges, SCENE_CHANGES_DESCRIPTION, sceneChangesSchema, sceneRefusal, thingOf, type PlaceableModel, type SceneChange } from '@web/pages/agent-host/scene-edit';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
+import type { SceneLookout } from '@web/pages/agent-host/scene-view';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
+import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 
 type SceneModels = typeof import('@web/pages/agent-host/scene-models');
 
@@ -114,6 +116,9 @@ async function ownPictures(projectId: string, changes: readonly SceneChange[]): 
   return urls.length === 0 ? {} : (await canvasApi.paste({ project_id: projectId, urls, pairs: [], history: [] })).map;
 }
 
+/** The long edge of the picture a program looks at, in pixels: enough to judge a scene by, and what vision models take whole. */
+const SEEN_LONG_EDGE = 1024;
+
 const space = { space_id: z.string() };
 
 /** The page's tools for 3D Spaces, by name. */
@@ -168,6 +173,31 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
         throw 'at' in written ? sceneRefusal(written.at, written.reason, maxLights) : new ToolRefusal('Nothing was changed: the Space has no room left.');
       }, hold);
       return changed(Object.keys(made).length === 0 ? 'Done.' : `Done. The ids of what was added: ${JSON.stringify(made)}`, { spaceId });
+    },
+  ),
+
+  view_scene: pageTool(
+    'Look at a 3D Space: answers a picture of it. Gives all of the scene, or what one of its cameras takes (`camera_id`), or the scene from a point (`position` and `target`, in metres). ' +
+      'With `keep` the picture is also saved in Breatic, larger, and its address given: propose_canvas_action puts it on a canvas, where it can be the reference for an image or a video.',
+    z.object({ ...space, camera_id: z.string().optional(), position: SceneVectorSchema.optional(), target: SceneVectorSchema.optional(), keep: z.boolean().optional() }).strict()
+      .refine(({ position, target }) => (position === undefined) === (target === undefined), 'give position and target together')
+      .refine(({ camera_id: camera, position }) => camera === undefined || position === undefined, 'give camera_id or a position, not both'),
+    async (deps, { space_id: spaceId, camera_id: cameraId, position, target, keep = false }, signal) => {
+      const { projectId } = deps;
+      const { scene } = await openScene(deps, spaceId, keep);
+      const camera = scene.objects.filter(isSceneCamera).find(({ id }) => id === cameraId);
+      if (cameraId !== undefined && camera === undefined) {
+        const cameras = scene.objects.filter(isSceneCamera).map(({ id, name }) => `${JSON.stringify(name)} (${id})`);
+        throw new ToolRefusal(`${cameraId} is not a camera of the scene. ${cameras.length === 0 ? 'It has none.' : `It has: ${cameras.join(', ')}.`}`);
+      }
+      const from: SceneLookout | null = camera !== undefined ? { camera } : position !== undefined && target !== undefined ? { view: { position, target } } : null;
+      const [controls, { drawScene }] = await Promise.all([getSceneControls(projectId, signal), import('@web/pages/agent-host/scene-view')]);
+      const { pictures: [seen, large], missing } = await drawScene(scene, from, keep ? [SEEN_LONG_EDGE, controls.capture.longEdgePx] : [SEEN_LONG_EDGE], controls, signal);
+      const address = large === undefined ? undefined : await uploadDerivedImage(new File([large], `${camera?.name ?? '3D'}.png`.replace(/[\\/:*?"<>|]/gu, '_'), { type: 'image/png' }), { projectId, spaceId });
+      return {
+        text: ['The scene as it is now.', ...missing.map((one) => `${one}.`), ...(address === undefined ? [] : [`Saved as ${address}.`])].join(' '),
+        png: encodeBase64Bytes(await seen!.arrayBuffer()),
+      };
     },
   ),
 };

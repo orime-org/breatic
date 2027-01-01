@@ -14,7 +14,7 @@
  * it already.
  */
 
-import type { DesktopAgentHost, DesktopProject, LocalLentTool, LocalRunEvent, LocalRunMessage, LocalRunState, LocalRunTaken } from '@breatic/shared';
+import type { DesktopAgentHost, DesktopProject, LocalLentTool, LocalRunEvent, LocalRunMessage, LocalRunState, LocalRunTaken, LocalToolResult } from '@breatic/shared';
 import type { UIMessageChunk } from 'ai';
 
 import type { localAgentApi, LocalRunEnding } from '@web/data/api/local-agent';
@@ -33,10 +33,7 @@ const BATCH_CHARS = 250_000;
 const SHOWN_CHARS = 8_000;
 
 /** What a call of one of our tools came to. */
-export interface PageToolResult {
-  /** What the program reads. */
-  text: string;
-  error?: boolean;
+export interface PageToolResult extends LocalToolResult {
   /** What the reply keeps of it, when that is not the words themselves. */
   shown?: unknown;
   /** What it cost, when it cost credits. */

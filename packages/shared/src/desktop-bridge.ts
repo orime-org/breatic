@@ -132,6 +132,14 @@ export interface LocalRunStart {
   tools: LocalLentTool[];
 }
 
+/** What a call of one of our tools came to, as its program reads it. */
+export interface LocalToolResult {
+  text: string;
+  error?: boolean;
+  /** A PNG to look at beside the words, in base64. */
+  png?: string;
+}
+
 /** What only the hidden page that runs local Agents may do. */
 export interface DesktopAgentHost {
   /** The page has loaded: what an earlier one left running is ended. */
@@ -142,7 +150,7 @@ export interface DesktopAgentHost {
   say(runId: string, text: string): Promise<boolean>;
   stop(runId: string): Promise<void>;
   answer(runId: string, askId: string, option: LocalAskOption): Promise<void>;
-  toolResult(runId: string, callId: string, result: { text: string; error?: boolean }): Promise<void>;
+  toolResult(runId: string, callId: string, result: LocalToolResult): Promise<void>;
   /** Put a file the user attached elsewhere into the Project's folder, a piece at a time; the last answers with its path in it. */
   giveBytes(project: DesktopProject, file: { id: string; name: string; last: boolean }, bytes: Uint8Array | null): Promise<string | null>;
   /** Put a file of the Project's folder into a file input of the page; false when the path is not one. */

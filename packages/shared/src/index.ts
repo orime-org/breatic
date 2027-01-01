@@ -401,7 +401,7 @@ export {
   type DesktopProject,
   type DesktopProjectFolder,
   type LocalRunEvent,
-  type LocalRunStart,
+  type LocalRunStart, type LocalToolResult,
   type LocalToolKind,
 } from "@shared/desktop-bridge.js";
 
