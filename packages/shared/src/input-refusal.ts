@@ -81,12 +81,20 @@ function sentenceOf(limit: InputLimitShape): { key: string; count: number; name:
   return undefined;
 }
 
+/** How the page that shows a refusal speaks of what was refused. */
+export interface RefusalShown {
+  /** What the user named the file, or the label its slot is drawn under. */
+  readonly file?: string | undefined;
+  /** What refuses it where no model is shown: a tool, or the way picked in it. The model by its name when left out. */
+  readonly by?: "way" | "tool" | undefined;
+}
+
 /** The names of the files a limit can be on, as their slots and nodes are labelled. */
 const MEDIA_NAMES: Readonly<Record<MediaLimit["name"], string>> = {
   first_frame: "canvas.generatePanel.firstFrame",
   end_frame: "canvas.generatePanel.endFrame",
-  style: "canvas.generatePanel.style",
-  reference: "canvas.generatePanel.reference",
+  style: "server.model.input_field.style_image",
+  reference: "server.model.input_field.reference_image",
   image: "canvas.handle.nodeImage",
   video: "canvas.handle.nodeVideo",
   audio: "canvas.handle.nodeAudio",
@@ -96,7 +104,7 @@ const MEDIA_NAMES: Readonly<Record<MediaLimit["name"], string>> = {
 
 /**
  * A file's size in the megabytes the vendors state their limits in, rounded so that a file over a limit never reads
- * the same as the limit.
+ * the same as the limit. The number and its unit stay on one line.
  * @param bytes - The size.
  * @param round - Down for a limit, up for a file.
  * @returns The size with its unit, e.g. `50 MB`.
@@ -104,28 +112,30 @@ const MEDIA_NAMES: Readonly<Record<MediaLimit["name"], string>> = {
  */
 function megabytes(bytes: number, round: (value: number) => number): string {
   const locale = getActiveLocale();
-  return isolate(new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 }).format(round(bytes / 1e5) / 10), locale);
+  return isolate(new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 }).format(round(bytes / 1e5) / 10).replaceAll(" ", "\u00a0"), locale);
 }
 
 /**
  * Tell the user which of their files the model does not take, its limit and what the file is (inner#2134).
  * @param media - The limit the file broke.
  * @param model - What the user knows the model as.
- * @param file - What the user named the file, when the page shows it by that name.
+ * @param shown - How the page that says it speaks of the file and of what refuses it.
  * @returns The sentence.
  * @throws {never} Never.
  */
-function mediaText(media: MediaLimit, model: string, file: string | undefined): string {
+function mediaText(media: MediaLimit, model: string, shown: RefusalShown): string {
+  const { file, by = "model" } = shown;
   const { measure, max, min, actual } = media;
   /**
-   * A width and a height as they are read.
+   * A width and a height as they are read, held on one line.
    * @param size - Both, in pixels.
    * @returns E.g. `1280 × 720`.
    */
-  const frame = (size: readonly [number, number]): string => isolate(`${String(size[0])} × ${String(size[1])}`, getActiveLocale());
+  const frame = (size: readonly [number, number]): string => isolate(`${String(size[0])}\u00a0×\u00a0${String(size[1])}`, getActiveLocale());
   const bounded = measure === "side" || measure === "pixels" || measure === "bytes" || measure === "ratio";
   return t(`server.model.input_limit.media_${measure}${bounded ? (max === undefined ? "_min" : "_max") : ""}`, {
     model,
+    by,
     field: file !== undefined ? isolate(file, getActiveLocale()) : `${t(MEDIA_NAMES[media.name])}${media.item === undefined ? "" : ` ${String(media.item)}`}`,
     max: measure === "bytes" ? megabytes(max ?? 0, Math.floor) : (max ?? 0),
     min: min ?? 0,
@@ -141,22 +151,23 @@ function mediaText(media: MediaLimit, model: string, file: string | undefined): 
  * settings do not suit the model. One sentence, the same on the panel, in the server's refusal and on a failed node.
  * @param refusal - The refusal of the first upstream the run's route would try.
  * @param model - What the user knows the model as.
- * @param file - What the user named the file a refusal is about, when the page shows it by that name.
+ * @param shown - How the page that says it speaks of the file a refusal is about, and of what refuses it.
  * @returns The sentence.
  * @throws {never} Never.
  */
-export function inputRefusalText(refusal: InputRefusalShape, model: string, file?: string): string {
+export function inputRefusalText(refusal: InputRefusalShape, model: string, shown: RefusalShown = {}): string {
+  const { by = "model" } = shown;
   const { limit, relaxed, media } = refusalFacts(refusal);
-  if (media !== undefined) return mediaText(media, model, file);
+  if (media !== undefined) return mediaText(media, model, shown);
   if (relaxed !== undefined && limit === undefined) {
     return t("server.model.input_limit.relaxed_moderation", { model, field: t(RELAXED_FIELDS[relaxed] ?? `canvas.generatePanel.param.${relaxed}`) });
   }
   const sentence = limit === undefined ? undefined : sentenceOf(limit);
-  if (limit === undefined || sentence === undefined) return t("server.model.input_limit.unsupported", { model });
+  if (limit === undefined || sentence === undefined) return t("server.model.input_limit.unsupported", { model, by });
   // A param with a name of its own goes by it; else a length in seconds is of a video or an audio param (`videos`,
   // `reference_audios` among them), and a count of text.
   const kind = limit.measure !== "seconds" ? "prompt" : limit.field.includes("audio") ? "audio" : "video";
   const name = NAMED_FIELDS.has(limit.field) ? limit.field : kind;
   const field = t(`server.model.input_field.${name}`);
-  return t(sentence.key, { model, field, [sentence.name]: sentence.count });
+  return t(sentence.key, { model, by, field, [sentence.name]: sentence.count });
 }

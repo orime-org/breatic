@@ -14,6 +14,7 @@ import { GENERATION_PAUSED_REASON } from '@breatic/shared';
 import { ApiException } from '@web/data/api/types';
 import { refusalSentence } from '@web/data/api/server-message';
 import { formatBytes } from '@web/lib/format-bytes';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 
 /** The translate function, with ICU values. */
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -79,4 +80,15 @@ export async function executeErrorMessage(err: unknown, translate: Translate): P
 export async function executeFailureMessage(err: unknown, translate: Translate): Promise<string> {
   if (err instanceof ApiException && (err.status === 422 || err.status === 403) && err.fromServer) return err.message;
   return executeErrorMessage(err, translate);
+}
+
+/**
+ * Say why an execute press failed. A run our server refused for its settings or files stays long enough to read.
+ * @param err - What the request threw.
+ * @param translate - The i18n translate function.
+ * @returns Nothing, once it is on screen.
+ */
+export async function sayExecuteFailure(err: unknown, translate: Translate): Promise<void> {
+  const refused = err instanceof ApiException && err.status === 422 && err.fromServer;
+  toast.error(await executeFailureMessage(err, translate), refused ? { duration: LONG_TOAST_MS } : undefined);
 }

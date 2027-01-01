@@ -12,7 +12,8 @@ import { ReactFlow } from '@xyflow/react';
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('@web/lib/toast', () => ({
+vi.mock('@web/lib/toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/lib/toast')>()),
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
 // jsdom has no 2D rasteriser; the pixel check runs in Playwright.
@@ -527,7 +528,7 @@ describe('an enlargement whose most depends on the way picked', () => {
     ] as unknown as CanvasNodeView[], onRun));
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringMatching(/FLUX\.3 Video Upscale.*3,686,400/));
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringMatching(/^Video: This way takes .*3,686,400/), { duration: 8000 });
   });
 });
 
@@ -626,7 +627,7 @@ describe('a mini-tool run no upstream here takes', () => {
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
-      'Vocal Remover can’t take this run as set up. Change the settings or pick another model.',
+      'This way can’t take this run as set up. Change the settings or pick another way.', { duration: 8000 },
     );
   });
 });

@@ -193,7 +193,7 @@ export function variantKeyOf(spec: MiniToolSpec): string | undefined {
  * Whose limit a refused source met, as the messages that say it take it: the way picked, where another way of the tool
  * may take the source (inner#2496), else the tool.
  * @param spec - The tool.
- * @returns The `by` of the `sourceTooLong`, `sourceTooLarge`, `sourceFormat` and `sourceFrameTooLarge` messages.
+ * @returns The `by` of the `sourceTooLong` message and of `inputRefusalText`.
  */
 export function sourceLimitBy(spec: MiniToolSpec): "way" | "tool" {
   return variantKeyOf(spec) === undefined ? "tool" : "way";

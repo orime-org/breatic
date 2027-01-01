@@ -1956,6 +1956,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.model.input_field.video": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.audio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.source_audio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_field.reference_image": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_field.style_image": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.canvas.voices_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.three_d.model_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.three_d.prompt_required": { excluded: REASONS.SAYS_WHAT_HAPPENED },

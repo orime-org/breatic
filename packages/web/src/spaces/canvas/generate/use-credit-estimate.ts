@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { inputRefusalText, mediaRefusals, type InputRefusalShape, type MediaFacts, type MediaRefusal, type ModelEntry, type RunRoute } from '@breatic/shared';
+import { inputRefusalText, mediaRefusals, type InputRefusalShape, type MediaFacts, type MediaRefusal, type ModelEntry, type RefusalShown, type RunRoute } from '@breatic/shared';
 import type { CreditEstimate, EstimateInput } from '@breatic/shared/pricing';
 
 import { ownKeyCredit, useKeyPlan } from '@web/features/byok/byok-query';
@@ -110,12 +110,14 @@ function factsOf(nodes: readonly { data: NodeView }[]): Record<string, MediaFact
   }));
 }
 
-/** What an entry shows a run's files under. */
+/** What an entry shows a run's files under, and speaks of as what runs it. */
 export interface ShownFiles {
   /** The rows of its rail. */
   readonly references?: readonly Pick<ReferenceRailItem, 'mediaUrl' | 'sourceNodeName'>[];
   /** The slots it draws, each with its label. */
   readonly slots?: readonly { param: string; labelKey: string }[];
+  /** The tool, or the way picked in it, where the entry shows no model. */
+  readonly by?: RefusalShown['by'];
 }
 
 /** An entry that shows no file by a name of its own. */
@@ -160,7 +162,7 @@ export interface RunCheck {
  *   none and prices on the default route.
  * @param nodes - The canvas's nodes, whose files are held to the model's limits before the press sends them; one not
  *   on a node is held to them by the server.
- * @param shown - What the entry shows the run's files under, which a refusal names them by.
+ * @param shown - What the entry shows the run's files under and speaks of as what runs it, which a refusal names them by.
  * @returns The estimate's text, the refusal sentence and a ref to the latest one.
  */
 export function useRunCheck(
@@ -190,7 +192,7 @@ export function useRunCheck(
   const file = refused || model === undefined ? undefined : mediaRefusals(model.params, input.params, facts)[0];
   const refusal = refused ?? file;
   const named = file === undefined ? undefined : shownName(file, shown, t);
-  const refusalText = refusal === undefined || model === undefined ? undefined : inputRefusalText(refusal, model.display_name, named || undefined);
+  const refusalText = refusal === undefined || model === undefined ? undefined : inputRefusalText(refusal, model.display_name, { file: named || undefined, by: shown.by });
   const latestRefusal = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     latestRefusal.current = refusalText;

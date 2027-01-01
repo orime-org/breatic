@@ -33,7 +33,7 @@ import { Button } from '@web/components/ui/button';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { asContentView } from '@web/data/yjs/node-view';
 import { useTranslation } from '@web/i18n/use-translation';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { cropSourceSelector, intrinsicSize, isCropSource } from '@web/spaces/canvas/crop/crop-source';
 import { canvasRootOf, useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
@@ -492,7 +492,7 @@ function OpenMiniToolPanel({
     [spec, snapshot, sourceWidth, sourceHeight],
   );
   // Priced, and asked why no upstream here takes it (#1521), said by the press.
-  const { creditText: estimate, creditDetail: estimateDetail, refusalText } = useRunCheck(entry, estimateInput, catalog?.credit_multiplier ?? 1, projectId, nodes);
+  const { creditText: estimate, creditDetail: estimateDetail, refusalText } = useRunCheck(entry, estimateInput, catalog?.credit_multiplier ?? 1, projectId, nodes, { by: sourceLimitBy(spec) });
   const mode = creditMode(spec);
   const creditText =
     mode === 'free'
@@ -556,7 +556,7 @@ function OpenMiniToolPanel({
     }
     if (refusal === 'noUsableFactor') {
       // A source the model does not take at all is the reason no factor fits it.
-      toast.warning(refusalText ?? t('canvas.miniTool.panel.noUsableFactor'));
+      toast.warning(refusalText ?? t('canvas.miniTool.panel.noUsableFactor'), refusalText === undefined ? undefined : { duration: LONG_TOAST_MS });
       return;
     }
     if (refusal === 'sourceTooLargeToExpand') {
@@ -577,7 +577,7 @@ function OpenMiniToolPanel({
     }
     if (refusal !== null) return;
     if (refusalText !== undefined) {
-      toast.warning(refusalText);
+      toast.warning(refusalText, { duration: LONG_TOAST_MS });
       return;
     }
     // What the user made on the node is copied out now, so a later change

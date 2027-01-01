@@ -187,13 +187,13 @@ describe('useRunCheck — the files on the canvas', () => {
     renderHook(() => useRunCheck(PICKY, { params }, 1, undefined, nodes, shown), { wrapper: wrapper() }).result.current.refusalText;
 
   it('says what a picture too small for the model measures, and lets one too large through to be made smaller', () => {
-    expect(said({ image: 'small.png' })).toMatch(/Midjourney.*300.*200 × 900/);
+    expect(said({ image: 'small.png' })).toMatch(/Midjourney.*300.*200\u00a0×\u00a0900/);
     expect(said({ image: 'huge.png' })).toBeUndefined();
   });
 
   it('says what a video in another format, or too large, is', () => {
     expect(said({ videos: ['a.mov'] })).toMatch(/MP4.*MOV/);
-    expect(said({ videos: ['big.mp4'] })).toMatch(/50 MB.*60 MB/);
+    expect(said({ videos: ['big.mp4'] })).toMatch(/50\u00a0MB.*60\u00a0MB/);
   });
 
   it('calls a reference by the name its row in the rail shows, whichever other node shows the same file', () => {
@@ -207,6 +207,11 @@ describe('useRunCheck — the files on the canvas', () => {
     expect(said({ image: 'small.png' }, { slots })).toMatch(/^Character: /);
     expect(said({ image: ['huge.png', 'small.png'] }, { slots })).toMatch(/^Character 2: /);
     expect(said({ image: 'small.png' })).toMatch(/^Image: /);
+  });
+
+  it('speaks of the tool where the entry shows no model', () => {
+    expect(said({ image: 'small.png' }, { by: 'tool' })).toMatch(/^Image: This tool needs at least 300 /);
+    expect(said({ image: 'small.png' }, { by: 'way' })).toMatch(/^Image: This way needs at least 300 /);
   });
 
   it('lets an audio through that is made into an MP3, and stops one too long for that', () => {

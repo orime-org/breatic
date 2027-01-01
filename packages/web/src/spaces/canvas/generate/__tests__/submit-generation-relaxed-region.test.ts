@@ -13,7 +13,8 @@ import { t } from '@breatic/shared';
 vi.mock('@web/data/api/canvas', () => ({
   canvasApi: { createTask: vi.fn() },
 }));
-vi.mock('@web/lib/toast', () => ({
+vi.mock('@web/lib/toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/lib/toast')>()),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 

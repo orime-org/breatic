@@ -782,7 +782,7 @@ describe('AudioGeneratePanelContainer — submitting', () => {
     // The refusal is worked out off the render path, once the rules have loaded.
     await new Promise((resolve) => setTimeout(resolve, 300));
     fireEvent.click(screen.getByTestId('generate-audio-execute'));
-    expect(toast.warning).toHaveBeenCalledWith('Capped TTS takes at most 5 characters in the text.', expect.anything());
+    expect(toast.warning).toHaveBeenCalledWith('Capped TTS takes at most 5 characters in the text.', expect.objectContaining({ duration: 8000 }));
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -1104,7 +1104,7 @@ describe('AudioGeneratePanelContainer — the music modes', () => {
     // The refusal is worked out off the render path, once the rules have loaded.
     await new Promise((resolve) => setTimeout(resolve, 300));
     fireEvent.click(screen.getByTestId('generate-audio-execute'));
-    expect(toast.warning).toHaveBeenCalledWith('Mureka V9.5 Song takes at most 20 characters in the lyrics.', expect.anything());
+    expect(toast.warning).toHaveBeenCalledWith('Mureka V9.5 Song takes at most 20 characters in the lyrics.', expect.objectContaining({ duration: 8000 }));
     expect(create).not.toHaveBeenCalled();
   });
 

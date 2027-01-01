@@ -1762,7 +1762,7 @@ describe('GeneratePanelContainer — a run no upstream here takes (#1521)', () =
     await new Promise((resolve) => setTimeout(resolve, 300));
     fireEvent.click(await screen.findByTestId('generate-execute'));
 
-    expect(toast.warning).toHaveBeenCalledWith('Capped Image takes at most 5 characters in the text.', expect.anything());
+    expect(toast.warning).toHaveBeenCalledWith('Capped Image takes at most 5 characters in the text.', expect.objectContaining({ duration: 8000 }));
     expect(createSpy).not.toHaveBeenCalled();
     listSpy.mockRestore();
     createSpy.mockRestore();
@@ -1801,7 +1801,7 @@ describe('GeneratePanelContainer — a picture its model does not take (inner#21
     await waitFor(() => expect(btn).not.toBeDisabled());
     fireEvent.click(btn);
 
-    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/Limited needs at least 300 pixels on each side\. This one is .*200/), expect.anything());
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/Limited needs at least 300 pixels on each side\. This one is .*200/), expect.objectContaining({ duration: 8000 }));
     expect(createSpy).not.toHaveBeenCalled();
     listSpy.mockRestore();
     createSpy.mockRestore();

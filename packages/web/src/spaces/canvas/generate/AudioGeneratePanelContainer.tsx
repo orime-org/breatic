@@ -36,7 +36,7 @@ import { checkAdd } from '@web/data/yjs/space-write';
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import { useTextBodies } from '@web/data/yjs/use-text-body';
 import { useTranslation } from '@web/i18n/use-translation';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 import {
   audioMissing,
   audioSlotsForModel,
@@ -581,7 +581,7 @@ function AudioGeneratePanelBody({
       inputRefusal: latestRefusal.current,
     });
     if (verdict?.message !== undefined) {
-      toast.warning(verdict.message);
+      toast.warning(verdict.message, { duration: LONG_TOAST_MS });
       return;
     }
     if (verdict != null) {

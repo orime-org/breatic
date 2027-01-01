@@ -176,7 +176,7 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
   const snapshot = snapshotOf(spec, body, entry);
   const input = miniToolEstimateInput(spec, snapshot);
   // First, so a frame the model does not take is said as that rather than as a result it cannot make.
-  await assertTakesInput(model, entry.display_name, input, route, { tool: body.tool, projectId: body.project_id }, onAccount);
+  await assertTakesInput(model, entry.display_name, input, route, { tool: body.tool, projectId: body.project_id }, onAccount, sourceLimitBy(spec));
   await assertSourceWithinModel(spec, body, entry);
   const params: Record<string, unknown> = { ...input.params };
   // The way the user picked stays on the task: the worker reads the run's model and results from it (inner#2082).

@@ -109,4 +109,11 @@ describe("assertTakesInput (#1521)", () => {
       "execute_gate_rejected",
     );
   });
+
+  it("speaks of the tool where the run is a tool's, which shows no model", async () => {
+    inputRefusalFor.mockResolvedValueOnce({ reason: "r", limit: { field: "prompt", measure: "characters", max: 8000 } });
+    await expect(assertTakesInput("m", "Model Name", input, undefined, { tool: "image.series" }, undefined, "tool")).rejects.toMatchObject({
+      message: "This tool takes at most 8,000 characters in the text.",
+    });
+  });
 });

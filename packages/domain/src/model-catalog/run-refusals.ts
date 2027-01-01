@@ -7,7 +7,7 @@
  */
 
 import { AppError, ValidationError } from "@breatic/core";
-import { inputRefusalText, t, type InputRefusalShape } from "@breatic/shared";
+import { inputRefusalText, t, type InputRefusalShape, type RefusalShown } from "@breatic/shared";
 import type { Servability } from "@domain/model-catalog/model-catalog.js";
 
 /**
@@ -27,8 +27,9 @@ export function unservableError(served: Exclude<Servability, { servable: true }>
  * The refusal of a run no upstream takes, naming the limit it broke.
  * @param refusal - What the upstreams said.
  * @param displayName - What the user knows the model as.
+ * @param by - The tool, or the way picked in it, the run is of; left out where the user picked the model.
  * @returns The 422.
  */
-export function inputRefusalError(refusal: InputRefusalShape, displayName: string): ValidationError {
-  return new ValidationError(inputRefusalText(refusal, displayName));
+export function inputRefusalError(refusal: InputRefusalShape, displayName: string, by?: RefusalShown["by"]): ValidationError {
+  return new ValidationError(inputRefusalText(refusal, displayName, { by }));
 }

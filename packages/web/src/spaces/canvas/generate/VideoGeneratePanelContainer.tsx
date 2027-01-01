@@ -35,7 +35,7 @@ import {
 import { useShots, useShotWords } from '@web/data/yjs/use-storyboard';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { useTranslation } from '@web/i18n/use-translation';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import {
   finalModelOf,
@@ -851,7 +851,7 @@ function VideoGeneratePanelBody({
       inputRefusal: latestRefusal.current,
     });
     if (verdict?.message !== undefined) {
-      toast.warning(verdict.message);
+      toast.warning(verdict.message, { duration: LONG_TOAST_MS });
       return;
     }
     if (verdict != null) {

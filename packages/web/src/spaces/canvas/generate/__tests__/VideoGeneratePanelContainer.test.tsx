@@ -1598,7 +1598,7 @@ describe('VideoGeneratePanelContainer', () => {
       );
       fireEvent.click(screen.getByTestId('generate-video-execute'));
 
-      expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/OmniHuman 1\.5 takes a long side up to 2\.5 times the short side/), expect.anything());
+      expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/OmniHuman 1\.5 takes a long side up to 2\.5 times the short side/), expect.objectContaining({ duration: 8000 }));
       expect(createTask).not.toHaveBeenCalled();
     });
 
@@ -2741,7 +2741,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
       fireEvent.click(screen.getByTestId('generate-video-execute'));
 
-      expect(toast.warning).toHaveBeenCalledWith('Kling v4 takes at most 5 characters in the text.', expect.anything());
+      expect(toast.warning).toHaveBeenCalledWith('Kling v4 takes at most 5 characters in the text.', expect.objectContaining({ duration: 8000 }));
       expect(createTask).not.toHaveBeenCalled();
     });
 
@@ -2781,7 +2781,7 @@ describe('multi-shot inside a mode (inner#2192)', () => {
       await new Promise((resolve) => setTimeout(resolve, 300));
       fireEvent.click(screen.getByTestId('generate-video-execute'));
 
-      expect(toast.warning).toHaveBeenCalledWith('Wan 3 takes at most 40 characters in the text.', expect.anything());
+      expect(toast.warning).toHaveBeenCalledWith('Wan 3 takes at most 40 characters in the text.', expect.objectContaining({ duration: 8000 }));
       expect(createTask).not.toHaveBeenCalled();
     });
   });

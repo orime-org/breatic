@@ -4714,6 +4714,7 @@
       "model-catalog:descriptions.seedream-v5.5-panorama",
       "model-catalog:values.Reference",
       "model-catalog:values.Style & references",
+      "server.model.input_field.reference_image",
       "spaces.threeD.generateDialog.views"
     ],
     "approved": {

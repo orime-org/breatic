@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 
 import {
   getPromptFragment,
@@ -577,7 +577,7 @@ function GeneratePanelBody({
       inputRefusal: latestRefusal.current,
     });
     if (verdict?.message !== undefined) {
-      toast.warning(verdict.message);
+      toast.warning(verdict.message, { duration: LONG_TOAST_MS });
       return;
     }
     if (verdict != null) {
