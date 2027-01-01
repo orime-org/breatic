@@ -139,7 +139,8 @@ const proposalNode = z
       .literal(true)
       .optional()
       .describe("On a node with existing: delete it from the canvas, with its edges; give nothing else on it"),
-    material: materialFrom(`a picture saved with ${SAVE_IMAGE}`),
+    /** Where it comes from is said by `nodesTaking`. */
+    material: userUrlSchema.optional(),
     template: z
       .union([
         z.object({ id: z.string().min(1), key: z.string().min(1).optional(), anchor: z.number().int().min(0).optional() }).strict(),

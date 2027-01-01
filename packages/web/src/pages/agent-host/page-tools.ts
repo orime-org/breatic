@@ -145,7 +145,7 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
     async (deps, { path }, signal) => {
       await deps.hold.open(docName.projectMeta(deps.projectId), false);
       const file = await folderFile(deps, path);
-      return { text: JSON.stringify({ url: await storeFile(deps.projectId, file, signal), name: file.name }), shown: { file: file.name } };
+      return { text: JSON.stringify({ url: await storeFile(file, { projectId: deps.projectId }, signal), name: file.name }), shown: { file: file.name } };
     },
   ),
 

@@ -55,6 +55,15 @@ function short(value: number): number {
 }
 
 /**
+ * A number a scale is worked out from, or is, however small.
+ * @param value - The number.
+ * @returns It, to four significant digits, never minus zero.
+ */
+function scaling(value: number): number {
+  return Number(value.toPrecision(4)) + 0;
+}
+
+/**
  * An object as an Agent reads it.
  * @param object - The object.
  * @param three - The three.js side.
@@ -68,7 +77,7 @@ function described(object: SceneObject, three: SceneModels): Record<string, unkn
     ...(model.kind === 'asset' && { model: model.url }),
     position: position.map(short),
     rotation: degreesOf(rotation).map(short),
-    ...(isSceneModelFile(model) && { scale: scale.map((factor) => Number(factor.toPrecision(4))) }),
+    ...(isSceneModelFile(model) && { scale: scale.map(scaling) }),
     ...own,
     ...(locked && { locked }),
     ...(pose !== undefined && { pose: Object.fromEntries(Object.entries(pose).map(([key, value]) => [key === SCENE_POSE_HIPS_KEY ? 'hips' : key, (key === SCENE_POSE_HIPS_KEY ? value : degreesOf(value)).map(short)])) }),
@@ -89,7 +98,7 @@ async function measured(object: SceneObject, model: SceneModelFile, three: Scene
   try {
     const { box, parts, joints } = await three.modelFacts(model, limits, signal, object);
     return {
-      box: { min: box.min.map(short), max: box.max.map(short) },
+      box: { min: box.min.map(scaling), max: box.max.map(scaling) },
       // A built-in model's parts have no names, and take their colour from each viewer's theme.
       parts: parts.map(({ key, name, color, thumbnail: _thumbnail, ...part }) => ({ part: key, ...(name !== null && { name, color }), ...part })),
       joints,
@@ -352,11 +361,12 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       const ready = await prepareSceneModel([{ path: file.name, file }], entry, signal, limits).catch((err: unknown) => {
         throw err instanceof ModelImportError ? new ToolRefusal(`${path} cannot be brought in: ${modelFault(err)}.`) : err;
       });
-      const label = name ?? (stem.slice(0, SCENE_OBJECT_NAME_MAX) || path);
+      // Named as the import dialog names it: after the model that was taken, which a .zip may hold several of.
+      const label = name ?? (ready.entry.slice(ready.entry.lastIndexOf('/') + 1).replace(/\.(glb|gltf)$/iu, '').slice(0, SCENE_OBJECT_NAME_MAX) || path);
       const { center, min } = ready.bounds;
       try {
         const model = await sendModel(deps, held, spaceId, ready.file, label, signal);
-        const box = { min: min.map(short), max: center.map((middle, axis) => short(2 * middle - min[axis]!)) };
+        const box = { min: min.map(scaling), max: center.map((middle, axis) => scaling(2 * middle - min[axis]!)) };
         return changed(JSON.stringify({ model, name: label, box, ...(ready.warnings?.length && { not_shown: ready.warnings }) }), { spaceId, file: label });
       } finally {
         ready.dispose();
@@ -381,7 +391,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       const from: SceneLookout | null = camera !== undefined ? { camera } : position !== undefined && target !== undefined ? { view: { position, target } } : null;
       const [controls, { drawScene }] = await Promise.all([getSceneControls(projectId, signal), import('@web/pages/agent-host/scene-view')]);
       const { pictures: [seen, large], missing } = await drawScene(scene, from, keep ? [SEEN_LONG_EDGE, controls.capture.longEdgePx] : [SEEN_LONG_EDGE], controls, signal);
-      const address = large === undefined ? undefined : await storeFile(projectId, new File([large], `${camera?.name ?? '3D'}.png`.replace(/[\\/:*?"<>|]/gu, '_'), { type: 'image/png' }), signal, spaceId);
+      const address = large === undefined ? undefined : await storeFile(new File([large], `${camera?.name ?? '3D'}.png`.replace(/[\\/:*?"<>|]/gu, '_'), { type: 'image/png' }), { projectId, spaceId }, signal);
       return {
         text: ['The scene as it is now.', ...missing.map((one) => `${one}.`), ...(address === undefined ? [] : [`Saved as ${address}.`])].join(' '),
         png: encodeBase64Bytes(await seen!.arrayBuffer()),

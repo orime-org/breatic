@@ -103,10 +103,15 @@ function peer(command: SceneCommand): void {
   if (!done.ok) throw new Error(done.reason);
 }
 
-beforeEach(() => {
+/** Open the Project with its two Spaces, the scene empty. */
+function openProject(): void {
   const spaces = getDoc(docName.projectMeta(PID)).getMap<Y.Map<unknown>>('spaces');
   for (const [id, type, name] of [[SCENE, '3d', 'Cafe'], [CANVAS, 'canvas', 'Board']] as const) spaces.set(id, new Y.Map(Object.entries({ id, type, name })));
   getDoc(NAME).getMap('scene').set('formatVersion', SCENE_FORMAT_VERSION);
+}
+
+beforeEach(() => {
+  openProject();
   vi.spyOn(sceneApi, 'getSceneControls').mockResolvedValue(CONTROLS as never);
   vi.spyOn(sceneApi, 'listSpaceTasks').mockResolvedValue({ serverNow: '', tasks: [
     { id: 't1', label: 'Chair', status: 'done', kind: 'generation', modelFile: CHAIR },
@@ -143,6 +148,19 @@ describe('edit_scene', () => {
     expect(answer.text).toContain(`"table":"${made.Table!.id}"`);
     expect(answer.text).toContain(made.Waiter!.id);
     expect(answer.shown).toEqual({ landed: { spaceId: SCENE } });
+  });
+
+  it('adds each kind of thing as what it was asked for', async () => {
+    const kinds = ['box', 'figure', 'camera', 'directional_light', 'point_light', 'spot_light'];
+    for (const what of kinds) {
+      await edit(agent(), { do: 'add', what, name: 'It' });
+      expect((JSON.parse((await call(agent(), 'read_scene', {})).text) as { objects: object[] }).objects).toMatchObject([{ what }]);
+      await edit(agent(), { do: 'delete', ids: [byName().It!.id] });
+    }
+  });
+
+  it('says how bright a light goes', async () => {
+    expect(await edit(agent(), { do: 'add', what: 'directional_light', intensity: 21 })).toMatchObject({ error: true, text: expect.stringContaining('goes up to 20') as string });
   });
 
   it('sets cameras and lights, aiming them at a point', async () => {
@@ -254,10 +272,10 @@ describe('read_scene', () => {
     expect(read.objects[1]).not.toHaveProperty('scale');
   });
 
-  it('gives the scale of something very small, which a model made in millimetres is', async () => {
+  it('gives the scale and the size of something very small, which a model made in millimetres is', async () => {
     await edit(agent(), { do: 'add', what: 'box', name: 'B', scale: [0.0004, 0.00123456, 1234.5678] });
-    const read = JSON.parse((await call(agent(), 'read_scene', {})).text) as { objects: object[] };
-    expect(read.objects[0]).toMatchObject({ scale: [0.0004, 0.001235, 1235] });
+    const read = JSON.parse((await call(agent(), 'read_scene', { object_ids: [byName().B!.id] })).text) as { objects: object[] };
+    expect(read.objects[0]).toMatchObject({ scale: [0.0004, 0.001235, 1235], box: { max: [0.0002, 0.001235, 617.3] } });
   });
 
   it('gives an object asked for by id its size where it stands and its parts', async () => {
@@ -333,7 +351,7 @@ describe('import_model', () => {
 
   beforeEach(() => {
     dispose.mockReset();
-    prepareSceneModel.mockReset().mockImplementation(async ([{ file }]: { file: File }[]) => ({ file, bounds: { center: [0, 0.5, 0], min: [-0.25, 0, -0.25] }, warnings: [], dispose }));
+    prepareSceneModel.mockReset().mockImplementation(async ([{ file }]: { file: File }[]) => ({ file, entry: file.name, bounds: { center: [0, 0.5, 0], min: [-0.25, 0, -0.25] }, warnings: [], dispose }));
     vi.spyOn(assetsApi, 'requestUploadTicket').mockResolvedValue({ taskId: 't1' } as never);
     runMediaUpload.mockReset().mockImplementation(async (_file: File, _where: unknown, sinks: MediaUploadDeps, signal: AbortSignal) => {
       await sinks.requestTicket({} as never, signal);
@@ -430,8 +448,11 @@ describe('import_model', () => {
     const several = await call(holding(new File([''], 'set.zip')), 'import_model', { path: 'set.zip' });
     expect(several.error).toBe(true);
     for (const word of ['entry', ...info.entries]) expect(several.text).toContain(word);
-    await call(holding(new File([''], 'set.zip')), 'import_model', { path: 'set.zip', entry: 'b/lamp.glb' });
+    const box = { center: [0, 0.0002, 0], min: [-0.00015, 0, -0.00012] };
+    prepareSceneModel.mockResolvedValueOnce({ file: new File([''], 'set.zip'), entry: 'b/lamp.glb', entries: info.entries, bounds: box, dispose: vi.fn() });
+    const answer = await call(holding(new File([''], 'set.zip')), 'import_model', { path: 'set.zip', entry: 'b/lamp.glb' });
     expect(prepareSceneModel.mock.lastCall?.[1]).toBe('b/lamp.glb');
+    expect(JSON.parse(answer.text)).toMatchObject({ name: 'lamp', box: { min: [-0.00015, 0, -0.00012], max: [0.00015, 0.0004, 0.00012] } });
   });
 
   it('works on no model for a Space that has no room for one', async () => {
@@ -570,6 +591,99 @@ describe('undo_last_step in a 3D Space', () => {
     expect(Object.keys(before).sort()).toEqual(['A', 'B']);
     expect(await undo(one)).toEqual({ text: expect.stringContaining(id) as string, error: true });
     expect(byName()).toEqual(before);
+  });
+
+  it('keeps a step that a lock stands in the way of, for once it is unlocked', async () => {
+    const one = agent();
+    await edit(one, { do: 'add', what: 'box', name: 'A' }, { do: 'add', what: 'box', name: 'B' });
+    const { id } = byName().A!;
+    await edit(one, { do: 'set', id, position: [5, 0, 0] });
+    peer({ type: 'lock', ids: [id], locked: true });
+    expect(await undo(one)).toEqual({ text: expect.stringMatching(/locked/u) as string, error: true });
+    peer({ type: 'lock', ids: [id], locked: false });
+    expect((await undo(one)).error).toBeUndefined();
+    expect(byName()).toMatchObject({ A: { position: [0, 0, 0] }, B: {} });
+  });
+
+  it('takes back none of a look where somebody set one and cleared it since, which undoing cannot reach', async () => {
+    const one = agent();
+    await edit(agent(), { do: 'add', what: 'box', name: 'A' }, { do: 'add', what: 'box', name: 'B' });
+    const both = [byName().A!.id, byName().B!.id];
+    await edit(agent(), ...both.map((id) => ({ do: 'look', id, part: '0', color: '#123456' })));
+    await edit(one, ...both.map((id) => ({ do: 'look', id, part: '0', color: null })));
+    const member = memberPage();
+    for (const color of ['#ff0000', null]) member.write({ type: 'look', id: both[0]!, part: '0', set: { color } });
+    const before = byName();
+    expect(await undo(one)).toEqual({ text: expect.stringContaining(both[0]!) as string, error: true });
+    expect(byName()).toEqual(before);
+  });
+
+  it('takes away whole what it made, whatever was written in it and back', async () => {
+    const one = agent();
+    await edit(one, { do: 'add', what: 'box', name: 'A' });
+    const { id } = byName().A!;
+    for (const name of ['B', 'A']) peer({ type: 'patch', patches: [{ id, name }] });
+    expect((await undo(one)).error).toBeUndefined();
+    expect(byName()).toEqual({});
+  });
+
+  it('takes a step back whole or changes nothing, whatever members did since', async () => {
+    const at = fc.integer({ min: 0, max: 2 });
+    const colour = fc.constantFrom('#ff0000', '#00ff00', null);
+    const x = fc.integer({ min: 0, max: 2 });
+    const agents = fc.oneof(
+      fc.record({ do: fc.constant('set'), at, position: fc.tuple(x, fc.constant(0), fc.constant(0)) }),
+      fc.record({ do: fc.constant('look'), at, part: fc.constant('0'), color: colour }),
+      fc.record({ do: fc.constant('delete'), at }),
+    );
+    const members = fc.oneof(
+      fc.record({ type: fc.constant('move' as const), at, x }),
+      fc.record({ type: fc.constant('colour' as const), at, colour }),
+      fc.record({ type: fc.constantFrom('lock' as const, 'unlock' as const, 'delete' as const, 'undo' as const), at }),
+    );
+    await fc.assert(fc.asyncProperty(fc.array(agents, { minLength: 1, maxLength: 4 }), fc.array(members, { maxLength: 6 }), async (changes, since) => {
+      const all = (): Record<string, SceneObject> => Object.fromEntries(readSceneDocument(getDoc(NAME)).objects.map((object) => [object.id, object]));
+      _resetForTests();
+      openProject();
+      await edit(agent(), ...[1, 2, 3].map(() => ({ do: 'add', what: 'box' })));
+      const ids = Object.keys(all());
+      const before = all();
+      const one = agent();
+      const member = memberPage();
+      if ((await edit(one, ...changes.map(({ at: which, ...change }) => ({ ...change, ...(change.do === 'delete' ? { ids: [ids[which]] } : { id: ids[which] }) })))).error) return;
+      const left = all();
+      if (JSON.stringify(left) === JSON.stringify(before)) return;
+      for (const did of since) {
+        const id = ids[did.at]!;
+        const there = all()[id];
+        if (did.type === 'undo') member.undo();
+        else if (there === undefined || (there.locked && did.type !== 'unlock')) continue;
+        else if (did.type === 'move') member.write({ type: 'patch', patches: [{ id, position: [did.x, 0, 0] }] });
+        else if (did.type === 'colour') member.write({ type: 'look', id, part: '0', set: { color: did.colour } });
+        else if (did.type === 'delete') member.write({ type: 'delete', ids: [id] });
+        else member.write({ type: 'lock', ids: [id], locked: did.type === 'lock' });
+      }
+      const now = all();
+      const answer = await undo(one);
+      const after = all();
+      if (answer.error) {
+        expect(after).toEqual(now);
+        return;
+      }
+      for (const id of ids) {
+        const [was, as, is] = [before[id]!, left[id], now[id]];
+        // What a member removed stays so; what the Agent removed is back; of the rest each of the two fields goes back where the Agent had changed it, and stays the member's where not.
+        if (as !== undefined && is === undefined) expect(after[id]).toBeUndefined();
+        else if (as === undefined) expect(after[id]).toEqual(was);
+        else {
+          for (const field of ['position', 'look'] as const) {
+            const changed = JSON.stringify(as[field]) !== JSON.stringify(was[field]);
+            expect(after[id]![field]).toEqual(changed ? was[field] : is![field]);
+          }
+          if (is!.locked) expect(after[id]).toEqual(is);
+        }
+      }
+    }), { numRuns: 100 });
   });
 
   it('takes back a change to what it removed itself and brought back', async () => {

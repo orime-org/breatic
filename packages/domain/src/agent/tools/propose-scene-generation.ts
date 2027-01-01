@@ -45,16 +45,16 @@ const proposeSceneContextSchema: z.ZodType<ProposeSceneContext> = z.object({ pro
 
 /**
  * The pictures a generation starts from.
- * @param bringsIn - The tool that puts a picture from elsewhere in the Project.
+ * @param other - A picture from elsewhere, as the Agent puts one in the Project.
  * @returns Their schema.
  */
-function viewsNamed(bringsIn: string): z.ZodOptional<z.ZodArray<z.ZodString>> {
+function viewsNamed(other: string): z.ZodOptional<z.ZodArray<z.ZodString>> {
   return z
     .array(z.string().min(1))
     .optional()
     .describe(
       "For i23d: the views in front, left, back, right order, the front first. Each is an image of this Project, " +
-        `named by its asset id or its address: one the user attached in chat, one brought in with ${bringsIn}, one added from a Canvas node, or one already in the Project.`,
+        `named by its asset id or its address: one the user attached in chat, one ${other}, one added from a Canvas node, or one already in the Project.`,
     );
 }
 
@@ -70,7 +70,7 @@ const inputSchema = z
       .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
       .optional()
       .describe(`Settings the model declares, by name; one left out takes its default. For t23d, negative_prompt goes here too. A value against one of the model's forced values is refused.`),
-    images: viewsNamed(SAVE_IMAGE),
+    images: viewsNamed(`saved with ${SAVE_IMAGE}`),
     rationale: z.string().describe("One line on what the model is for."),
   })
   .strict();
@@ -79,7 +79,7 @@ type SceneGenerationInput = z.infer<typeof inputSchema>;
 
 /** The same, in the 3D Space a local Agent names. */
 const localInputSchema = inputSchema.extend({
-  images: viewsNamed(UPLOAD_FILE),
+  images: viewsNamed(`brought in with ${UPLOAD_FILE}`),
   space_id: z.string().min(1).describe("The 3D Space whose models the result joins."),
 });
 

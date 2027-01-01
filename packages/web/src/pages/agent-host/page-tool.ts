@@ -121,16 +121,17 @@ export function uploadRefusal({ reason, serverMessage }: Pick<UploadFailure, 're
 }
 
 /**
- * Put a file in the Project, in no Space yet.
- * @param projectId - The Project.
+ * Put a file in the Project, on nothing in a Space yet.
  * @param file - The file.
+ * @param where - Where it was made.
+ * @param where.projectId - The Project.
+ * @param where.spaceId - The Space, when it was made in one.
  * @param signal - Stops it.
- * @param spaceId - The Space it was made in, when it was made in one.
  * @returns The address it is stored under.
  * @throws {ToolRefusal} When it did not go up; says why.
  */
-export async function storeFile(projectId: string, file: File, signal: AbortSignal, spaceId?: string): Promise<string> {
-  const stored = await uploadMedia(file, { projectId, ...(spaceId !== undefined && { spaceId }), derived: true }, undefined, signal).catch((err: unknown) => {
+export async function storeFile(file: File, where: { projectId: string; spaceId?: string }, signal: AbortSignal): Promise<string> {
+  const stored = await uploadMedia(file, { ...where, derived: true }, undefined, signal).catch((err: unknown) => {
     throw err instanceof UploadFailedError ? uploadRefusal(err, file.name) : err;
   });
   return stored.fileUrl;
