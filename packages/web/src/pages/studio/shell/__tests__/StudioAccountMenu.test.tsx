@@ -24,6 +24,7 @@ import type { ByokView } from '@web/data/api/byok';
 import { ApiException } from '@web/data/api/types';
 import TierLimitHost from '@web/features/membership/TierLimitHost';
 import { StudioAccountMenu } from '@web/pages/studio/shell/StudioAccountMenu';
+import { useMembershipPanel } from '@web/stores/membership-panel';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
@@ -187,6 +188,8 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void>
 describe('StudioAccountMenu', () => {
   beforeEach(() => {
     useCurrentUserStore.getState().clear();
+    // The route guard, not mounted here, closes the panel between pages.
+    useMembershipPanel.setState({ open: false });
     vi.mocked(authApi.logout).mockReset().mockResolvedValue(undefined);
     // Opening the menu re-reads the account. A refused read leaves the store
     // as the test set it, which is what every test but the one about this
