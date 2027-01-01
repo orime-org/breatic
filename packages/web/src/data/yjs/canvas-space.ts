@@ -192,7 +192,7 @@ export const MAX_UNDO_DEPTH = 50;
 
 /**
  * The canvas's undo manager. A Group a step made stays while it holds a node
- * the step did not put in: that node's position is counted from the Group's,
+ * neither made nor put in: that node's position is counted from the Group's,
  * so without it the node would stand elsewhere.
  */
 class CanvasUndoManager extends KeepingUndoManager {
@@ -207,7 +207,7 @@ class CanvasUndoManager extends KeepingUndoManager {
     const kept = [...nodes.values()].flatMap((node) => {
       const joined = node._map.get('parentId');
       const group = nodes.get(node.get('parentId') as string)?._item;
-      return joined && group && made.has(group) && !made.has(joined) ? [group] : [];
+      return joined && group && made.has(group) && !made.has(joined) && !made.has(node._item!) ? [group] : [];
     });
     return { kept };
   }

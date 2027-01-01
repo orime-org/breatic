@@ -544,6 +544,63 @@ describe('undo_last_step', () => {
     }
   });
 
+  it('takes back a move that shifted what had been locked before it', async () => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(agent(), [added, { ...added, name: 'Two' } as Node]);
+    const [moved, locked] = nodesNow().filter((node) => node.parentId !== undefined);
+    const group = nodesNow().find((node) => node.id === locked!.parentId)!;
+    dataOf(peer, locked!.id).set('locked', true);
+    const before = nodesNow();
+    const { x, y } = group.position as { x: number; y: number };
+    expect((await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: moved!.id, position: { x: x - 10, y: y - 10 } }] })).error).toBeUndefined();
+    expect(nodesNow().find(({ id }) => id === locked!.id)!.position).not.toEqual(locked!.position);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual(before);
+  });
+
+  it('takes away a group it made with the nodes in it, one that was taken out and put back included', async () => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(one, [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    const node = peer.getMap<Y.Map<unknown>>('nodesMap').get(two.id)!;
+    peer.transact(() => { node.delete('parentId'); node.set('position', { x: 5000, y: 5000 }); });
+    peer.transact(() => { node.set('parentId', two.parentId); node.set('position', two.position); });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it.each(['moved out of', 'removed from'])('puts nothing it %s a group back once the group is gone, and says which', async (how) => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(agent(), [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    const answer = how === 'moved out of'
+      ? await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: two.id, position: { x: 9000, y: 9000 } }] })
+      : await propose(one, [{ existing: two.id, role: 'generate', type: 'image', name: 'Two', remove: true, before: readNow(two.id) } as Node]);
+    expect(answer.error).toBeUndefined();
+    const nodes = peer.getMap<Y.Map<unknown>>('nodesMap');
+    peer.transact(() => {
+      for (const node of nodes.values()) if (node.get('parentId') === two.parentId) node.delete('parentId');
+      nodes.delete(two.parentId as string);
+    });
+    const left = nodesNow();
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(two.parentId as string) as string, error: true });
+    expect(nodesNow()).toEqual(left);
+  });
+
+  it('takes back a new name in a group locked since, which holds places alone', async () => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(agent(), [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    await rename(one, two.id, 'Named');
+    dataOf(peer, two.parentId as string).set('locked', true);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().find((node) => node.id === two.id)!.name).toBe('Two');
+  });
+
   /** An editor a collaborator has open on the document. */
   function editorAs(peer: Y.Doc): ReturnType<typeof buildDocumentEditor> {
     const editor = buildDocumentEditor({ fragment: documentBodyFragment(peer) });
