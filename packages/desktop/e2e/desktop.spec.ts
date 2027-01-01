@@ -17,7 +17,7 @@
 
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type RequestListener, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -718,50 +718,69 @@ test("browser sign-in hands the account to the client through a link on its sche
   await app.close();
 });
 
-
-test("a local Agent works in the Project with the program on this computer, and is still there after a restart", async () => {
-  test.skip(process.platform === "win32", "the stand-in program is a script, which Windows does not start as a program");
-  const { email, password } = await account();
-  // A program found first on the PATH; its sandbox's two tools are looked for on Linux.
+/**
+ * A directory with the stand-in programs, found first on the PATH.
+ * @returns The directory, and the environment to launch the client with.
+ */
+function standInPrograms(): { bin: string; env: Record<string, string> } {
   const bin = mkdtempSync(join(tmpdir(), "breatic-programs-"));
+  // Its sandbox's two tools are looked for on Linux.
   for (const name of ["claude", "opencode"]) copyFileSync(join(import.meta.dirname, "fixtures", `stand-in-${name}.mjs`), join(bin, name));
   for (const name of ["bwrap", "socat"]) writeFileSync(join(bin, name), "#!/bin/sh\n", { mode: 0o755 });
   // A shell that says nothing leaves the PATH given here in use.
-  const env = { SHELL: "/usr/bin/false", PATH: [bin, process.env.PATH].join(delimiter) };
+  return { bin, env: { SHELL: "/usr/bin/false", PATH: [bin, process.env.PATH].join(delimiter) } };
+}
+
+/**
+ * Sign in, make a Project and make a local Agent in it, run by the stand-in for Claude Code.
+ * @param app - The running app.
+ * @param project - The Project's name.
+ * @param folder - Where its folder is to be made.
+ * @returns The window, in the Project, and the Project's id.
+ */
+async function makeLocalAgent(app: ElectronApplication, project: string, folder: string): Promise<{ page: Page; projectId: string }> {
+  const { email, password } = await account();
+  const page = await windowWhere(app, (url) => url.startsWith(SERVER));
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("textbox", { name: "Password" }).fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/studio/, { timeout: 30_000 });
+  const projectId = await page.evaluate(async (name) => {
+    const read = async (path: string, init?: RequestInit): Promise<unknown> => ((await (await fetch(`/api/v1${path}`, init)).json()) as { data: unknown }).data;
+    const [studio] = (await read("/studios")) as Array<{ id: string }>;
+    const made = await read("/projects", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
+      body: JSON.stringify({ studioId: studio!.id, name, slug: name.toLowerCase().replace(" ", "-"), spaceType: "canvas" }),
+    });
+    return (made as { id: string }).id;
+  }, project);
+  await page.goto(`${SERVER}/project/${projectId}`);
+
+  await page.getByTestId("rail-new").click({ timeout: 60_000 });
+  await page.getByTestId("home-local").click();
+  await page.getByRole("button", { name: "Choose", exact: true }).click();
+  const program = page.getByTestId("local-program-claude");
+  await program.getByRole("button", { name: "Use" }).click();
+  await expect(program.getByText("In use")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("home-folder")).toContainText(`Breatic/${project}`);
+  expect(existsSync(folder)).toBe(false);
+  await page.getByTestId("dialog-submit").click();
+  await expect.poll(() => existsSync(folder)).toBe(true);
+  return { page, projectId };
+}
+
+test("a local Agent works in the Project with the program on this computer, and is still there after a restart", async () => {
+  test.skip(process.platform === "win32", "the stand-in program is a script, which Windows does not start as a program");
+  const { bin, env } = standInPrograms();
   const userData = freshData();
   const project = `Local ${randomBytes(4).toString("hex")}`;
   const folder = join(homedir(), "Breatic", project);
 
   const first = await launch(userData, env);
   try {
-    const page = await windowWhere(first, (url) => url.startsWith(SERVER));
-    await page.getByLabel("Email").fill(email);
-    await page.getByRole("textbox", { name: "Password" }).fill(password);
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/studio/, { timeout: 30_000 });
-    const projectId = await page.evaluate(async (name) => {
-      const read = async (path: string, init?: RequestInit): Promise<unknown> => ((await (await fetch(`/api/v1${path}`, init)).json()) as { data: unknown }).data;
-      const [studio] = (await read("/studios")) as Array<{ id: string }>;
-      const made = await read("/projects", {
-        method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
-        body: JSON.stringify({ studioId: studio!.id, name, slug: name.toLowerCase().replace(" ", "-"), spaceType: "canvas" }),
-      });
-      return (made as { id: string }).id;
-    }, project);
-    await page.goto(`${SERVER}/project/${projectId}`);
-
-    await page.getByTestId("rail-new").click({ timeout: 60_000 });
-    await page.getByTestId("home-local").click();
-    await page.getByRole("button", { name: "Choose", exact: true }).click();
-    const program = page.getByTestId("local-program-claude");
-    await program.getByRole("button", { name: "Use" }).click();
-    await expect(program.getByText("In use")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByTestId("home-folder")).toContainText(`Breatic/${project}`);
-    expect(existsSync(folder)).toBe(false);
-    await page.getByTestId("dialog-submit").click();
-    await expect.poll(() => existsSync(folder)).toBe(true);
+    const { page, projectId } = await makeLocalAgent(first, project, folder);
 
     await page.getByTestId("chat-composer-box").fill("Make a Space for the night scenes");
     await page.getByTestId("chat-composer-send").click();
@@ -799,6 +818,54 @@ test("a local Agent works in the Project with the program on this computer, and 
     await expect(again.getByText("The answer was allow_once.")).toBeVisible({ timeout: 30_000 });
     await second.close();
   } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a local Agent builds a 3D scene with a model it wrote, sees it, and takes a step back (inner#2488)", async () => {
+  test.skip(process.platform === "win32", "the stand-in program is a script, which Windows does not start as a program");
+  test.setTimeout(240_000);
+  const project = `Scene ${randomBytes(4).toString("hex")}`;
+  const folder = join(homedir(), "Breatic", project);
+  const app = await launch(freshData(), standInPrograms().env);
+  try {
+    const { page } = await makeLocalAgent(app, project, folder);
+    await page.getByTestId("chat-composer-box").fill("Build a scene of a cafe");
+    await page.getByTestId("chat-composer-send").click();
+    const ending = page.getByTestId("local-ending");
+    await expect.poll(async () => existsSync(join(folder, "scene.json")) || (await ending.count()) > 0, { timeout: 150_000 }).toBe(true);
+    expect(await ending.allTextContents()).toEqual([]);
+
+    const { lamp, names } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")) as { lamp: { min: number[]; max: number[] }; names: string[] };
+    expect(lamp.min[1]).toBeCloseTo(0, 2);
+    expect(lamp.max[1]).toBeCloseTo(1.95, 2);
+    // The figure it deleted is back.
+    expect(names.sort()).toEqual(["Guest", "Lamp", "Table", "Wide"]);
+    // The red table top, drawn in a window nobody sees.
+    const reds = await page.evaluate(async (png) => {
+      const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d")!;
+      context.drawImage(picture, 0, 0);
+      const { data } = context.getImageData(0, 0, picture.width, picture.height);
+      let found = 0;
+      for (let at = 0; at < data.length; at += 4) if (data[at]! > 60 && data[at]! > 2 * data[at + 1]! && data[at]! > 2 * data[at + 2]!) found += 1;
+      return found / (data.length / 4);
+    }, readFileSync(join(folder, "scene.png"), "base64"));
+    expect(reds).toBeGreaterThan(0.01);
+
+    for (const line of ["Created “Cafe”", "Brought Lamp into “Cafe”", "Edited “Cafe”", "Looked at “Cafe”"]) await expect(page.getByText(line).first()).toBeVisible();
+    await page.getByTestId("local-step").filter({ hasText: "Brought Lamp" }).getByRole("button", { name: "Show" }).click();
+    await expect(page.getByTestId("scene-left-menu")).toBeVisible({ timeout: 30_000 });
+
+    // "This" is what is selected in the scene.
+    await page.getByTestId("scene-objects-trigger").click();
+    await page.getByTestId("scene-objects-panel").getByText("Table", { exact: true }).click();
+    await page.getByTestId("chat-composer-box").fill("Make this red");
+    await page.getByTestId("chat-composer-send").click();
+    await expect.poll(() => existsSync(join(folder, "told.json")), { timeout: 30_000 }).toBe(true);
+    expect(readFileSync(join(folder, "told.json"), "utf8")).toMatch(/selected in the current 3D Space.*Table/);
+  } finally {
+    await app.close();
     rmSync(folder, { recursive: true, force: true });
   }
 });

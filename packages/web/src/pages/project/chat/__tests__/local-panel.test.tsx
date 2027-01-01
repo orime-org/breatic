@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,7 +34,7 @@ const HOME: LocalHome = {
   program: { id: 'claude', name: 'Claude Code' },
 };
 
-const SPACES = [{ id: 's1', name: 'Board', type: 'canvas' }, { id: 's2', name: 'Script', type: 'document' }] as React.ContextType<typeof ProposalSurroundingsContext>['spaces'];
+const SPACES = [{ id: 's1', name: 'Board', type: 'canvas' }, { id: 's2', name: 'Script', type: 'document' }, { id: 's3', name: 'Cafe', type: '3d' }] as React.ContextType<typeof ProposalSurroundingsContext>['spaces'];
 
 /** Draw something of the panel's, for a home. */
 function draw(what: React.JSX.Element, home: LocalHome | null = HOME): void {
@@ -170,6 +170,16 @@ describe('a step it took', () => {
     draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.edited', params: { count: 0, generating: 'no' }, landed: { spaceId: 's2' } }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ request: { type: 'document', spaceId: 's2' } });
+  });
+
+  it('leads to a 3D scene it changed, and nowhere for only looking at it (inner#2488)', () => {
+    draw(<LocalStepLine step={{ mark: 'read', key: 'chat.local.step.viewed', landed: { spaceId: 's3' } }} />);
+    expect(screen.getByTestId('local-step')).toHaveTextContent('Looked at “Cafe”');
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.imported', params: { detail: 'Lamp' }, landed: { spaceId: 's3' } }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ request: { type: '3d', spaceId: 's3' } });
   });
 
   it('tells what the user refused from what went wrong', () => {

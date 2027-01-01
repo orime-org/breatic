@@ -27,7 +27,7 @@ const SHOW_CLASS = 'relative shrink-0 text-xs font-medium text-foreground underl
  * One thing a local Agent did, where it did it in the reply (inner#2487).
  * @param root0 - The component props.
  * @param root0.step - What it did.
- * @returns The line, with the way to the Space it changed.
+ * @returns The line, with the way to the Space it changed; what it only looked at has none.
  */
 export function LocalStepLine({ step }: { step: ChatLocalStep }): React.JSX.Element {
   const t = useTranslation();
@@ -56,7 +56,7 @@ export function LocalStepLine({ step }: { step: ChatLocalStep }): React.JSX.Elem
           {withNames(t, step.key, { ...step.params, ...(landed === undefined ? {} : { space: space?.name ?? t('chat.local.goneSpace') }) })}
         </span>
         {total === null ? null : <CreditLine text={total} testId='local-step-cost' className='shrink-0' />}
-        {space === undefined ? null : (
+        {space === undefined || step.mark === 'read' ? null : (
           <Button type='button' variant='link' size={null} className={SHOW_CLASS} onClick={show}>
             {t('chat.local.show')}
           </Button>
