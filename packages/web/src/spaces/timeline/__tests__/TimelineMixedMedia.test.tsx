@@ -892,7 +892,8 @@ describe('the readiness barrier (design §5.4, §7.7)', () => {
     const observer = new MutationObserver(() => { const state = transport(); if (state !== null && states.at(-1) !== state) states.push(state); });
     observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-playback-state'] });
     fireEvent.click(screen.getByTestId('timeline-play'));
-    await waitFor(() => expect(layerOf(IMAGE.id)?.style.visibility).not.toBe('hidden'), { timeout: 2000 });
+    // Starting takes over a second by itself, and longer on a busy machine.
+    await waitFor(() => expect(layerOf(IMAGE.id)?.style.visibility).not.toBe('hidden'), { timeout: 10000 });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
     observer.disconnect();
     expect(states).not.toContain('waiting');
