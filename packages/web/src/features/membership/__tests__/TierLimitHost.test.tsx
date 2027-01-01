@@ -4,7 +4,7 @@
 /** What a reached ceiling says to each person, and the membership panel one press away (inner#1040 L1, L4 to L7). */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -135,6 +135,39 @@ describe('typing that the prompt interrupted', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await user.keyboard('xt');
     expect(screen.getByLabelText('page form')).toHaveValue('kept text');
+  });
+
+  // A file still on its way up is refused after the panel opened: the prompt then stands over the panel.
+  describe.each(['from the prompt', 'from the page'] as const)('with the membership panel opened %s', (from) => {
+    it.each(['Close', 'Escape', 'Upgrade'] as const)('stays in the panel when %s closes a prompt that came over it, and goes on once the panel closes', async (how) => {
+      const user = userEvent.setup();
+      draw();
+      const reached: TierLimitReached = { limit: 'storage', max: 1, remedy: 'upgrade' };
+      await user.type(screen.getByLabelText('page form'), ' te');
+      if (from === 'from the prompt') {
+        reach(reached);
+        await user.click(await screen.findByRole('button', { name: '升级' }));
+      } else act(() => useMembershipPanel.setState({ open: true }));
+      const panel = await screen.findByRole('dialog', { name: '会员' });
+      await waitFor(() => expect(panel).toContainElement(document.activeElement as HTMLElement));
+
+      reach(reached);
+      const prompt = await screen.findByTestId('tier-limit-dialog');
+      await waitFor(() => expect(prompt).toContainElement(document.activeElement as HTMLElement));
+      if (how === 'Escape') await user.keyboard('{Escape}');
+      else await user.click(within(prompt).getAllByRole('button', { name: how === 'Close' ? '关闭' : '升级' })[0]!);
+      await waitFor(() => expect(prompt).not.toBeInTheDocument());
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+      expect(panel).toContainElement(document.activeElement as HTMLElement);
+      await user.keyboard('lost');
+      expect(screen.getByLabelText('page form')).toHaveValue('kept te');
+
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.getByLabelText('page form')).toHaveFocus());
+      await user.keyboard('xt');
+      expect(screen.getByLabelText('page form')).toHaveValue('kept text');
+    });
   });
 });
 

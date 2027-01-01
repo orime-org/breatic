@@ -46,6 +46,8 @@ export default function TierLimitHost(): React.JSX.Element {
   useMembershipCheckoutReturn();
   // The prompt can come up while the user types, and the panel after it: the caret goes back to where it was.
   const returnFocus = useReturnFocus(prompt !== null || panelOpen);
+  // A prompt can also come up over the open panel, for a file refused only now: it hands the caret back to the panel.
+  const returnToPanel = useReturnFocus(prompt !== null && panelOpen);
   // Neither outlives the page it stands over: another address, with one host serving them all, or a sign-out from
   // another tab.
   React.useEffect(() => () => {
@@ -74,7 +76,7 @@ export default function TierLimitHost(): React.JSX.Element {
   return (
     <>
       <Dialog open={prompt !== null} onOpenChange={onOpenChange}>
-        <DialogContent className='max-w-[420px]' data-testid='tier-limit-dialog' onCloseAutoFocus={returnFocus}>
+        <DialogContent className='max-w-[420px]' data-testid='tier-limit-dialog' onCloseAutoFocus={panelOpen ? returnToPanel : returnFocus}>
           <DialogHeader>
             <DialogTitle>{words?.title}</DialogTitle>
           </DialogHeader>
