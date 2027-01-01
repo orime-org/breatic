@@ -28,7 +28,8 @@ import path from 'node:path';
 
 const DIST = process.argv[2] ?? path.join(import.meta.dirname, 'dist', 'breatic');
 const ASSETS = path.join(DIST, 'assets');
-const ROUTES = path.join(import.meta.dirname, 'src', 'app', 'routes.tsx');
+/** Where the loaders are rendered: the route table, and the guard that draws the plan prompt over every signed-in page. */
+const RENDERERS = ['routes.tsx', 'ProtectedRoute.tsx'].map((file) => path.join(import.meta.dirname, 'src', 'app', file));
 const ROUTE_IMPORTS = path.join(import.meta.dirname, 'src', 'app', 'route-imports.ts');
 
 /**
@@ -42,7 +43,7 @@ const ROUTE_IMPORTS = path.join(import.meta.dirname, 'src', 'app', 'route-import
  * Two counts are checked rather than trusted. A parse that reads twelve of
  * thirteen entries covers twelve of them and says nothing about the one it
  * missed; and the loader count is compared against the number of `lazyRoute`
- * calls in `routes.tsx`, so a loader added without a route — or a route added
+ * calls in `RENDERERS`, so a loader added without a route — or a route added
  * without a loader — shows up as a mismatched total. Which loader each call
  * names is not checked here: a page whose loader no route renders is caught
  * downstream instead, where its chunk is missing and the entry cannot reach
@@ -61,10 +62,10 @@ function routeTablePages() {
     );
     process.exit(1);
   }
-  const calls = (readFileSync(ROUTES, 'utf8').match(/lazyRoute\(/g) ?? []).length;
+  const calls = RENDERERS.reduce((n, file) => n + (readFileSync(file, 'utf8').match(/lazyRoute\(/g) ?? []).length, 0);
   if (calls !== named.length) {
     console.error(
-      `verify-chunks: ${ROUTE_IMPORTS} declares ${named.length} loaders but ${ROUTES} makes ${calls} lazyRoute calls`,
+      `verify-chunks: ${ROUTE_IMPORTS} declares ${named.length} loaders but ${RENDERERS.join(' and ')} make ${calls} lazyRoute calls`,
     );
     process.exit(1);
   }
@@ -74,7 +75,7 @@ function routeTablePages() {
 const PAGES = routeTablePages();
 
 if (PAGES.length === 0) {
-  console.error(`verify-chunks: found no lazyRoute entries in ${ROUTES}`);
+  console.error(`verify-chunks: found no lazyRoute entries in ${RENDERERS.join(' and ')}`);
   process.exit(1);
 }
 
