@@ -20,10 +20,12 @@ const drawing = vi.hoisted(() => ({
 }));
 vi.mock('@web/spaces/canvas/mini-tool/adjust-export', () => drawing);
 // The node's own picture is not CORS-loaded; the preview draws from a copy that is.
+vi.mock('@sentry/react', async (original) => ({ ...(await original<object>()), captureException: vi.fn() }));
 const loaded = vi.hoisted(() => ({ el: { tagName: 'IMG', copy: true } as unknown as HTMLImageElement }));
 const loader = vi.hoisted(() => ({ prepareCropSource: vi.fn(() => Promise.resolve(loaded.el)) }));
 vi.mock('@web/spaces/canvas/crop/crop-export', async (original) => ({ ...(await original<object>()), ...loader }));
 
+import { captureException } from '@sentry/react';
 import { defaultAdjustValue } from '@breatic/shared';
 
 import { TRANSPARENCY_BACKDROP } from '@web/spaces/canvas/_shared/checkerboard';
@@ -44,6 +46,7 @@ beforeEach(() => {
   canvasSessions.clear();
   drawing.drawAdjustedPreview.mockClear();
   drawing.releasePreviewBackend.mockClear();
+  vi.mocked(captureException).mockClear();
   frames = new Map();
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     nextFrame += 1;
@@ -95,6 +98,20 @@ describe('NodeAdjustLayer', () => {
       expect.objectContaining({ exposure: 20 }),
       expect.anything(),
     );
+  });
+
+  it('reports why the preview cannot be drawn once, however often the sliders move (inner#1558)', async () => {
+    const lost = new Error('The filter backend has no WebGL context to draw with');
+    drawing.drawAdjustedPreview.mockRejectedValue(lost);
+    mount('image.adjust', { value: defaultAdjustValue });
+    await pictureLoaded();
+    flushFrames();
+    await pictureLoaded();
+    act(() => store().setMiniToolParam('value', { ...defaultAdjustValue, contrast: 10 }));
+    flushFrames();
+    await pictureLoaded();
+    drawing.drawAdjustedPreview.mockResolvedValue({ size: { width: 400, height: 300 }, frame: { width: 400, height: 300 } });
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(lost, { tags: { area: 'mini_tool', tool: 'image.adjust', step: 'preview' } });
   });
 
   it('draws from a CORS-loaded copy of the picture, which WebGL takes', async () => {
