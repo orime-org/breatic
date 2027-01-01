@@ -26,12 +26,12 @@ beforeAll(() => {
 });
 
 describe('MediaPlayer', () => {
-  it('audio: decorative waveform + play + seek slider + volume; NO fullscreen', () => {
+  it('audio: waveform + play + seek slider + volume; NO fullscreen', () => {
     render(<MediaPlayer modality='audio' src='/a.mp3' />);
     expect(screen.getByTestId('media-element').tagName).toBe('AUDIO');
     expect(screen.getByTestId('waveform')).toBeInTheDocument();
     expect(screen.getByTestId('play-toggle')).toBeInTheDocument();
-    // seek now lives in the control row (the waveform is decorative, drag = move node)
+    // seek now lives in the control row (the waveform does not seek, drag = move node)
     expect(screen.getByTestId('seek')).toBeInTheDocument();
     expect(screen.getByTestId('volume-button')).toBeInTheDocument();
   });

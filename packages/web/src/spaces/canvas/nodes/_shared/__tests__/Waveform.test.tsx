@@ -174,7 +174,7 @@ describe('Waveform', () => {
     expect(played.length).toBe(bars.length); // every bar is some muted-foreground tint
   });
 
-  it('is purely decorative — no seek role / no `nodrag`, so dragging it moves the node', () => {
+  it('does not seek — no seek role / no `nodrag`, so dragging it moves the node', () => {
     render(<Waveform src='/a.mp3' progress={0} />);
     const wave = screen.getByTestId('waveform');
     expect(wave.getAttribute('role')).not.toBe('slider');
