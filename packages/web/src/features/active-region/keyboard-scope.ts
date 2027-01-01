@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { modalOpen } from '@web/lib/overlay-focus';
 import { type ActiveRegion, useUIStore } from '@web/stores/ui';
 
 /**
@@ -32,7 +33,8 @@ export function regionOf(el: Element): ActiveRegion | null {
  * portals into `.react-flow__renderer` land inside the space region and are
  * the space's, which is what makes Delete from a generate panel delete its
  * host node. A target in either region, and `<body>` itself, defer to the
- * store.
+ * store. While a modal is open, `<body>` is no region's: focus can go down
+ * to it from the modal, and the page under a modal takes no key.
  *
  * A field being typed in is a separate question, and the answer depends on
  * who else answers the key while a caret sits in one. Undo, paste, copy,
@@ -50,7 +52,7 @@ export function regionOwnsKeyboard(
   region: ActiveRegion,
 ): boolean {
   if (!(target instanceof Element)) return false;
-  if (regionOf(target) === null && target !== document.body) return false;
+  if (regionOf(target) === null && (target !== document.body || modalOpen())) return false;
 
   return useUIStore.getState().activeRegion === region;
 }

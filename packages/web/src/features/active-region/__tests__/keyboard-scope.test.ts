@@ -1,8 +1,11 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { render } from '@testing-library/react';
+import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { Dialog, DialogContent, DialogTitle } from '@web/components/ui/dialog';
 import { regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
 import { useUIStore } from '@web/stores/ui';
 
@@ -30,6 +33,13 @@ describe('regionOwnsKeyboard', () => {
   afterEach(() => {
     document.body.replaceChildren();
     useUIStore.getState().reset();
+  });
+
+  it('leaves a key that lands on the page alone while a modal is open over it', async () => {
+    const view = render(React.createElement(Dialog, { open: true }, React.createElement(DialogContent, { 'aria-describedby': undefined }, React.createElement(DialogTitle, null, 'Over the page'))));
+    expect(regionOwnsKeyboard(document.body, 'space')).toBe(false);
+    view.unmount();
+    expect(regionOwnsKeyboard(document.body, 'space')).toBe(true);
   });
 
   it('is false for a target that is not an Element', () => {

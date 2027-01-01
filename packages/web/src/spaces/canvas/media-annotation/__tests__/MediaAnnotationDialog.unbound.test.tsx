@@ -152,13 +152,12 @@ describe('MediaAnnotationDialog asking whether to discard the words being writte
     expect(mentionBoxText(box)).toBe('too dark');
   });
 
-  it('leaves the box alone once the words are discarded', async () => {
+  it('puts the user back in the dialog, whose keys then work, once the words are discarded', async () => {
     write('too dark');
     fireEvent.keyDown(screen.getByTestId('doc-comment-media-annotation-input'), { key: 'Escape' });
     fireEvent.click(screen.getByTestId('media-annotation-discard'));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    expect(screen.getByTestId('doc-comment-media-annotation-input')).not.toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('media-annotation-dialog')).toHaveFocus());
   });
 
   /**

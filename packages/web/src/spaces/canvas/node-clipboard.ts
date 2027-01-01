@@ -20,6 +20,7 @@ import { validResultCells } from '@web/data/yjs/node-view';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import { regionOf, regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
+import { modalOpen } from '@web/lib/overlay-focus';
 
 import {
   createEmptyNode,
@@ -273,7 +274,7 @@ export function parseClipboard(text: string): ClipboardPayload | null {
 export function canvasTakesPaste(target: EventTarget | null, text: string): boolean {
   if (regionOwnsKeyboard(target, 'space')) return true;
   if (!text.startsWith(CLIPBOARD_MARKER) || !(target instanceof Element)) return false;
-  return target === document.body || regionOf(target) !== null;
+  return (target === document.body && !modalOpen()) || regionOf(target) !== null;
 }
 
 /**

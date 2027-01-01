@@ -195,6 +195,15 @@ describe('whether the canvas takes a paste', () => {
     useUIStore.getState().setActiveRegion('agent');
     expect(canvasTakesPaste(elementIn(null), `${CLIPBOARD_MARKER}[]`)).toBe(false);
   });
+
+  it('takes its own nodes from the page, and not while a modal is open over it', () => {
+    useUIStore.getState().setActiveRegion('agent');
+    expect(canvasTakesPaste(document.body, `${CLIPBOARD_MARKER}[]`)).toBe(true);
+    // What Radix puts on the page under a modal.
+    document.body.style.pointerEvents = 'none';
+    expect(canvasTakesPaste(document.body, `${CLIPBOARD_MARKER}[]`)).toBe(false);
+    document.body.style.pointerEvents = '';
+  });
 });
 
 describe('where pasted nodes land', () => {

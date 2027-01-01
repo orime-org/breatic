@@ -361,15 +361,16 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     if (closeAfterDiscard.current) onClose();
   }, [onClose]);
   const writeBox = React.useRef<HTMLDivElement>(null);
+  const dialogBox = React.useRef<HTMLDivElement>(null);
   /**
-   * Puts the user back in the box when the discard question closes on Keep writing, whatever asked it.
+   * Puts the user back as the discard question closes, whatever asked it: in the box while the note is still being
+   * written, and otherwise on the dialog, whose keys start the next one.
    * @param event - The question's close focus.
    */
   const backToWriting = React.useCallback((event: Event): void => {
     const input = writeBox.current?.querySelector<HTMLElement>('[contenteditable="true"]');
-    if (draftRef.current.status !== 'writing' || input == null) return;
     event.preventDefault();
-    input.focus();
+    (draftRef.current.status === 'writing' && input != null ? input : dialogBox.current)?.focus();
   }, []);
   // The draft belongs to the picture it was started on, and to someone who may write. It goes without asking (inner#2222 DD §7.1),
   // so a discard question already open ends with it.
@@ -540,6 +541,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
   return (
     <Dialog open onOpenChange={onOpenChange} keepWithoutEditRight>
       <DialogContent
+        ref={dialogBox}
         fullScreen
         data-testid='media-annotation-dialog'
         aria-describedby={undefined}

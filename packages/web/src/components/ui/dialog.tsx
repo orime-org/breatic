@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { leaveTextUnderModal, useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { RememberUnderModal, leaveTextUnderModal, useModalCloseFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -137,14 +137,14 @@ const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
 >(({ className, children, fullScreen = false, onCloseAutoFocus, ...props }, ref) => {
-  const keepMovedFocus = useKeepMovedFocus(onCloseAutoFocus);
+  const close = useModalCloseFocus(onCloseAutoFocus);
   const content = (
     <DirectionRegion dir='interface' asChild>
       <DialogPrimitive.Content
         ref={ref}
         className={cn(fullScreen ? FULL_SCREEN_CONTENT_CLASS : BOX_CONTENT_CLASS, className)}
         {...props}
-        onCloseAutoFocus={keepMovedFocus}
+        onCloseAutoFocus={close.onCloseAutoFocus}
         // Opening puts focus on the dialog itself, which draws no ring. Its
         // first control is the header's close button, and focus handed to it
         // by script shows a ring only when the previous focus did, so it
@@ -184,6 +184,7 @@ const DialogContent = React.forwardRef<
           }
         }}
       >
+        <RememberUnderModal under={close.under} />
         {children}
       </DialogPrimitive.Content>
     </DirectionRegion>

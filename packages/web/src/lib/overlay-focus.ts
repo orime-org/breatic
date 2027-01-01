@@ -110,6 +110,59 @@ export function leaveTextUnderModal(): void {
 }
 
 /**
+ * Whether a modal is open over the page: Radix then takes the pointer away from everything under it.
+ * @returns True while a Dialog, an AlertDialog, a modal Sheet or a menu is open.
+ */
+export function modalOpen(): boolean {
+  return document.body.style.pointerEvents === 'none';
+}
+
+/** An overlay on screen that holds focus of its own. */
+const OPEN_OVERLAY = ':is([role="dialog"], [role="alertdialog"])[data-state="open"]';
+
+/** Where focus was in the overlay a modal opens over, and that overlay; nulls when it opens over the page alone. */
+type UnderModal = readonly [opener: HTMLElement | null, overlay: HTMLElement | null];
+
+/**
+ * Remembers where focus was as a modal opens. Drawn inside the modal's content, so it reads focus while the content is
+ * being made, before a field in it takes the focus.
+ * @param props - The reference.
+ * @param props.under - Takes what was under the modal.
+ * @returns Nothing on screen.
+ */
+export function RememberUnderModal({ under }: { under: React.RefObject<UnderModal> }): null {
+  React.useState(() => {
+    const active = document.activeElement;
+    const overlay = active?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]') ?? null;
+    under.current = [overlay !== null && active instanceof HTMLElement ? active : null, overlay];
+    return null;
+  });
+  return null;
+}
+
+/**
+ * The close focus of `Dialog` and `AlertDialog`: one that stood over another overlay hands focus back there, to the
+ * control it was opened from, to the overlay that control sat in, or to the topmost modal still open, whichever can
+ * take it. Radix gives focus back to a `Trigger` only, and a modal opened from state has none: focus would go down to
+ * the page, leaving the keys of the overlay still on screen dead. Over the page alone it is left to Radix.
+ * @param handler - The caller's `onCloseAutoFocus`, which decides when it prevents the event.
+ * @returns The handler for the Radix content, and the reference for `RememberUnderModal`.
+ */
+export function useModalCloseFocus(handler?: (event: Event) => void): { onCloseAutoFocus: (event: Event) => void; under: React.RefObject<UnderModal> } {
+  const under = React.useRef<UnderModal>([null, null]);
+  const giveBack = React.useCallback((event: Event): void => {
+    handler?.(event);
+    if (event.defaultPrevented) return;
+    const topmost = modalOpen() ? [...document.querySelectorAll<HTMLElement>(OPEN_OVERLAY)].at(-1) : undefined;
+    for (const element of [...under.current, topmost]) {
+      if (focusMovedOn()) return;
+      element?.focus({ preventScroll: true });
+    }
+  }, [handler]);
+  return { onCloseAutoFocus: useKeepMovedFocus(giveBack), under };
+}
+
+/**
  * Whether focus has moved on to another element, rather than going down with a closing overlay to the body.
  * @returns True when something other than the body holds focus.
  */
@@ -119,12 +172,12 @@ function focusMovedOn(): boolean {
 }
 
 /**
- * The `onCloseAutoFocus` that the focus-taking overlay contents in `components/ui` (Dialog, AlertDialog, Sheet, Popover,
- * DropdownMenu) pass to Radix: the caller's own handler first, then focus goes back to the trigger only when it went down
- * with the overlay. An overlay that another one closed
- * (a panel taking the shared overlay slot, a Space opened from a menu that hands focus to its own panel) otherwise
- * pulls focus back to its trigger once its exit ends and closes the overlay that now holds it. react-aria's
- * `FocusScope` restores focus on the same condition.
+ * The `onCloseAutoFocus` that the focus-taking overlay contents in `components/ui` (Sheet, Popover, DropdownMenu, and
+ * Dialog and AlertDialog through `useModalCloseFocus`) pass to Radix: the caller's own handler first, then focus goes
+ * back to the trigger only when it went down with the overlay. An overlay that another one closed (a panel taking the
+ * shared overlay slot, a Space opened from a menu that hands focus to its own panel) otherwise pulls focus back to its
+ * trigger once its exit ends and closes the overlay that now holds it. react-aria's `FocusScope` restores focus on the
+ * same condition.
  * @param handler - The caller's `onCloseAutoFocus`, if any.
  * @returns The handler to pass to the Radix content.
  */
