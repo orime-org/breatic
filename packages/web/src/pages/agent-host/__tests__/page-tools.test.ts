@@ -508,8 +508,9 @@ describe('undo_last_step', () => {
     const peer = joinAs(docName.canvasSpace(PID, CANVAS));
     await propose(deps, [added]);
     const made = nodesNow()[0]!.id;
-    dataOf(peer, made).set('content', 'https://cdn/r.png');
-    dataOf(peer, made).set('taskCounts', { done: 1 });
+    // What collab writes once a run of it is done.
+    const done = { content: 'https://cdn/r.png', taskCounts: { done: 1 }, mediaWidth: 1024, mediaHeight: 1024, mimeType: 'image/png', size: 9, coverUrl: 'https://cdn/c.webp', results: [{ status: 'done' }], selectedResult: 0, taskResultEventId: '1-0', miniToolResultOrigin: { taskId: 't1' } };
+    for (const [key, value] of Object.entries(done)) dataOf(peer, made).set(key, value);
     peer.getMap<Y.Map<unknown>>('nodesMap').get(made)!.set('position', { x: 9, y: 9 });
     expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
     expect(nodesNow()).toEqual([]);
@@ -629,16 +630,19 @@ describe('undo_last_step', () => {
     return { a: a.id, b: b.id, group: a.parentId as string };
   };
 
-  it('takes back a node whose prompt names another that was generated or renamed since, and leaves one whose prompt somebody wrote in', async () => {
+  it.each<[string, Partial<Node>]>([
+    ['prompt', { prompt: [{ text: 'like ' }, { ref: 0 }] }],
+    ['shot', { type: 'video', mode: 't2v', shots: [{ duration: 3, prompt: [{ text: 'like ' }, { ref: 0 }] }, { duration: 2, prompt: [{ text: 'end' }] }] } as unknown as Partial<Node>],
+  ])('takes back a node whose %s names another that was generated or renamed since, and leaves one whose words somebody wrote in', async (_what, words) => {
     const mention = (peer: Y.Doc, change: (chip: Y.XmlElement) => void): void => {
       const walk = (held: unknown): void => {
         if (held instanceof Y.Map) held.forEach(walk);
         else if (held instanceof Y.XmlElement && held.nodeName === 'referenceMention') change(held);
-        else if (held instanceof Y.XmlFragment) held.toArray().forEach(walk);
+        else if (held instanceof Y.XmlFragment || held instanceof Y.Array) held.toArray().forEach(walk);
       };
       walk(peer.getMap('nodesMap'));
     };
-    const poster = { ...added, name: 'Poster', prompt: [{ text: 'like ' }, { ref: 0 }] } as Node;
+    const poster = { ...added, name: 'Poster', ...words } as Node;
     const peer = joinAs(docName.canvasSpace(PID, CANVAS));
     const one = agent();
     await propose(one, [added, poster]);
@@ -654,6 +658,39 @@ describe('undo_last_step', () => {
     mention(peer, (chip) => chip.setAttribute('sourceNodeId', 'another'));
     expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(left.find((node) => node.name === 'Poster')!.id));
     expect(nodesNow()).toEqual(left);
+  });
+
+  it('leaves a node it placed once somebody put another note in its prompt', async () => {
+    const one = agent();
+    await propose(one, [{ ...added, prompt: [{ slot: { kind: 'note', label: 'Add a photo' } }, { text: 'a sky' }] } as Node]);
+    const { id } = nodesNow()[0]!;
+    const prompts = dataOf(joinAs(docName.canvasSpace(PID, CANVAS)), id).get('prompts') as Y.Map<Y.XmlFragment>;
+    (prompts.get('t2i')!.get(0) as Y.XmlElement).setAttribute('label', 'Add two photos');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(nodesNow()).toHaveLength(1);
+  });
+
+  it.each<[string,(data: Y.Map<unknown>) => void]>([
+    ['an annotation', (data) => (data.get('annotationThreads') as Y.Map<unknown>).set('t1', new Y.Map([['comments', Y.Array.from(['Please make it darker'])]]))],
+    ['another count', (data) => data.set('outputCount', 4)],
+    ['a picture to follow', (data) => data.set('styleImages', ['https://cdn/mine.png'])],
+  ])('leaves a node it placed once somebody gave it %s', async (_what, give) => {
+    const one = agent();
+    await propose(one, [added]);
+    const { id } = nodesNow()[0]!;
+    const data = dataOf(joinAs(docName.canvasSpace(PID, CANVAS)), id);
+    give(data);
+    const left = JSON.stringify(data.toJSON());
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(JSON.stringify(data.toJSON())).toBe(left);
+  });
+
+  it('takes back a move of a node whose group is long gone', async () => {
+    const one = agent();
+    const id = seed({ parentId: 'nobody' });
+    await move(one, id, 500, 0);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.position).toEqual({ x: 0, y: 0 });
   });
 
   it('takes back a prompt whose node somebody gave another setting since, and keeps the setting', async () => {

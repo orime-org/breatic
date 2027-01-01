@@ -9,6 +9,7 @@
  */
 
 import * as Y from 'yjs';
+import { MEDIA_ANNOTATION_THREADS_KEY, NODE_MEDIA_KEYS } from '@breatic/shared';
 import { serializeCanonicalJson } from '@breatic/shared/mini-tools';
 
 import { readNodes } from '@web/data/yjs/canvas-space';
@@ -16,7 +17,11 @@ import { itemNow, itemsIn, madeNow, type UndoStep } from '@web/data/yjs/keeping-
 import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR, MENTION_THUMBNAIL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import { lockedNodeIds } from '@web/spaces/canvas/group-membership';
+import { NOT_COPIED } from '@web/spaces/canvas/node-clipboard';
 import { blocksOf, boxIdOf, boxOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
+
+/** What a canvas node's data holds of its runs and its lock, which is not what somebody gave it. */
+const NODE_STATE = new Set<string>([...NOT_COPIED.filter((key) => key !== MEDIA_ANNOTATION_THREADS_KEY), ...NODE_MEDIA_KEYS, 'content', 'draft', 'results', 'selectedResult']);
 
 /** What a step changed, as the step left it. */
 export interface StepPlaces {
@@ -78,6 +83,7 @@ function pathTo(doc: Y.Doc, item: Y.Item): string[] {
  */
 function plain(held: unknown): unknown {
   if (held instanceof Y.Map) return Object.fromEntries([...held].map(([key, one]) => [key, plain(one)]));
+  if (held instanceof Y.Array) return held.toArray().map(plain);
   if (!(held instanceof Y.XmlFragment)) return held instanceof Y.AbstractType ? held.toJSON() as unknown : held;
   const within = held.toArray().map(plain);
   if (!(held instanceof Y.XmlElement)) return within;
@@ -96,8 +102,11 @@ function read(doc: Y.Doc, field: string): string | undefined {
   const one: unknown = doc.getMap(root).get(id);
   if (one === undefined) return undefined;
   const held = keys.reduce<unknown>((within, key) => (within instanceof Y.Map ? within.get(key) : undefined), one);
-  // All of an object in a 3D scene but where it stands, a pose or a look somebody gave it since included; a lock is asked about apart.
-  if (held instanceof Y.Map && root === 'objects') return JSON.stringify([...held].filter(([key]) => key !== 'locked' && !placesNode([root, id, key])).sort());
+  // All an object in a 3D scene or a canvas node was given but its place, what somebody gave it since included; a lock is asked about apart.
+  if (held instanceof Y.Map && (root === 'objects' || (root === 'nodesMap' && keys.length === 1))) {
+    const given = [...held].filter(([key]) => !(root === 'objects' ? key === 'locked' : NODE_STATE.has(key)) && !placesNode([root, id, ...keys, key]));
+    return serializeCanonicalJson(Object.fromEntries(given.map(([key, one]) => [key, plain(one)])) as never);
+  }
   if (held instanceof Y.Map) return 'a map';
   return JSON.stringify(plain(held)) ?? 'nothing';
 }
@@ -264,7 +273,6 @@ export function notAsBefore(doc: Y.Doc, undone: Y.Doc, places: StepPlaces): stri
     const gone = places.fields.get(field) !== undefined && read(doc, field) === undefined;
     return !gone && valueAt(entries, path) !== before;
   }).map(([field]) => (JSON.parse(field) as string[])[1]!);
-  // A node is counted from its group's corner. Somebody may have taken the group away, or made it larger over that corner.
   /**
    * Whether a group holds something else there than before the step.
    * @param id - The group.
@@ -272,7 +280,8 @@ export function notAsBefore(doc: Y.Doc, undone: Y.Doc, places: StepPlaces): stri
    * @returns Whether it does.
    */
   const differs = (id: string, ...path: string[]): boolean => valueAt(nodes, [id, ...path]) !== valueAt(places.groups, [id, ...path]);
+  // A node is counted from its group's corner. Somebody may have taken the group away, or made it larger over that corner.
   const groups = [...places.placed].flatMap((id) => nodes[id]?.['parentId'] as string | undefined ?? [])
-    .filter((id) => nodes[id] === undefined || (id in places.groups && differs(id, 'position') && (differs(id, 'data', 'width') || differs(id, 'data', 'height'))));
+    .filter((id) => differs(id, 'position') && (differs(id, 'data', 'width') || differs(id, 'data', 'height')));
   return [...new Set([...amiss, ...overwritten, ...groups])];
 }
