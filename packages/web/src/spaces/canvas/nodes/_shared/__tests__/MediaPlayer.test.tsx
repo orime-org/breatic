@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, fireEvent, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import * as React from 'react';
@@ -13,8 +13,12 @@ import {
 } from '@web/spaces/canvas/nodes/_shared/MediaPlayer';
 import { RightToLeftRoot, sliderRuns, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 
-vi.mock('@breatic/shared', async (importOriginal) =>
-  (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
+const httpRequest = vi.hoisted(() => vi.fn());
+
+vi.mock('@breatic/shared', async (importOriginal) => ({
+  ...(await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()),
+  httpRequest,
+}));
 
 beforeAll(() => {
   HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
@@ -22,14 +26,28 @@ beforeAll(() => {
 });
 
 describe('MediaPlayer', () => {
-  it('audio: decorative waveform + play + seek slider + volume; NO fullscreen', () => {
+  it('audio: waveform + play + seek slider + volume; NO fullscreen', () => {
     render(<MediaPlayer modality='audio' src='/a.mp3' />);
     expect(screen.getByTestId('media-element').tagName).toBe('AUDIO');
     expect(screen.getByTestId('waveform')).toBeInTheDocument();
     expect(screen.getByTestId('play-toggle')).toBeInTheDocument();
-    // seek now lives in the control row (the waveform is decorative, drag = move node)
+    // seek now lives in the control row (the waveform does not seek, drag = move node)
     expect(screen.getByTestId('seek')).toBeInTheDocument();
     expect(screen.getByTestId('volume-button')).toBeInTheDocument();
+  });
+
+  // inner#2060: the waveform is the shape of the peaks file beside this audio.
+  it('audio: the waveform draws the peaks of its own audio', async () => {
+    const audio = 'https://resource-dev.breatic.cc/audio/2026-10-21/1792580000000_18f58aed-b802-4243-a8ea-02d377de9679.mp3';
+    httpRequest.mockImplementation(async (url: string) =>
+      url === `${audio}.peaks.json`
+        ? new Response(JSON.stringify({ version: 1, peaks: [0, 255, 51] }), { status: 200 })
+        : new Response('Not found', { status: 404 }));
+    render(<MediaPlayer modality='audio' src={audio} />);
+    await waitFor(() =>
+      expect(screen.getAllByTestId('waveform-bar').map((bar) => bar.style.height)).toEqual([
+        ...Array(16).fill('0%'), ...Array(16).fill('100%'), ...Array(16).fill('20%'),
+      ]));
   });
 
   // inner#1844: full screen opens from the media's top-right corner, never from the bar.
