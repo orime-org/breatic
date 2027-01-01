@@ -844,10 +844,14 @@ describe("understand_media — one at a time within a turn", () => {
 });
 
 describe("understand_media — a call that came back with nothing", () => {
-  it("tells the model the answer was empty, and that rewording may help", async () => {
+  it.each([
+    ["content-filter", FAILURE_LINES.declined],
+    ["stop", FAILURE_LINES.badAnswer],
+    ["error", FAILURE_LINES.badAnswer],
+  ])("tells the model the answer was empty and that rewording may help, and the user why, when it stopped for %s", async (finishReason, line) => {
     understandMediaAtMock.mockResolvedValue({
       text: "",
-      finishReason: "content-filter",
+      finishReason,
       kind: "video",
       });
 
@@ -855,9 +859,9 @@ describe("understand_media — a call that came back with nothing", () => {
       run({ url: "https://example.com/talk.mp3", question: "Transcribe this word for word." }),
     );
 
-    expect(forModel).toContain("content-filter");
+    expect(forModel).toContain(finishReason);
     expect(forModel.toLowerCase()).toContain("differently");
-    expect(userKey).toBe("chat.tool.failure.badAnswer");
+    expect(userKey).toBe(line);
   });
 });
 

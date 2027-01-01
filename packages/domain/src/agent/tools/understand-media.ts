@@ -445,7 +445,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
                 "writing anything. Ask for something shorter."
             : `The model returned nothing about this ${answer.kind} (it stopped for ` +
                 `${answer.finishReason}). Asking differently may work.`,
-          FAILURE_LINES.badAnswer,
+          answer.finishReason === "content-filter" ? FAILURE_LINES.declined : FAILURE_LINES.badAnswer,
         );
       }
 
