@@ -65,6 +65,13 @@ import { env } from "@core/config/env.js";
  * blocking BRPOP, Hocuspocus extension-redis pub-sub) pass
  * `opts` to override individual fields. `name` is required so the
  * application's own error logger can tag the source.
+ *
+ * A connection that takes subscriptions as they come passes
+ * `enableReadyCheck: false`. ioredis lets a SUBSCRIBE through while it
+ * connects, then checks readiness with INFO, which a subscribed
+ * connection refuses: it reconnects and fails every subscription still
+ * waiting. Redis takes SUBSCRIBE and PUBLISH even while it loads its
+ * data, so nothing is lost without the check.
  * @param url - Redis connection URL (e.g. `redis://localhost:6379/0`)
  * @param opts - Per-instance config; `name` is required, the rest
  *   override the production defaults above

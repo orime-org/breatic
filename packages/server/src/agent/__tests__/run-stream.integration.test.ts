@@ -32,7 +32,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 
 import crypto from "node:crypto";
 import { createRedisClient, env, getRedis, initCore, type Redis } from "@breatic/core";
-import { createRunStreams } from "@server/agent/run-stream.js";
+import { chatSubscriber, closeChatSubscriberRedis, createRunStreams, getChatSubscriberRedis } from "@server/agent/run-stream.js";
 
 let publisherClient: Redis;
 let subscriberClient: Redis;
@@ -217,5 +217,22 @@ describe("a run's stream", () => {
     expect(pub.fired()).toBe(true);
     expect(seen).toBe("abc");
     expect(unhandled).toEqual([]);
+  });
+});
+
+describe("the shared subscriber", () => {
+  it("takes every channel asked for while it connects, as when runs start right after the server", async () => {
+    // Whether a channel meets the connection half open is a matter of milliseconds, so it is tried over and over.
+    for (let round = 0; round < 15; round += 1) {
+      await closeChatSubscriberRedis();
+      const asked = [chatSubscriber().listen("run-stream-test:0", () => undefined)];
+      await new Promise<void>((resolve) => getChatSubscriberRedis().once("connect", () => resolve()));
+      for (const channel of [1, 2, 3]) {
+        asked.push(chatSubscriber().listen(`run-stream-test:${channel}`, () => undefined));
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      await Promise.all(asked);
+    }
+    await closeChatSubscriberRedis();
   });
 });
