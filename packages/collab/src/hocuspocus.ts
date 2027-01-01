@@ -333,8 +333,6 @@ export async function createCollabServer(infra: CollabServerInfra): Promise<{ se
       createClient: () =>
         createRedisClient(infra.collabRedisUrl, {
           name: "collab-hocuspocus-pubsub",
-          // Documents opened as it connects subscribe at once; the reason is at `createRedisClient`.
-          enableReadyCheck: false,
         }),
       prefix: `${infra.redisKeyPrefix}:hocuspocus`,
     }),

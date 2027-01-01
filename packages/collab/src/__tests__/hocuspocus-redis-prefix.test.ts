@@ -195,8 +195,6 @@ vi.mock("@collab/services/connection-registry.js", async () => {
 import * as Y from "yjs";
 import { OutgoingMessage } from "@hocuspocus/server";
 
-import { createRedisClient } from "@breatic/core";
-
 import { createCollabServer } from "../hocuspocus.js";
 import { getConnectionTimings } from "../config.js";
 import { readFollowing, readPresence } from "../hooks/presence.js";
@@ -391,22 +389,6 @@ describe("createCollabServer — Redis channel prefix", () => {
     });
 
     expect(capturedPrefix()).toBe("dev-agent:hocuspocus");
-  });
-
-  // ioredis checks readiness with INFO, which a connection that already subscribed refuses: documents opened while it
-  // connects were refused with it, and their users told to sign in again.
-  it("connects without a readiness check, so documents opened meanwhile are not refused", async () => {
-    await createCollabServer({
-      collabRedisUrl: "redis://localhost:6379/3",
-      port: 1234,
-      redisKeyPrefix: "dev",
-      shutdownDeadline: () => undefined,
-    });
-    vi.mocked(createRedisClient).mockClear();
-
-    (redisExtensionSpy.mock.calls[0]?.[0] as { createClient: () => unknown }).createClient();
-
-    expect(createRedisClient).toHaveBeenCalledExactlyOnceWith("redis://localhost:6379/3", expect.objectContaining({ enableReadyCheck: false }));
   });
 
   // The two infra fields are both plain strings, so this guards against the

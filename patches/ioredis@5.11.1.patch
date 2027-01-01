@@ -1,0 +1,13 @@
+diff --git a/built/Redis.js b/built/Redis.js
+index 30c5b4573e2df2601ca637b72383702d6efbbc3d..608c5876e0c4725d65af4dc43a67d14a832b9c9c 100644
+--- a/built/Redis.js
++++ b/built/Redis.js
+@@ -356,6 +356,8 @@ class Redis extends Commander_1.default {
+         let writable = this.status === "ready" ||
+             (!stream &&
+                 this.status === "connect" &&
++                // A subscribed connection refuses the INFO of the ready check, so a subscription waits for it, as in ioredis 6 (redis/ioredis#2037).
++                !Command_1.default.checkFlag("ENTER_SUBSCRIBER_MODE", command.name) &&
+                 (0, commands_1.exists)(command.name, { caseInsensitive: true }) &&
+                 ((0, commands_1.hasFlag)(command.name, "loading", { nameCaseInsensitive: true }) ||
+                     Command_1.default.checkFlag("HANDSHAKE_COMMANDS", command.name)));
