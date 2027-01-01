@@ -37,6 +37,7 @@ import uk from "../../locales/uk.json" with { type: "json" };
 import zhCN from "../../locales/zh-CN.json" with { type: "json" };
 import zhTW from "../../locales/zh-TW.json" with { type: "json" };
 import { currentBrand } from "./brand.mjs";
+import { assertOnlyStagedFiles } from "./scripts/packed-files.mjs";
 
 /** Under the hardened runtime macOS hands the microphone only to an app signed with that entitlement (inner#1697). */
 const MAC_ENTITLEMENTS = join(import.meta.dirname, "resources", "entitlements.mac.plist");
@@ -61,6 +62,10 @@ export function builderConfig(env) {
     productName: brand.productName,
     copyright: "Copyright © 2026 Orime, Inc.",
     directories: { app: "build/app", output: "release" },
+    // False means node_modules are not electron-builder's to handle. Left to it, it finds none in the
+    // staged app, searches on up to the repository's root and packs what it finds there (inner#2538).
+    beforeBuild: async () => false,
+    afterPack: async ({ appOutDir, packager }) => assertOnlyStagedFiles(join(packager.getResourcesDir(appOutDir), "app.asar"), packager.info.appDir),
     icon: brand.icon,
     extraResources: [{ from: "resources/third-party-licences.txt", to: "third-party-licences.txt" }],
     protocols: [{ name: brand.productName, schemes: [brand.scheme] }],
