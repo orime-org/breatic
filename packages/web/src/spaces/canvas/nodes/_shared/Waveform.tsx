@@ -3,8 +3,9 @@
 
 import * as React from 'react';
 
+import { useBoxSize } from '@web/lib/use-box-size';
 import { useAudioPeaks } from '@web/spaces/canvas/mini-tool/use-audio-peaks';
-import { barsFromPeaks, FIXED_WAVEFORM_BARS, WAVEFORM_BAR_COUNT } from '@web/spaces/canvas/nodes/_shared/waveform-bars';
+import { barsFromPeaks, fixedWaveformBars, WAVEFORM_BAR_COUNT, waveformBarCount } from '@web/spaces/canvas/nodes/_shared/waveform-bars';
 
 interface WaveformProps {
   /** The audio's address; its peaks file beside it gives the shape (inner#2060). */
@@ -15,7 +16,7 @@ interface WaveformProps {
 
 /**
  * Audio waveform: the audio's own shape, drawn from the peaks file beside it (each bar the loudest peak of its stretch,
- * the loudest bar at the top), or a fixed shape while that file is being read, is not there yet or the address names
+ * the loudest bar at the top, one 3px bar per 4px of its width), or a fixed shape while that file is being read, is not there yet or the address names
  * no stored object; it switches as soon as the peaks arrive. Bars fill with a mid-grey `muted-foreground`
  * left-to-right as `progress` grows (the playback indicator). It is a visual progress display only — it does NOT seek
  * and carries no `nodrag`, so dragging it moves the node (the seek lives in the control row below). Bars are DOM
@@ -27,16 +28,22 @@ interface WaveformProps {
  * @returns The waveform element.
  */
 export function Waveform({ src, progress }: WaveformProps): React.JSX.Element {
+  const [box, setBox] = React.useState<HTMLDivElement | null>(null);
+  const size = useBoxSize(box);
+  const count = size === null ? WAVEFORM_BAR_COUNT : waveformBarCount(size.width);
   const peaks = useAudioPeaks(src);
-  const bars = React.useMemo(() => (peaks.kind === 'ready' ? barsFromPeaks(peaks.peaks) : FIXED_WAVEFORM_BARS), [peaks]);
+  const bars = React.useMemo(
+    () => (peaks.kind === 'ready' ? barsFromPeaks(peaks.peaks, count) : fixedWaveformBars(count)),
+    [peaks, count],
+  );
   return (
-    <div data-testid='waveform' className='flex h-12 items-center gap-px'>
+    <div ref={setBox} data-testid='waveform' className='flex h-12 items-center gap-px'>
       {bars.map((h, i) => (
         <span
           key={i}
           data-testid='waveform-bar'
           className={`min-h-[2px] flex-1 rounded-full ${
-            i / WAVEFORM_BAR_COUNT < progress
+            i / count < progress
               ? 'bg-muted-foreground'
               : 'bg-muted-foreground/30'
           }`}

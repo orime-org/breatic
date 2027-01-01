@@ -265,7 +265,8 @@ test.describe('panels', () => {
       nodeOf(nodeId).getByTestId('waveform-bar').evaluateAll((els) => els.map((el) => (el as HTMLElement).style.height));
     await expect.poll(() => served.peaksReads).toBeGreaterThanOrEqual(1);
     const fixed = await bars(id);
-    expect(fixed).toHaveLength(48);
+    // One 3px bar per 4px of the player's width, so the node draws more than 48.
+    expect(fixed.length).toBeGreaterThan(48);
 
     // Written while the node is on screen, and announced as the Project page announces an `asset-peaks:ready` message.
     served.peaks = JSON.stringify({ version: 1, peaks: [10, 200, 90] });
@@ -277,8 +278,11 @@ test.describe('panels', () => {
       },
       [ready, SERVED] as [string, string],
     );
-    const drawn = [...Array<string>(16).fill('5%'), ...Array<string>(16).fill('100%'), ...Array<string>(16).fill('45%')];
-    await expect.poll(() => bars(id), { timeout: 15_000 }).toEqual(drawn);
+    // Three peaks over the node's bars: runs at 10/200, 200/200 and 90/200 of the height, in that order.
+    const runs = (heights: string[]): string[] => heights.filter((h, i) => h !== heights[i - 1]);
+    await expect.poll(async () => runs(await bars(id)), { timeout: 15_000 }).toEqual(['5%', '100%', '45%']);
+    const drawn = await bars(id);
+    expect(drawn).toHaveLength(fixed.length);
     expect(fixed).not.toEqual(drawn);
 
     // A node placed once the peaks are there draws them at once.
