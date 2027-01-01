@@ -223,7 +223,7 @@ function entryWords(kind: WayKind, entry: Entry, box: string): string {
  * The vendor limits a model's line states: one per field, measure, `per` and bound, the tightest, which holds whatever else
  * the run sets (Mureka's 1,024 characters with lyrics and 2,000 without read as 1,024); none on a param this mode does
  * not take or the shots fill, whose cap the shots sentence states; no maximum of the prompt's characters beside the
- * catalog's own cap, whose lower one at some settings (MAGI-2's 8,000 below 1080p) the model's description tells.
+ * catalog's own cap, whose lower one at some settings (MAGI-2's 8,000 below 1080p) the model's guide tells.
  * @param model - The model.
  * @returns The limits to state.
  * @throws {never} Never.

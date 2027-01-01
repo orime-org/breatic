@@ -99,6 +99,14 @@ describe("settings a forced value overrides (inner#2496)", () => {
     expect(model.rejected ?? []).toEqual([]);
   });
 
+  it.each(["t2v", "i2v", "first_last", "ref"])("says in the %s list which resolutions shorten MAGI-2's prompt (inner#2512)", async (mode) => {
+    const answer = await run({ nodeType: "video", mode });
+    const lines = renderGenerationModelsForModel(answer).split("\n").filter((line) => line.startsWith("- MAGI-2 ("));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("15000 characters of prompt");
+    expect(lines[0]).toContain("at most 8,000 characters at 540p and 720p");
+  });
+
   describe("held while an input is filled (inner#2512)", () => {
     const USD: Record<string, number> = { "540p": 0.1, "720p": 0.2, "1080p": 0.3 };
     beforeEach(() => {

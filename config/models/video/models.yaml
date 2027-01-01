@@ -1332,7 +1332,7 @@ models:
     max_input_chars: 15000
     tier: "optional"
     description: "30s from images, videos and audio"
-    guide: "MAGI-2's reference mode: mixes reference images, video clips and audio clips in one generation, for 4–30 second clips with generated sound."
+    guide: "MAGI-2's reference mode: mixes reference images, video clips and audio clips in one generation, for 4–30 second clips with generated sound. A prompt takes at most 8,000 characters at 540p and 720p."
     usage:
       strengths: "MAGI-2 generates synchronized video and audio natively, including dialogue with lip-sync, foley, ambient sound and music, up to 30 seconds at 540p, 720p or 1080p and 25 fps. Omni-reference combines images, video clips and audio clips in one generation; Sand AI's example locks character appearance, wardrobe and environments via reference images. It offers precision timeline and shot-cut control."
       limits: "Sand AI says extreme high-speed motion can occasionally produce trajectory or continuity artifacts, medium- and wide-shot 2D animation can look overly smooth in fine local motion, and complex soundscapes have room for richer layering. Reference videos and audio each have a 30-second total; longer clips may be shortened."
@@ -2359,7 +2359,7 @@ models:
     max_input_chars: 15000
     tier: "optional"
     description: "Up to 30s with sound and dialogue"
-    guide: "MAGI-2 from text alone, for 4–30 second clips with generated dialogue, sound effects or music."
+    guide: "MAGI-2 from text alone, for 4–30 second clips with generated dialogue, sound effects or music. A prompt takes at most 8,000 characters at 540p and 720p."
     usage:
       strengths: "Generates synchronized video and audio natively, including dialogue with lip-sync, foley, ambient sound and music, up to 30 seconds at 540p, 720p or 1080p and 25 fps in six aspect ratios, with precision timeline and shot-cut control. Sand AI shows continuous single-take style transitions."
       limits: "Sand AI says extreme high-speed motion can occasionally produce trajectory or continuity artifacts, medium- and wide-shot 2D animation can look overly smooth in fine local motion, and complex soundscapes have room for richer layering. Quoted dialogue is guidance; wording, pronunciation and timing may vary."
@@ -3334,7 +3334,7 @@ models:
     max_input_chars: 15000
     tier: "optional"
     description: "30s from a frame with sound, end frame"
-    guide: "MAGI-2 from a starting image, optionally guided toward a last frame, for 4–30 second clips with generated sound."
+    guide: "MAGI-2 from a starting image, optionally guided toward a last frame, for 4–30 second clips with generated sound. A prompt takes at most 8,000 characters at 540p and 720p."
     usage:
       strengths: "Animates a starting image into a 540p, 720p or 1080p video of 4–30 seconds with generated audio, such as dialogue with lip-sync, foley, ambient sound and music; an optional last frame guides the ending. Sand AI describes precision timeline and shot-cut control."
       limits: "Sand AI says extreme high-speed motion can occasionally produce trajectory or continuity artifacts, medium- and wide-shot 2D animation can look overly smooth in fine local motion, and complex soundscapes have room for richer layering. The starting image may be cropped to fill the selected aspect ratio. A last frame works at 1080p only."
