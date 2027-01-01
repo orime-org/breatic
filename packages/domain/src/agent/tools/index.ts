@@ -69,6 +69,9 @@ const editDocument = makeProposeDocumentEdit("local");
 /** The 3D generation proposal tool; it holds nothing between calls. */
 const proposeSceneGeneration = makeProposeSceneGeneration();
 
+/** The same, for a local Agent (inner#2488). */
+const generateSceneModel = makeProposeSceneGeneration("local");
+
 /**
  * What a turn knows that a tool needs when it is built.
  *
@@ -146,7 +149,7 @@ export const TOOL_MAP: Readonly<Record<string, (context?: ToolContext) => Tool>>
   // Holds nothing between calls, so one object serves every turn.
   [PROPOSE_DOCUMENT_EDIT]: (context = NO_TOOL_CONTEXT) => context.runsOn === "local" ? editDocument : proposeDocumentEdit,
   // Holds nothing between calls, so one object serves every turn.
-  [PROPOSE_SCENE_GENERATION]: () => proposeSceneGeneration,
+  [PROPOSE_SCENE_GENERATION]: (context = NO_TOOL_CONTEXT) => context.runsOn === "local" ? generateSceneModel : proposeSceneGeneration,
   // Built per turn: it holds whether a save is running, so one turn saves one
   // picture at a time.
   [SAVE_IMAGE]: () => makeSaveImageTool(),

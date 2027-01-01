@@ -16,6 +16,7 @@ import {
   isMediaAnnotationNodeType,
   newId,
   parseDocName,
+  sceneGenerationProposalSchema,
   SELECTED_NODE_NAME_MAX,
   SPACE_NAME_MAX_LEN,
   SPACE_READ_DESCRIPTION,
@@ -41,7 +42,7 @@ import { landInDocument } from '@web/pages/agent-host/land-in-document';
 import { landOnCanvas } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
 import { assertSpace, changed, folderFile, hearingUploads, pageTool, spacesNow, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
-import { SCENE_TOOLS } from '@web/pages/agent-host/scene-tools';
+import { generateModel, SCENE_TOOLS } from '@web/pages/agent-host/scene-tools';
 import { ToolRefusal } from '@web/pages/agent-host/space-hold';
 import { WATCH_TOOL } from '@web/pages/project/chat/local-steps';
 import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
@@ -109,6 +110,12 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   if (edit.success) {
     const note = await landInDocument(deps, edit.data, signal);
     return changed(note === undefined ? answer.output : `${answer.output}\n${note}`, { spaceId: edit.data.spaceId });
+  }
+  const model = sceneGenerationProposalSchema.safeParse(answer.proposal);
+  if (model.success) {
+    const { space_id: sceneId } = landingInput.parse(input);
+    await generateModel(deps, sceneId, model.data);
+    return changed(answer.output, { spaceId: sceneId, generating: [{ index: 0, estimate: { credits: model.data.credits, bound: 'exact' } }] });
   }
   const { space_id: spaceId, generate = false } = landingInput.parse(input);
   await assertSpace(deps, spaceId, 'canvas');

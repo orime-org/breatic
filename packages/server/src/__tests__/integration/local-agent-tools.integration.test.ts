@@ -187,6 +187,15 @@ describe("a proposal from the user's computer", () => {
     expect(data.proposal).toMatchObject({ placed: true, spaceId: SPACE, body: "A line." });
   });
 
+  it("comes back as a 3D generation the page can start, and only for the Space it names", async () => {
+    const { call } = await working();
+    const input = { space_id: SPACE, mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a red fox sitting", rationale: "A fox." };
+    const { data } = await call("propose_scene_generation", { input });
+    expect(data.proposal).toMatchObject({ placed: true, mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a red fox sitting", images: [] });
+    const { space_id: _space, ...nowhere } = input;
+    expect((await call("propose_scene_generation", { input: nowhere })).data.error).toMatch(/space_id/);
+  });
+
   it("is refused when the read it carries is not one", async () => {
     const { call } = await working();
     expect((await call("propose_document_edit", { input: {}, read_documents: [{ spaceId: 7 }] })).status).toBe(422);

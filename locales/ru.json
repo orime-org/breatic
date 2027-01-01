@@ -759,7 +759,10 @@
         "replied": "Дан ответ на заметку в «{space}»",
         "space": "Создано: «{space}»",
         "undone": "Отменён последний шаг в «{space}»",
-        "uploaded": "Загружено: {detail}"
+        "uploaded": "Загружено: {detail}",
+        "imported": "Импортировано в «{space}»: {detail}",
+        "generatingModel": "Началась генерация 3D-модели в «{space}»",
+        "viewed": "Просмотрено: «{space}»"
       },
       "ending": {
         "local_signed_out": "{name}: вход не выполнен. Войдите и отправьте «продолжай», чтобы продолжить с этого места.",

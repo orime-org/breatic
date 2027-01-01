@@ -759,7 +759,10 @@
         "replied": "回覆了「{space}」裡的註解",
         "space": "建立了「{space}」",
         "undone": "復原了在「{space}」的上一步",
-        "uploaded": "上傳了 {detail}"
+        "uploaded": "上傳了 {detail}",
+        "imported": "把 {detail} 放進了「{space}」",
+        "generatingModel": "開始在「{space}」裡生成 3D 模型",
+        "viewed": "看了「{space}」的畫面"
       },
       "ending": {
         "local_signed_out": "{name} 尚未登入。登入後傳送「繼續」，它會接著做。",

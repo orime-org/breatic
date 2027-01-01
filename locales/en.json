@@ -759,7 +759,10 @@
         "replied": "Replied to a note in “{space}”",
         "space": "Created “{space}”",
         "undone": "Undid its last step in “{space}”",
-        "uploaded": "Uploaded {detail}"
+        "uploaded": "Uploaded {detail}",
+        "imported": "Brought {detail} into “{space}”",
+        "generatingModel": "Started generating a 3D model in “{space}”",
+        "viewed": "Looked at “{space}”"
       },
       "ending": {
         "local_signed_out": "{name} is not signed in. Sign in, then send “continue” and it goes on from here.",

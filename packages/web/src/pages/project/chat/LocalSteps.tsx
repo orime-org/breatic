@@ -42,7 +42,7 @@ export function LocalStepLine({ step }: { step: ChatLocalStep }): React.JSX.Elem
   );
   /** Bring the Space forward, and on a canvas the node. */
   const show = (): void => {
-    if (space?.type !== 'canvas' && space?.type !== 'document') return;
+    if (space === undefined) return;
     useSpaceOpenRequestStore.getState().dispatch({ type: 'request', request: { type: space.type, spaceId: space.id } });
     const node = landed?.nodeIds?.[0];
     if (space.type === 'canvas' && node !== undefined) useCanvasRevealStore.getState().reveal(space.id, node);

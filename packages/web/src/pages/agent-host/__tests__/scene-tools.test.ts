@@ -30,6 +30,7 @@ vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({ ...(await 
 vi.mock('@web/pages/agent-host/scene-view', () => ({ drawScene }));
 
 import { canvasApi } from '@web/data/api/canvas';
+import { ApiException } from '@web/data/api/types';
 import * as sceneApi from '@web/data/api/scene';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
@@ -361,6 +362,31 @@ describe('import_model', () => {
     expect(await call(holding(new File([''], 'a.glb')), 'import_model', { path: 'a.glb' })).toMatchObject({ error: true });
     // Its row would wait for its budget otherwise, telling every member it is still coming.
     expect(failed).toHaveBeenCalledWith(PID, SCENE, 't9');
+  });
+});
+
+describe('propose_scene_generation', () => {
+  const proposal = { placed: true, proposalId: newId(), mode: 't23d', model: 'maker', prompt: 'a lamp', params: { quality: 'low' }, images: [], credits: 12, rationale: 'A lamp.' };
+
+  /** An Agent whose proposal the server passes. */
+  const passed = (over: object = {}): PageToolDeps => agent({ api: { callTool: vi.fn().mockResolvedValue({ output: 'It is generating.', proposal: { ...proposal, ...over } }) } });
+
+  it('starts the generation in the Space it names, at the estimate', async () => {
+    const submit = vi.spyOn(sceneApi, 'submitSceneGeneration').mockResolvedValue({ task_id: 'k', row_id: 't3', status: 'pending' });
+    const answer = await call(passed(), 'propose_scene_generation', { mode: 't23d' });
+    expect(submit).toHaveBeenCalledWith(PID, SCENE, { mode: 't23d', model: 'maker', params: { quality: 'low' }, origin: 'agent', prompt: 'a lamp' }, expect.any(String));
+    expect(answer).toEqual({ text: 'It is generating.', shown: { landed: { spaceId: SCENE, generating: [{ index: 0, estimate: { credits: 12, bound: 'exact' } }] } } });
+    await call(passed({ mode: 'i23d', prompt: null, images: [{ assetId: 'a1', url: 'https://cdn.example/a.png' }] }), 'propose_scene_generation', { mode: 'i23d' });
+    expect(submit.mock.lastCall?.[2]).toEqual({ mode: 'i23d', model: 'maker', params: { quality: 'low' }, origin: 'agent', image_asset_ids: ['a1'] });
+  });
+
+  it('says why it is not generating, and generates in no Space that is not 3D', async () => {
+    const submit = vi.spyOn(sceneApi, 'submitSceneGeneration').mockRejectedValue(new ApiException({ status: 402, message: 'No credits left.' }));
+    const refused = await call(passed(), 'propose_scene_generation', {});
+    expect(refused).toEqual({ error: true, text: expect.stringMatching(/^It is not generating: ./) as string });
+    submit.mockClear();
+    expect(await call(passed(), 'propose_scene_generation', { space_id: CANVAS })).toMatchObject({ error: true });
+    expect(submit).not.toHaveBeenCalled();
   });
 });
 

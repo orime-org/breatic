@@ -3,12 +3,12 @@
 
 /** The tools a local Agent builds 3D scenes with (inner#2488). */
 
-import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, SCENE_OBJECT_NAME_MAX, SCENE_POSE_HIPS_KEY, SceneVectorSchema, t, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
+import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, newId, SCENE_OBJECT_NAME_MAX, SCENE_POSE_HIPS_KEY, SceneVectorSchema, t, type SceneGenerationBody, type SceneGenerationProposal, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
 import { z } from 'zod';
 
 import { assetsApi } from '@web/data/api/assets';
 import { canvasApi } from '@web/data/api/canvas';
-import { getSceneControls, listSpaceTasks, reportSpaceTaskFailure, type SpaceTask } from '@web/data/api/scene';
+import { getSceneControls, listSpaceTasks, reportSpaceTaskFailure, submitSceneGeneration, type SpaceTask } from '@web/data/api/scene';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { hashFile } from '@web/data/upload/hash';
 import { runMediaUpload, type UploadFailure } from '@web/data/upload/media-upload';
@@ -19,10 +19,13 @@ import { assertSpace, changed, folderFile, hearingUploads, pageTool, uploadRefus
 import { planSceneChanges, SCENE_CHANGES_DESCRIPTION, sceneChangesSchema, sceneRefusal, thingOf, type PlaceableModel, type SceneChange } from '@web/pages/agent-host/scene-edit';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
 import type { SceneLookout } from '@web/pages/agent-host/scene-view';
+import type { LandedStep } from '@web/pages/project/chat/local-steps';
+import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 import { resolveUploadFailure } from '@web/spaces/canvas/upload-failure';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
+import { runOnce } from '@web/stores/task-actions-in-flight';
 
 type SceneModels = typeof import('@web/pages/agent-host/scene-models');
 
@@ -203,6 +206,30 @@ async function sendModel(deps: PageToolDeps, spaceId: string, file: File, label:
   return url;
 }
 
+/**
+ * Start a 3D generation the server has checked.
+ * @param deps - What the run works with.
+ * @param spaceId - The 3D Space whose models the result joins.
+ * @param proposal - The generation.
+ * @throws {ToolRefusal} When it did not start; says why.
+ */
+export async function generateModel(deps: PageToolDeps, spaceId: string, proposal: SceneGenerationProposal): Promise<void> {
+  await assertSpace(deps, spaceId, '3d');
+  const { mode, model, prompt, images } = proposal;
+  const body: SceneGenerationBody = {
+    mode, model, params: proposal.params as SceneGenerationBody['params'], origin: 'agent',
+    ...(mode === 't23d' ? { prompt: prompt ?? '' } : { image_asset_ids: images.map(({ assetId }) => assetId) }),
+  };
+  const ended = await runOnce(`agent-run:${newId()}`, {
+    scope: 'generate',
+    prepare: () => body,
+    send: (key, sent: SceneGenerationBody) => submitSceneGeneration(deps.projectId, spaceId, sent, key),
+  });
+  if (ended.kind === 'done') return;
+  const why = ended.kind === 'failed' ? await executeFailureMessage(ended.error, t) : t('common.runOnce.unknownResult');
+  throw new ToolRefusal(`It is not generating: ${why}`);
+}
+
 /** The long edge of the picture a program looks at, in pixels: enough to judge a scene by, and what vision models take whole. */
 const SEEN_LONG_EDGE = 1024;
 
@@ -314,6 +341,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       return {
         text: ['The scene as it is now.', ...missing.map((one) => `${one}.`), ...(address === undefined ? [] : [`Saved as ${address}.`])].join(' '),
         png: encodeBase64Bytes(await seen!.arrayBuffer()),
+        shown: { landed: { spaceId } satisfies LandedStep },
       };
     },
   ),

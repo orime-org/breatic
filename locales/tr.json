@@ -759,7 +759,10 @@
         "replied": "\"{space}\" alanındaki bir nota yanıt verildi",
         "space": "\"{space}\" oluşturuldu",
         "undone": "\"{space}\" alanındaki son adım geri alındı",
-        "uploaded": "Yüklendi: {detail}"
+        "uploaded": "Yüklendi: {detail}",
+        "imported": "{detail}, \"{space}\" alanına içe aktarıldı",
+        "generatingModel": "\"{space}\" alanında 3D model üretimi başladı",
+        "viewed": "\"{space}\" alanına bakıldı"
       },
       "ending": {
         "local_signed_out": "{name} oturumu açık değil. Oturum açın, ardından buradan sürdürmek için \"devam et\" yazıp gönderin.",

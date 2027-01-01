@@ -759,7 +759,10 @@
         "replied": "Auf eine Anmerkung in „{space}“ geantwortet",
         "space": "„{space}“ erstellt",
         "undone": "Letzten Schritt in „{space}“ rückgängig gemacht",
-        "uploaded": "Hochgeladen: {detail}"
+        "uploaded": "Hochgeladen: {detail}",
+        "imported": "{detail} in „{space}“ importiert",
+        "generatingModel": "Generierung eines 3D-Modells in „{space}“ gestartet",
+        "viewed": "„{space}“ angesehen"
       },
       "ending": {
         "local_signed_out": "{name} ist nicht angemeldet. Melde dich an und sende dann „weiter“, um hier fortzufahren.",

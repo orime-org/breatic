@@ -11,6 +11,9 @@
  * view resolved to an image of this Project), so a proposal that passes is
  * one the dialog can send. Nothing runs and nothing is held until the user
  * presses the dialog's round generate button.
+ *
+ * A local Agent's (inner#2488) names its Space, and the page on the user's
+ * computer starts it there once it passes: there is no card.
  */
 
 import { randomUUID } from "node:crypto";
@@ -19,7 +22,7 @@ import { tool, type Tool } from "ai";
 import { z } from "zod";
 
 import { AppError } from "@breatic/core";
-import { SCENE_VIEW_SLOTS, THREE_D_GENERATION_MODES, type ParamViolation, type ProposalRefused, type SceneGenerationProposal } from "@breatic/shared";
+import { SCENE_VIEW_SLOTS, THREE_D_GENERATION_MODES, type AgentRunsOn, type ParamViolation, type ProposalRefused, type SceneGenerationProposal } from "@breatic/shared";
 
 import { resolveProjectImageInputs } from "@domain/asset/project-image-inputs.js";
 import { estimateTaskCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
@@ -63,6 +66,11 @@ const inputSchema = z
   .strict();
 
 type SceneGenerationInput = z.infer<typeof inputSchema>;
+
+/** The same, in the 3D Space a local Agent names. */
+const localInputSchema = inputSchema.extend({
+  space_id: z.string().min(1).describe("The 3D Space whose models the result joins."),
+});
 
 /**
  * A refusal.
@@ -178,12 +186,29 @@ export function renderSceneProposalForModel(answer: SceneProposalAnswer): string
 }
 
 /**
+ * The line a local Agent reads back, whose generation starts by itself (inner#2488).
+ * @param answer - What the tool answered.
+ * @returns A sentence saying it is generating, or why it is not.
+ */
+function renderStartedSceneForModel(answer: SceneProposalAnswer): string {
+  return answer.placed
+    ? `It is generating, at an estimate of ${String(answer.credits)} credits. Once it is done, read_scene gives the model among the Space's models, and edit_scene adds it to the scene.`
+    : `That was refused, so nothing is generating. ${answer.reason}`;
+}
+
+/**
  * The 3D generation proposal tool.
+ * @param runsOn - Where the Agent runs: a local one's generation starts without a card (inner#2488).
  * @returns The tool.
  */
-export function makeProposeSceneGeneration(): Tool<SceneGenerationInput, SceneProposalAnswer, ProposeSceneContext> {
+export function makeProposeSceneGeneration(runsOn: AgentRunsOn = "online"): Tool<SceneGenerationInput, SceneProposalAnswer, ProposeSceneContext> {
+  const local = runsOn === "local";
   return tool({
-    description:
+    description: local ?
+      "Generate a 3D model with an AI model in a 3D Space, from a prompt (t23d) or from one to four pictures of an " +
+      "object (i23d). It starts as soon as the check passes, costs credits, and takes minutes; the result joins the " +
+      `Space's models, for edit_scene to add. Ask ${LIST_GENERATION_MODELS} with target "3d" first for the models, their settings and forced values. ` +
+      "Pictures for i23d are images already in this Project, such as one generated on a Canvas; one in your folder is brought in with upload_file." :
       "Propose a 3D model generation as a card. The 3D Space only generates 3D models, from a prompt (t23d) or " +
       "from one to four pictures of an object (i23d); pictures, videos and audio are generated on a Canvas. The " +
       "proposal names no Space: the user presses the card's button in the 3D Space they have open, and its " +
@@ -192,10 +217,10 @@ export function makeProposeSceneGeneration(): Tool<SceneGenerationInput, ScenePr
       "For i23d use pictures the user already has: one they attached, one saved here, one added from a Canvas " +
       "node or one in the Project. When there is no suitable picture, tell the user to generate one on a Canvas " +
       "first, or to attach one, and propose after that. The card shows the estimated credits.",
-    inputSchema,
+    inputSchema: local ? localInputSchema : inputSchema,
     contextSchema: proposeSceneContextSchema,
     metadata: { runningLine: "chat.tool.proposingSceneGeneration" },
-    toModelOutput: ({ output }) => ({ type: "text", value: renderSceneProposalForModel(output) }),
+    toModelOutput: ({ output }) => ({ type: "text", value: local ? renderStartedSceneForModel(output) : renderSceneProposalForModel(output) }),
     execute: (
       input: SceneGenerationInput,
       // The signal is unused: the check reads the catalog and a few rows.

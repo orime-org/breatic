@@ -24,6 +24,7 @@ import {
   MEMORY_TOOL_NAMES,
   PROPOSE_CANVAS_ACTION,
   PROPOSE_DOCUMENT_EDIT,
+  PROPOSE_SCENE_GENERATION,
   RECORD_TOOL_NAMES,
   UNDERSTAND_MEDIA,
 } from "@breatic/domain";
@@ -41,8 +42,8 @@ import { turnToolsContext } from "@server/agent/turn-tools-context.js";
 import { precheckAgentTurn, projectService } from "@server/modules";
 import { getCompletionInbox } from "@server/modules/completion-inbox/completion-inbox.js";
 
-/** The two that change a Space: checked here, landed by the page on the user's computer. */
-const LANDED_BY_PAGE: ReadonlySet<string> = new Set([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT]);
+/** The ones that change a Space or generate in it: checked here, carried out by the page on the user's computer. */
+const LANDED_BY_PAGE: ReadonlySet<string> = new Set([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION]);
 
 /** The tools a local Agent may call here. */
 const LENT: ReadonlySet<string> = new Set([

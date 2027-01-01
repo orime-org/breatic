@@ -759,7 +759,10 @@
         "replied": "Respondeu a uma anotação em “{space}”",
         "space": "Criou “{space}”",
         "undone": "Desfez a última etapa em “{space}”",
-        "uploaded": "Fez upload de {detail}"
+        "uploaded": "Fez upload de {detail}",
+        "imported": "Importou {detail} para “{space}”",
+        "generatingModel": "Começou a gerar um modelo 3D em “{space}”",
+        "viewed": "Olhou “{space}”"
       },
       "ending": {
         "local_signed_out": "{name} está sem login. Faça login e envie “prossiga” para seguir daqui.",

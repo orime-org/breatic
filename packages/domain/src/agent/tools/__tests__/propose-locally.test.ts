@@ -20,7 +20,7 @@ vi.mock("@domain/asset/material-facts.js", async (importOriginal) => ({
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { asSchema, type Tool } from "ai";
-import { buildToolSet, NO_TOOL_CONTEXT, PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT } from "../index.js";
+import { buildToolSet, NO_TOOL_CONTEXT, PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION } from "../index.js";
 
 beforeEach(() => {
   loadLocales();
@@ -115,15 +115,52 @@ describe("proposing on a canvas from the user's computer", () => {
   });
 });
 
+describe("generating a 3D model from the user's computer", () => {
+  const FOX = { mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a red fox sitting", rationale: "A fox." };
+
+  /**
+   * Propose a 3D generation and read what the program is told.
+   * @param input - What the program sent.
+   * @returns The answer and its words.
+   */
+  async function generate(input: Record<string, unknown>): Promise<{ answer: { placed: boolean }; words: string }> {
+    const tool = lent(PROPOSE_SCENE_GENERATION);
+    const answer = (await tool.execute!(input, { toolCallId: "t", messages: [], context: { projectId: "p1" } })) as { placed: boolean };
+    const said = await tool.toModelOutput!({ toolCallId: "t", input, output: answer });
+    return { answer, words: (said as { value: string }).value };
+  }
+
+  it("needs the 3D Space it generates in, which the online Agent's never names", async () => {
+    const online = buildToolSet([PROPOSE_SCENE_GENERATION], NO_TOOL_CONTEXT)[PROPOSE_SCENE_GENERATION]!;
+    const fits = async (tool: Tool, input: object): Promise<boolean> => (await asSchema(tool.inputSchema).validate!(input)).success;
+    expect(await fits(lent(PROPOSE_SCENE_GENERATION), FOX)).toBe(false);
+    expect(await fits(lent(PROPOSE_SCENE_GENERATION), { ...FOX, space_id: "s1" })).toBe(true);
+    expect(await fits(online, FOX)).toBe(true);
+    expect(await fits(online, { ...FOX, space_id: "s1" })).toBe(false);
+  });
+
+  it("says it is generating, at what estimate and where the model will be", async () => {
+    const { answer, words } = await generate({ ...FOX, space_id: "s1" });
+    expect(answer.placed).toBe(true);
+    for (const word of ["generating", "credits", "read_scene"]) expect(words).toContain(word);
+  });
+
+  it("generates nothing when the proposal does not hold", async () => {
+    const { answer, words } = await generate({ ...FOX, model: "no-such-model", space_id: "s1" });
+    expect(answer.placed).toBe(false);
+    expect(words).toMatch(/refused.*no-such-model/);
+  });
+});
+
 describe("what a local Agent reads about them", () => {
   it("is not told that something has to generate on the canvas", () => {
     expect(lent(PROPOSE_CANVAS_ACTION).description).not.toMatch(/something has to generate/i);
     expect(buildToolSet([PROPOSE_CANVAS_ACTION], NO_TOOL_CONTEXT)[PROPOSE_CANVAS_ACTION]!.description).toMatch(/something has to generate/i);
   });
 
-  it.each([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT])("%s speaks of no card to press and no picture tool it does not have", (name) => {
+  it.each([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION])("%s speaks of no card to press and no picture tool it does not have", (name) => {
     const { description } = lent(name);
-    expect(description).not.toMatch(/as a card|the card has|press the card|user presses|save_image/i);
+    expect(description).not.toMatch(/as a card|the card|user presses|user opens|save_image/i);
   });
 
   it("is told a document edit is in the document", async () => {
