@@ -54,7 +54,8 @@ const TEXT_BOX = 'input:is([type="text"], :not([type])):not(:disabled), textarea
  *
  * An opener that sat in another overlay may be gone by then (a plan change swaps the Upgrade button for the form it
  * opens the way to). Focus then goes to that overlay's text box, or to the overlay itself, so the keys stay in it
- * instead of reaching the page under it.
+ * instead of reaching the page under it. The same holds when focus was on that overlay itself rather than on a control
+ * in it: Safari leaves it there when a button is pressed, and it is there while the overlay's form is still to come.
  * @param open - Whether the overlay is showing.
  * @returns The handler to pass as the content's `onCloseAutoFocus`.
  */
@@ -88,7 +89,7 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
     around.current = null;
     // Gone from the document if the row it sat in re-rendered while the
     // overlay was up; on the page itself the body is then where focus was headed anyway.
-    if (target?.isConnected) target.focus();
+    if (target !== overlay && target?.isConnected) target.focus();
     else if (overlay?.isConnected) (overlay.querySelector<HTMLElement>(TEXT_BOX) ?? overlay).focus();
   }, []);
 }

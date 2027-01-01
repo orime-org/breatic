@@ -102,6 +102,21 @@ describe('useReturnFocus', () => {
     expect(document.activeElement).toBe(under.querySelector('#back') ?? under);
   });
 
+  it.each([
+    ['its text box', '<button></button><input id="back">'],
+    ['the overlay itself when it has none', '<button></button>'],
+  ])('goes to %s when focus was on another overlay itself, as Safari leaves it after a press on a button', (_where, content) => {
+    const under = document.body.appendChild(document.createElement('div'));
+    under.setAttribute('role', 'dialog');
+    under.tabIndex = -1;
+    under.focus();
+    const { result } = renderHook(() => useReturnFocus(true));
+    under.innerHTML = content;
+    under.blur();
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    expect(document.activeElement).toBe(under.querySelector('#back') ?? under);
+  });
+
   it('leaves focus where another overlay moved it', () => {
     const { elsewhere } = closeWith((target) => target.focus());
     expect(document.activeElement).toBe(elsewhere);
