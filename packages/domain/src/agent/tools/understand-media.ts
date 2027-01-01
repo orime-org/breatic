@@ -17,8 +17,8 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 import { budgetDeadlineFrom, getAgentConfig, getUnderstandConfig } from "@breatic/core";
-import type { Cost, KeySet } from "@breatic/provider";
-import { FAILURE_LINES, type FailureLine, type LongMediaSourceReference } from "@breatic/shared";
+import { UnderstandInterrupted, type Cost, type KeySet } from "@breatic/provider";
+import { carrying, FAILURE_LINES, NOTHING_SAID_WHY, toolFailureOf, type FailureLine, type LongMediaSourceReference } from "@breatic/shared";
 import { accountKeyFailed, isStop, stoppedByUser, toolFailed, turnedAway, type KeyHolder } from "@domain/agent/tools/failure.js";
 import { usageContextSchema } from "@domain/agent/tools/usage-context.js";
 import type { UsageContext } from "@domain/agent/tools/usage-context.js";
@@ -419,14 +419,6 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
           }
         }
       } catch (err) {
-        if (err instanceof LongMediaBatchFailureError) {
-          throw toolFailed(
-            `${err.message} No complete description was returned. Tell the user which source intervals completed ` +
-              "and which interval failed.",
-            FAILURE_LINES.badAnswer,
-            err,
-          );
-        }
         if (err instanceof LongMediaCancellationError) {
           throw toolFailed(
             "Cancellation cleanup could not be confirmed. Tell the user the long-media operation may still be " +
@@ -437,18 +429,7 @@ export function makeUnderstandMediaTool(options: { seesPictures?: boolean; keys?
         }
         if (isStop(err, abortSignal)) throw stoppedByUser();
         if (storing) throw saveFailure(err);
-        if (err instanceof LongMediaBatchIncompleteError) {
-          throw toolFailed(
-            "The long media answer stopped before every required batch was complete. " +
-              "Tell the user no complete description was returned.",
-            FAILURE_LINES.badAnswer,
-            err,
-          );
-        }
-        if (err instanceof MediaUnavailable) throw unavailableFailure(err);
-        if (err instanceof UnderstandRefused) throw refusedFailure(err);
-        if (err instanceof LongMediaProcessingFailed) throw longMediaFailure(err);
-        throw accountKeyFailed(err, options.keyHolder) ?? serviceSilent(err, FAILURE_LINES.noConnection);
+        throw readingFailure(err, options.keyHolder);
       } finally {
         running = false;
       }
@@ -501,6 +482,42 @@ function longMediaFailure(err: LongMediaProcessingFailed): Error {
     err.reason === "split_rejected" ? FAILURE_LINES.ourFault : FAILURE_LINES.mediaProcessingFailed,
     err,
   );
+}
+
+/**
+ * The tool failure for a reading that failed on our side.
+ * @param cause - What was caught.
+ * @returns The tool failure to throw.
+ */
+function ourFailure(cause: unknown): Error {
+  return toolFailed("Reading the media failed on our side. Trying once more may work.", FAILURE_LINES.ourFault, cause);
+}
+
+/**
+ * Why a reading failed, as the model and the user are told. A part of a long file fails for the reason its call did,
+ * as the canvas tells it (`understandFailureCode`), beside which parts were read. The parts' addresses are ours, so one
+ * that could not be read says nothing about the user's file.
+ * @param err - What the reading threw.
+ * @param keyHolder - Whose key the turn runs on, to the user it answers.
+ * @returns The tool failure to throw.
+ */
+function readingFailure(err: unknown, keyHolder: KeyHolder | undefined): Error {
+  if (err instanceof LongMediaBatchFailureError) {
+    const why = err.cause instanceof MediaUnavailable ? ourFailure(err.cause) : readingFailure(err.cause, keyHolder);
+    const forModel = `${err.message} ${why.message} No complete description was returned. Tell the user which source ` +
+      "intervals completed and which interval failed.";
+    return carrying(new Error(forModel, { cause: err }), { ...(toolFailureOf(why) ?? NOTHING_SAID_WHY), forModel });
+  }
+  if (err instanceof LongMediaBatchIncompleteError) {
+    return err.finishReason === "content-filter"
+      ? toolFailed("A content filter stopped the answer. Asking differently may work.", FAILURE_LINES.declined, err)
+      : toolFailed("The answer stopped before it was complete.", FAILURE_LINES.badAnswer, err);
+  }
+  if (err instanceof MediaUnavailable) return unavailableFailure(err);
+  if (err instanceof UnderstandRefused) return refusedFailure(err);
+  if (err instanceof LongMediaProcessingFailed) return longMediaFailure(err);
+  return accountKeyFailed(err, keyHolder) ??
+    (err instanceof UnderstandInterrupted ? serviceSilent(err, FAILURE_LINES.noConnection) : ourFailure(err));
 }
 
 /**
