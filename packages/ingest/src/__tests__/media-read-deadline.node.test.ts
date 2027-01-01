@@ -92,6 +92,7 @@ describe("a container run that outlasts the deadline", () => {
       preview: null,
       peaks: null,
       agentPicture: null,
+      modelAudio: null,
       answered: false,
       upright: null,
       missed: "unfinished",

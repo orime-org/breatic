@@ -48,6 +48,7 @@ import {
   coverArgs,
   previewArgs,
   agentPictureArgs,
+  modelAudioArgs,
   readProbeOutput,
 } from "@ingest/probe-command.js";
 import { peaksSampleCount } from "@ingest/peaks-step.js";
@@ -56,7 +57,8 @@ import type { UprightOrder } from "@ingest/upright-run.js";
 import { putUpright, runUpright, type UprightDeps } from "./upright-probe.js";
 import { openObject, runTool } from "./run-tool.js";
 import { streamPeaks } from "./stream-peaks.js";
-import { NOTHING_FOUND, pickMediaMetadata } from "@ingest/media-metadata.js";
+import { MODEL_AUDIO_MAX_BYTES } from "@shared/upload/model-audio-types.js";
+import { hasSound, NOTHING_FOUND, pickMediaMetadata } from "@ingest/media-metadata.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import type { ProbeRequest } from "@ingest/probe-answer.js";
 import { RUN_PATH } from "@ingest/jobs/op-args.js";
@@ -270,6 +272,34 @@ async function cutAgentPicture(request: ProbeRequest, signal: AbortSignal): Prom
   return cut === null ? null : new Uint8Array(cut);
 }
 
+/**
+ * Read an MP3 order at the container boundary.
+ * @param sent - Untrusted decoded request field.
+ * @returns The order, when it is one this container makes.
+ * @throws {never} Never.
+ */
+function audioSpecOf(sent: unknown): ProbeRequest["modelAudio"] {
+  if (typeof sent !== "object" || sent === null) return undefined;
+  const { version, kbps } = sent as Record<string, unknown>;
+  return version === 1 && typeof kbps === "number" && Number.isInteger(kbps) && kbps > 0 ? { version, kbps } : undefined;
+}
+
+/**
+ * Make the MP3 a run was asked for, of an object that holds sound.
+ * @param request - The object and the order.
+ * @param report - What ffprobe found in it.
+ * @param signal - The run's deadline.
+ * @returns The MP3, or null when none was asked for, the object holds no sound, or it could not be made.
+ * @throws {Error} When the source broke off, whose MP3 would be cut short, or the deadline cut the read off.
+ */
+async function makeModelAudio(request: ProbeRequest, report: ProbeReport, signal: AbortSignal): Promise<Uint8Array | null> {
+  const spec = request.modelAudio;
+  if (spec === undefined || !hasSound(report)) return null;
+  const made = await readServedObject(request.objectUrl, signal, (local) =>
+    runTool("ffmpeg", modelAudioArgs(local, spec, report.durationSeconds), { signal, maxBytes: MODEL_AUDIO_MAX_BYTES }));
+  return made === null ? null : new Uint8Array(made);
+}
+
 /** What an upright run reaches out to, in this container. */
 const UPRIGHT_DEPS: UprightDeps = {
   openObject,
@@ -321,6 +351,7 @@ async function probeRoute(text: string): Promise<Response> {
     wantPeaks: asked.wantPeaks === true,
     deadlineAt: asked.deadlineAt,
     ...(pictureSpecOf(asked.agentPicture) !== undefined && { agentPicture: pictureSpecOf(asked.agentPicture) }),
+    ...(audioSpecOf(asked.modelAudio) !== undefined && { modelAudio: audioSpecOf(asked.modelAudio) }),
   };
   // Every tool in this run is held to the task's deadline and nothing else
   // (inner#1367). A timer cannot be set to a negative span, so a run that
@@ -343,7 +374,8 @@ async function probeRoute(text: string): Promise<Response> {
   const peaks =
     samples === null ? null : await streamPeaks("ffmpeg", peaksArgs(request.objectUrl), samples, signal);
   const agentPicture = await cutAgentPicture(request, signal);
-  return buildProbeAnswer(found.report, { ...found, preview, peaks, agentPicture });
+  const modelAudio = await makeModelAudio(request, found.report, signal);
+  return buildProbeAnswer(found.report, { ...found, preview, peaks, agentPicture, modelAudio });
 }
 
 /**

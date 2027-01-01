@@ -446,12 +446,11 @@ describe('an audio source past the model\'s ceilings', () => {
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringContaining('30'));
   });
 
-  it('says how large a source the tool takes', () => {
+  it('runs on an audio larger than the tool takes, which is made an MP3 it takes (inner#2134)', () => {
     const onRun = vi.fn(() => Promise.resolve());
     render(tree(audio(60, 600_000_000), onRun));
     fireEvent.click(screen.getByTestId('mini-tool-run'));
-    expect(onRun).not.toHaveBeenCalled();
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringMatching(/Vocal Remover.*536/));
+    expect(onRun).toHaveBeenCalledOnce();
   });
 });
 

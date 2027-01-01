@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { inputRefusalText } from "@shared/input-refusal.js";
 import type { MediaLimit } from "@shared/media-limits.js";
-import { resetLocales, setLocale, setLocaleMessages } from "@shared/i18n/index.js";
+import { resetLocales, setLocale, setLocaleMessages, setLocaleResolver } from "@shared/i18n/index.js";
 import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 const LOCALES = INTERFACE_LOCALE_CODES;
@@ -178,6 +178,41 @@ describe("inputRefusalText for a file the model does not take (inner#2134)", () 
       .toBe("Video: MiniMax H3 takes at most 70,000 pixels in all (width × height). This one is 240 × 320.");
     expect(said({ field: "videos", name: "video", measure: "sizes", sizes: [[1280, 720], [720, 720]], actual: { size } }))
       .toBe("Video: MiniMax H3 takes only these sizes: 1280 × 720 / 720 × 720. This one is 240 × 320.");
+  });
+
+  it("tells a song from a vocal, and calls a file by the name the user gave it", () => {
+    setLocaleMessages("en", catalog("en"));
+    setLocale("en");
+    const media = { measure: "bytes", max: 1e6, actual: { bytes: 2e6 } } as const;
+    expect(said({ field: "song", name: "song", ...media })).toMatch(/^Song: /);
+    expect(said({ field: "vocal", name: "vocal", ...media })).toMatch(/^Vocals: /);
+    expect(inputRefusalText({ reason: "r", media: { field: "videos", name: "video", item: 2, ...media } }, model, "Dance take")).toMatch(/^Dance take: /);
+  });
+
+  it("writes sizes the way the request's language does, whatever language the process is in", () => {
+    setLocaleMessages("fr", catalog("fr"));
+    setLocaleMessages("ar", catalog("ar"));
+    setLocale("en");
+    try {
+      setLocaleResolver(() => "fr");
+      expect(said({ field: "a", name: "audio", measure: "bytes", max: 15_500_000, actual: { bytes: 2e7 } })).toMatch(/15,5\sMo/);
+      setLocaleResolver(() => "ar");
+      expect(said({ field: "v", name: "video", measure: "ratio", max: 8, actual: { size } })).toMatch(/[\u2066\u2068]240 × 320\u2069/);
+    } finally {
+      setLocaleResolver(null);
+    }
+  });
+
+  it.each([
+    ["ru", { 2: "2 раза", 2.5: "2,5 раза", 4: "4 раза", 8: "8 раз", 16: "16 раз" }],
+    ["uk", { 2: "2 рази", 2.5: "2,5 раза", 4: "4 рази", 8: "8 разів", 16: "16 разів" }],
+    ["ar", { 2: "ضعفي", 2.5: "2.5 ضعف", 4: "4 أضعاف", 8: "8 أضعاف", 16: "16 ضعف" }],
+  ])("counts how many times as long a side may be in %s", (code, forms) => {
+    setLocaleMessages(code, catalog(code));
+    setLocale(code);
+    for (const [max, form] of Object.entries(forms)) {
+      expect(said({ field: "v", name: "video", measure: "ratio", max: Number(max), actual: { size } })).toMatch(new RegExp(`${form.replace(".", "[.,٫]")}(?!\\p{L})`, "u"));
+    }
   });
 
   it("never shows a file over the limit as the same size as the limit", () => {

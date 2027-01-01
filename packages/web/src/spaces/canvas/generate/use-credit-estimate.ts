@@ -98,14 +98,14 @@ const NO_NODES: readonly { data: NodeView }[] = [];
 /**
  * What the canvas knows of the files its nodes show, for the limits a model sets on them (inner#2134).
  * @param nodes - The canvas's nodes.
- * @returns The facts by address.
+ * @returns The facts by address, with the name of the node that shows the file.
  */
-function factsOf(nodes: readonly { data: NodeView }[]): Record<string, MediaFacts> {
+function factsOf(nodes: readonly { data: NodeView }[]): Record<string, MediaFacts & { name?: string }> {
   return Object.fromEntries(nodes.flatMap((node) => {
-    const view: { content?: string; width?: number; height?: number; sizeBytes?: number; mimeType?: string } | undefined = asContentView(node.data);
+    const view: { name?: string; content?: string; width?: number; height?: number; duration?: number; sizeBytes?: number; mimeType?: string } | undefined = asContentView(node.data);
     return !view?.content
       ? []
-      : [[view.content, { width: view.width, height: view.height, bytes: view.sizeBytes, mimeType: view.mimeType }]];
+      : [[view.content, { name: view.name, width: view.width, height: view.height, bytes: view.sizeBytes, mimeType: view.mimeType, duration: view.duration }]];
   }));
 }
 
@@ -159,8 +159,11 @@ export function useRunCheck(
   );
   const { estimate, refusal: refused } = useRunAnswer(asked, input, creditMultiplier, route);
   const facts = React.useMemo(() => factsOf(nodes), [nodes]);
-  const refusal = refused ?? (model === undefined ? undefined : mediaRefusals(model.params, input.params, facts)[0]);
-  const refusalText = refusal === undefined || model === undefined ? undefined : inputRefusalText(refusal, model.display_name);
+  const file = refused || model === undefined ? undefined : mediaRefusals(model.params, input.params, facts)[0];
+  const refusal = refused ?? file;
+  // A reference shows in the panel under its node's name; a slot shows its own label.
+  const named = file !== undefined && model?.params[file.media.field]?.fill === 'pool' ? facts[file.url]?.name : undefined;
+  const refusalText = refusal === undefined || model === undefined ? undefined : inputRefusalText(refusal, model.display_name, named || undefined);
   const latestRefusal = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     latestRefusal.current = refusalText;

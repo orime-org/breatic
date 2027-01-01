@@ -15,13 +15,13 @@ import { getStorageAdapter, getUnderstandConfig, getWorkerConfig, logger } from 
 import {
   assetRepo, assetService, CHARGE_DESCRIPTIONS, createUsageRecorder, draftRefOf, keysById, provider, RESULT_STEP, taskRepo, taskService, upstreamCloneRepo, upstreamStepRepo, watchModelCalls,
 } from "@breatic/domain";
-import { draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
+import { copySourceKey, draftOfSchema, paramsToSend, routeSchema, type SendableModel } from "@breatic/shared";
 import { accountKeyFailureIn, type Cost, type KeySet, type Route } from "@breatic/provider";
 import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, type MediaRunner } from "@breatic/provider/media";
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone, type SourceFacts } from "@worker/handlers/media-run.js";
 import { cellStep } from "@worker/handlers/result-step.js";
-import { preparedPictures } from "@worker/handlers/prepare-pictures.js";
+import { preparedFiles } from "@worker/handlers/prepare-files.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
@@ -152,7 +152,7 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
     // Before the rewrite, which is paid for and would be asked for again on the pickup that finds the pictures made.
     const sent = generationSent(legacy) ? laidOut : {
       ...laidOut,
-      params: await preparedPictures(laidOut.params, declared.params ?? {}, { taskId: task.taskId, deadlineAt: task.deadlineAt, waiter: { queue: "tasks", jobId: task.sync?.job.id ?? task.taskId } }),
+      params: await preparedFiles(laidOut.params, declared.params ?? {}, { taskId: task.taskId, deadlineAt: task.deadlineAt, waiter: { queue: "tasks", jobId: task.sync?.job.id ?? task.taskId } }),
     };
     if (!REWRITTEN_MODELS.has(entry.name) || generationSent(legacy)) return sent;
     const { llmKeyId } = task;
@@ -224,13 +224,13 @@ async function finalDraftRef(of: unknown): Promise<string> {
 
 /**
  * The asset behind one of our storage urls, whichever studio registered it (a node pasted from another studio keeps
- * the url): its sha256, its length and its size.
+ * the url): its sha256, its length and its size. A copy made for the model (inner#2134) answers as the file it was made of.
  * @param url - A source url.
  * @returns Its hash, length and size, or null for a url that is not ours or that no live asset is stored under.
  */
 export async function sourceOf(url: string): Promise<SourceFacts | null> {
   const key = (await getStorageAdapter()).keyFromUrl(url);
-  const asset = key === null ? null : await assetRepo.findLiveByStorageKey(key);
+  const asset = key === null ? null : await assetRepo.findLiveByStorageKey(copySourceKey(key));
   return asset === null ? null : { sha256: asset.contentHash, durationSeconds: asset.durationSeconds, width: asset.width, height: asset.height };
 }
 

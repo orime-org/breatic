@@ -20,7 +20,7 @@
 
 import { stubNamed } from "@ingest/durable-stub.js";
 import { mediaObjectUrl, MEDIA_OBJECT_HOST } from "@ingest/media-object-route.js";
-import type { AgentPictureSpec, HalfWidthRoll } from "@breatic/shared";
+import type { AgentPictureSpec, HalfWidthRoll, ModelAudioSpec } from "@breatic/shared";
 import {
   PROBE_PATH,
   readProbeAnswer,
@@ -163,6 +163,7 @@ export async function readMediaAtEdge(
     wantPreview?: boolean;
     wantPeaks?: boolean;
     agentPicture?: AgentPictureSpec;
+    modelAudio?: ModelAudioSpec;
     deadlineAt: number;
     upright?: { order: UprightOrder; grant: UprightWriteGrant; roll?: HalfWidthRoll };
   },
@@ -195,6 +196,7 @@ export async function readMediaWith(
     wantPeaks: about.wantPeaks === true,
     deadlineAt: about.deadlineAt,
     ...(about.agentPicture !== undefined && { agentPicture: about.agentPicture }),
+    ...(about.modelAudio !== undefined && { modelAudio: about.modelAudio }),
     ...(order !== undefined && (roll === undefined
       ? { upright: order }
       : { rolled: { ...order, ...(repairOf !== undefined && { repairOf: mediaObjectUrl(repairOf) }) } })),

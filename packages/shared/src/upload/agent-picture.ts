@@ -22,6 +22,19 @@ export const agentPictureReadSchema = z.union([
   z.object({ outcome: z.enum(["none", "failed"]) }),
 ]);
 
+/** The end of a key `agentPictureKeyFor` or `modelAudioKeyFor` made. */
+const COPY_SUFFIX = /\.(?:agent-v\d+-\d+-q\d+\.jpg|model-v\d+-\d+k\.mp3)$/;
+
+/**
+ * The key of the file a prepared copy was made from (inner#2134).
+ * @param key - A storage key.
+ * @returns The source's key; a key that is no copy's comes back as it is.
+ * @throws {never} Never.
+ */
+export function copySourceKey(key: string): string {
+  return key.replace(COPY_SUFFIX, "");
+}
+
 /**
  * Derive a versioned JPEG key from the registered source's canonical key.
  * @param sourceKey - The source asset's registered storage key.

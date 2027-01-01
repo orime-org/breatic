@@ -1218,7 +1218,7 @@ export {
 export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
 export { readTemplateStyle, setTemplateStyle, storedParagraphWords, TEMPLATE_STYLE_ATTR, templateStyleEdited, templateStyleOf, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
-export { limitsOf, mediaLimitSchema, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaLimit, type MediaParam, type MediaRefusal } from "@shared/media-limits.js";
+export { audioBitrates, limitsOf, mediaLimitSchema, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaLimit, type MediaParam, type MediaRefusal } from "@shared/media-limits.js";
 export { inputRefusalText, refusalFacts, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
 export {
   STAND_IN_ON,
@@ -1264,7 +1264,10 @@ export {
   agentPictureSpecSchema,
   type AgentPictureSpec,
   type AgentPictureRead,
+  copySourceKey,
 } from "@shared/upload/agent-picture.js";
+export { modelAudioKeyFor, modelAudioSpecSchema } from "@shared/upload/model-audio.js";
+export type { ModelAudioRead, ModelAudioSpec } from "@shared/upload/model-audio-types.js";
 
 // Sending bytes to the ingest Worker. Whoever holds them sends them: the
 // browser for a file a person picked, our own backend for what it produced

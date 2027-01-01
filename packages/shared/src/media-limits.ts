@@ -5,14 +5,15 @@
  * Whether the files a run sends are ones its model takes (inner#2134).
  *
  * A model's limits on a source file (its format, size, frame and shape) are declared on the catalog param that carries
- * it. A video or an audio over one is refused before the run is sent; a picture too large or of another format is made
- * into a JPEG the model takes by the worker, so only one too small or too elongated is refused. What is not known of a
- * file is never held against it.
+ * it. A video over one is refused before the run is sent. The worker makes a picture too large or of another format into
+ * a JPEG the model takes, and an audio into an MP3, so a picture is refused only when it is too small or too elongated,
+ * and an audio only when no such MP3 can be made of it. What is not known of a file is never held against it.
  */
 
 import { z } from "zod";
 
 import { extensionOfMediaType } from "@shared/upload/media-type.js";
+import { MODEL_AUDIO_MAX_BYTES } from "@shared/upload/model-audio-types.js";
 
 /** The limits a param declares on each file it carries. */
 export interface MediaLimits {
@@ -48,6 +49,8 @@ export interface MediaFacts {
   readonly height?: number | null | undefined;
   readonly bytes?: number | null | undefined;
   readonly mimeType?: string | null | undefined;
+  /** Its length in seconds. */
+  readonly duration?: number | null | undefined;
 }
 
 const sizeSchema = z.tuple([z.number(), z.number()]).readonly();
@@ -57,7 +60,7 @@ export const mediaLimitSchema = z.object({
   /** The param the file is on. */
   field: z.string(),
   /** What the user knows that param as. */
-  name: z.enum(["first_frame", "end_frame", "style", "image", "video", "audio"]),
+  name: z.enum(["first_frame", "end_frame", "style", "image", "video", "audio", "song", "vocal"]),
   /** Its place among the files of that param, from 1, when there are several. */
   item: z.number().int().positive().optional(),
   measure: z.enum(["format", "bytes", "side", "pixels", "ratio", "sizes"]),
@@ -97,6 +100,24 @@ function takesFormat(limits: MediaLimits, mimeType: string | null | undefined): 
   return limits.containers === undefined || extension === undefined || limits.containers.includes(extension.slice(1));
 }
 
+/** The bitrates an audio's MP3 is made at, best first. */
+const MP3_KBPS = [192, 128, 96, 64] as const;
+
+/**
+ * The bitrates an MP3 of an audio its model does not take as it is can be made at, best first.
+ * @param param - The limits that hold for it.
+ * @param facts - What is known of it; of one whose length is not known, every bitrate is worth trying.
+ * @returns The bitrates in kilobits a second; empty when it is sent as it is, or when no MP3 the model takes can be made.
+ * @throws {never} Never.
+ */
+export function audioBitrates(param: MediaParam, facts: MediaFacts): number[] {
+  const { mimeType, bytes, duration } = facts;
+  if (param.accepts !== "audio" || !takesFormat(param, "audio/mpeg")) return [];
+  if (takesFormat(param, mimeType) && !(bytes != null && param.max_bytes !== undefined && bytes > param.max_bytes)) return [];
+  const most = Math.min(param.max_bytes ?? Infinity, MODEL_AUDIO_MAX_BYTES);
+  return MP3_KBPS.filter((kbps) => duration == null || duration * kbps * 125 <= most);
+}
+
 /** One limit a file breaks, before the file is named. */
 type Broken = Pick<MediaLimit, "measure" | "max" | "min" | "containers" | "sizes" | "actual"> & { readonly words: string };
 
@@ -109,8 +130,8 @@ type Broken = Pick<MediaLimit, "measure" | "max" | "min" | "containers" | "sizes
  */
 function brokenBy(param: MediaParam, facts: MediaFacts): Broken[] {
   const broken: Broken[] = [];
-  // A picture over one of these is made into one that is not before it is sent.
-  const prepared = param.accepts === "image";
+  // A picture, or an audio an MP3 can be made of, is made into one that is not over these before it is sent.
+  const prepared = param.accepts === "image" || audioBitrates(param, facts).length > 0;
   const { mimeType, bytes, width, height } = facts;
   if (!prepared && mimeType != null && param.containers !== undefined && !takesFormat(param, mimeType)) {
     broken.push({ measure: "format", containers: param.containers, actual: { mimeType }, words: `the file is ${mimeType}, and the model takes only ${param.containers.join(", ")}` });
@@ -132,8 +153,11 @@ function brokenBy(param: MediaParam, facts: MediaFacts): Broken[] {
   } else if (!prepared && param.max_pixels !== undefined && width * height > param.max_pixels) {
     broken.push({ measure: "pixels", max: param.max_pixels, actual, words: `${frame}, and the model takes at most ${String(param.max_pixels)} pixels in all` });
   }
-  if (param.max_ratio !== undefined && long > short * param.max_ratio) {
-    broken.push({ measure: "ratio", max: param.max_ratio, actual, words: `${frame}, and the model takes a long side at most ${String(param.max_ratio)} times the short one` });
+  // A picture made smaller to fit the longest side keeps its shape, so its short side has to clear the least one there.
+  const shrunk = prepared && param.min_side !== undefined && param.max_side !== undefined ? param.max_side / param.min_side : Infinity;
+  const maxRatio = Math.min(param.max_ratio ?? Infinity, shrunk);
+  if (long > short * maxRatio) {
+    broken.push({ measure: "ratio", max: maxRatio, actual, words: `${frame}, and the model takes a long side at most ${String(maxRatio)} times the short one` });
   }
   if (param.sizes !== undefined && !param.sizes.some(([w, h]) => w === width && h === height)) {
     broken.push({ measure: "sizes", sizes: param.sizes, actual, words: `${frame}, and the model takes only ${param.sizes.map(([w, h]) => `${String(w)}x${String(h)}`).join(", ")}` });
@@ -153,6 +177,7 @@ function nameOf(field: string, param: MediaParam, params: Readonly<Record<string
   if (field === "end_image") return "end_frame";
   if (field === "image" && params.end_image !== undefined) return "first_frame";
   if (field === "style_images") return "style";
+  if (field === "song" || field === "vocal") return field;
   return param.accepts ?? "image";
 }
 

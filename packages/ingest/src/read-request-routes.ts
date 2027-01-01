@@ -16,9 +16,11 @@
 import {
   agentPictureSpecSchema,
   completionWaiterSchema,
+  modelAudioSpecSchema,
   readPagesRequestSchema,
   type AgentPictureSpec,
   type CompletionWaiter,
+  type ModelAudioSpec,
 } from "@breatic/shared";
 
 import { stubNamed } from "@ingest/durable-stub.js";
@@ -71,15 +73,17 @@ function startFieldsOf(body: unknown): StartFields | null {
  */
 function mediaStartOf(
   body: unknown,
-): (StartFields & { storageKey: string; contentType: string; agentPicture?: AgentPictureSpec }) | null {
+): (StartFields & { storageKey: string; contentType: string; agentPicture?: AgentPictureSpec; modelAudio?: ModelAudioSpec }) | null {
   const fields = startFieldsOf(body);
   if (fields === null) return null;
-  const { storageKey, contentType, agentPicture } = body as Record<string, unknown>;
+  const { storageKey, contentType, agentPicture, modelAudio } = body as Record<string, unknown>;
   if (typeof storageKey !== "string" || storageKey.length === 0 || storageKey.length > 500) return null;
   if (typeof contentType !== "string" || contentType.length === 0 || contentType.length > 100) return null;
   const picture = agentPicture === undefined ? undefined : agentPictureSpecSchema.safeParse(agentPicture);
   if (picture !== undefined && !picture.success) return null;
-  return { ...fields, storageKey, contentType, ...(picture?.success === true && { agentPicture: picture.data }) };
+  const audio = modelAudio === undefined ? undefined : modelAudioSpecSchema.safeParse(modelAudio);
+  if (audio !== undefined && !audio.success) return null;
+  return { ...fields, storageKey, contentType, ...(picture?.success === true && { agentPicture: picture.data }), ...(audio?.success === true && { modelAudio: audio.data }) };
 }
 
 /**

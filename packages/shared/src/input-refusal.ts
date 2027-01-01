@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { getLocale, t } from "@shared/i18n/index.js";
+import { getActiveLocale, t } from "@shared/i18n/index.js";
 import { isolate } from "@shared/i18n/text-direction.js";
 import { formatNameOf, formatPhrase } from "@shared/media/format-names.js";
 import type { MediaLimit } from "@shared/media-limits.js";
@@ -89,6 +89,8 @@ const MEDIA_NAMES: Readonly<Record<MediaLimit["name"], string>> = {
   image: "canvas.handle.nodeImage",
   video: "canvas.handle.nodeVideo",
   audio: "canvas.handle.nodeAudio",
+  song: "canvas.generatePanel.musicSong",
+  vocal: "canvas.generatePanel.musicVocal",
 };
 
 /**
@@ -100,7 +102,7 @@ const MEDIA_NAMES: Readonly<Record<MediaLimit["name"], string>> = {
  * @throws {never} Never.
  */
 function megabytes(bytes: number, round: (value: number) => number): string {
-  const locale = getLocale();
+  const locale = getActiveLocale();
   return isolate(new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 }).format(round(bytes / 1e5) / 10), locale);
 }
 
@@ -108,21 +110,22 @@ function megabytes(bytes: number, round: (value: number) => number): string {
  * Tell the user which of their files the model does not take, its limit and what the file is (inner#2134).
  * @param media - The limit the file broke.
  * @param model - What the user knows the model as.
+ * @param file - What the user named the file, when the page shows it by that name.
  * @returns The sentence.
  * @throws {never} Never.
  */
-function mediaText(media: MediaLimit, model: string): string {
+function mediaText(media: MediaLimit, model: string, file: string | undefined): string {
   const { measure, max, min, actual } = media;
   /**
    * A width and a height as they are read.
    * @param size - Both, in pixels.
    * @returns E.g. `1280 × 720`.
    */
-  const frame = (size: readonly [number, number]): string => isolate(`${String(size[0])} × ${String(size[1])}`, getLocale());
+  const frame = (size: readonly [number, number]): string => isolate(`${String(size[0])} × ${String(size[1])}`, getActiveLocale());
   const bounded = measure === "side" || measure === "pixels" || measure === "bytes" || measure === "ratio";
   return t(`server.model.input_limit.media_${measure}${bounded ? (max === undefined ? "_min" : "_max") : ""}`, {
     model,
-    field: `${t(MEDIA_NAMES[media.name])}${media.item === undefined ? "" : ` ${String(media.item)}`}`,
+    field: file !== undefined ? isolate(file, getActiveLocale()) : `${t(MEDIA_NAMES[media.name])}${media.item === undefined ? "" : ` ${String(media.item)}`}`,
     max: measure === "bytes" ? megabytes(max ?? 0, Math.floor) : (max ?? 0),
     min: min ?? 0,
     formats: formatPhrase((media.containers ?? []).map((container) => container.toUpperCase())),
@@ -137,12 +140,13 @@ function mediaText(media: MediaLimit, model: string): string {
  * settings do not suit the model. One sentence, the same on the panel, in the server's refusal and on a failed node.
  * @param refusal - The refusal of the first upstream the run's route would try.
  * @param model - What the user knows the model as.
+ * @param file - What the user named the file a refusal is about, when the page shows it by that name.
  * @returns The sentence.
  * @throws {never} Never.
  */
-export function inputRefusalText(refusal: InputRefusalShape, model: string): string {
+export function inputRefusalText(refusal: InputRefusalShape, model: string, file?: string): string {
   const { limit, relaxed, media } = refusalFacts(refusal);
-  if (media !== undefined) return mediaText(media, model);
+  if (media !== undefined) return mediaText(media, model, file);
   if (relaxed !== undefined && limit === undefined) {
     return t("server.model.input_limit.relaxed_moderation", { model, field: t(RELAXED_FIELDS[relaxed] ?? `canvas.generatePanel.param.${relaxed}`) });
   }

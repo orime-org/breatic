@@ -164,6 +164,16 @@ export function hasPreviewableFrame(report: ProbeReport): boolean {
 }
 
 /**
+ * Whether an object holds sound.
+ * @param report - What the container answered.
+ * @returns Whether it has an audio stream.
+ * @throws {never} Never.
+ */
+export function hasSound(report: ProbeReport): boolean {
+  return report.streams.some((stream) => stream.codecType === "audio");
+}
+
+/**
  * Pick the pixel dimensions and the duration out of one probe report.
  *
  * Dimensions come off the first video stream that is not attached album art —

@@ -170,12 +170,15 @@ describe('useRunCheck — the files on the canvas', () => {
     params: {
       image: { description: '', default: null, accepts: 'image', fill: 'canvas', min_side: 300, max_side: 4096 },
       videos: { description: '', default: null, accepts: 'video', fill: 'pool', type: 'list', containers: ['mp4'], max_bytes: 50_000_000 },
+      audios: { description: '', default: null, accepts: 'audio', fill: 'pool', type: 'list', containers: ['mp3'] },
     },
   } as unknown as ModelEntry;
   const nodes = [
     { id: 'small', data: { handling: false, content: 'small.png', width: 200, height: 900 } },
     { id: 'huge', data: { handling: false, content: 'huge.png', width: 9000, height: 9000 } },
-    { id: 'mov', data: { handling: false, content: 'a.mov', mimeType: 'video/quicktime', sizeBytes: 10 } },
+    { id: 'memo', data: { handling: false, content: 'memo.m4a', mimeType: 'audio/mp4', duration: 15 } },
+    { id: 'talk', data: { handling: false, content: 'talk.m4a', mimeType: 'audio/mp4', duration: 9000 } },
+    { id: 'mov', data: { handling: false, name: 'Dance take', content: 'a.mov', mimeType: 'video/quicktime', sizeBytes: 10 } },
     { id: 'big', data: { handling: false, content: 'big.mp4', mimeType: 'video/mp4', sizeBytes: 60_000_000 } },
     { id: 'empty', data: { handling: false, content: '' } },
   ];
@@ -190,6 +193,16 @@ describe('useRunCheck — the files on the canvas', () => {
   it('says what a video in another format, or too large, is', () => {
     expect(said({ videos: ['a.mov'] })).toMatch(/MP4.*MOV/);
     expect(said({ videos: ['big.mp4'] })).toMatch(/50 MB.*60 MB/);
+  });
+
+  it('calls a reference by the name its node has in the rail, and a slot by its own label', () => {
+    expect(said({ videos: ['x.mp4', 'a.mov'] })).toMatch(/^Dance take: /);
+    expect(said({ image: 'small.png' })).toMatch(/^Image: /);
+  });
+
+  it('lets an audio through that is made into an MP3, and stops one too long for that', () => {
+    expect(said({ audios: ['memo.m4a'] })).toBeUndefined();
+    expect(said({ audios: ['talk.m4a'] })).toMatch(/MP3.*M4A/);
   });
 
   it('leaves a file no node shows to the server', () => {

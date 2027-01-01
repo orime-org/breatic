@@ -530,7 +530,7 @@ async function readStoredMedia(request: Request, env: Env, store: ObjectStore): 
   }
   if (agentPicture !== undefined && pictureStanding !== null && !askedForPreview && !askedForPeaks) {
     return Response.json({ width: null, height: null, durationSeconds: null,
-      agentPicture: pictureFacts(pictureStanding, "existing") });
+      agentPicture: pictureFacts(pictureStanding) });
   }
   const read = await readMediaAtEdge(env, {
     storageKey,

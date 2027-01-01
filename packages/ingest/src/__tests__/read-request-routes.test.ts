@@ -290,6 +290,17 @@ describe("starting a media read", () => {
     ]);
   });
 
+  it("hands on the MP3 wanted of an audio, and answers 400 for one it cannot make", async () => {
+    const { e, media } = bindings();
+    const storageKey = `audio/2026-11-19/${crypto.randomUUID()}.m4a`;
+    const start = { ...mediaStart(requestId(), storageKey), contentType: "audio/mp4" };
+
+    expect((await post(e, "/media-reads", { ...start, modelAudio: { version: 1, kbps: 9 } })).status).toBe(400);
+    expect(media.namespace.get).not.toHaveBeenCalled();
+    expect((await post(e, "/media-reads", { ...start, modelAudio: { version: 1, kbps: 192 } })).status).toBe(202);
+    expect(media.objects.get(storageKey)?.started).toEqual([expect.objectContaining({ modelAudio: { version: 1, kbps: 192 } })]);
+  });
+
   it("refuses a start whose deadline has passed with 409 and reaches no media object", async () => {
     const { e, media } = bindings();
 

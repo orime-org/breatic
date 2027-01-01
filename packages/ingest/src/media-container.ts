@@ -43,7 +43,7 @@ import {
   type MediaEnv,
   type ServeKeys,
 } from "@ingest/media-read.js";
-import type { AgentPictureSpec } from "@breatic/shared";
+import type { AgentPictureSpec, ModelAudioSpec } from "@breatic/shared";
 import { noteFailure } from "@ingest/error-monitoring.js";
 import { ReadRequests, type ReadStart } from "@ingest/read-requests.js";
 import type { ReadRequestRecord } from "@ingest/read-request-transition.js";
@@ -355,6 +355,7 @@ export interface MediaReadStart extends ReadStart {
   storageKey: string;
   contentType: string;
   agentPicture?: AgentPictureSpec;
+  modelAudio?: ModelAudioSpec;
 }
 
 /**

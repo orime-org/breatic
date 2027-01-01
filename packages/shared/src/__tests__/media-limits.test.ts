@@ -4,7 +4,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaParam } from "@shared/media-limits.js";
+import { audioBitrates, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaParam } from "@shared/media-limits.js";
 
 const IMAGE: MediaParam = {
   accepts: "image", type: "list", containers: ["jpg", "png"], max_bytes: 30_000_000,
@@ -37,11 +37,25 @@ describe("mediaRefusals", () => {
     expect(broken(IMAGE, { width: 9000, height: 6000, bytes: 90_000_000, mimeType: "image/webp" })).toEqual([]);
   });
 
-  it("refuses a video or an audio over any limit, its format first, then its size, then its frame", () => {
+  it("refuses a picture whose smaller copy would be under the least side", () => {
+    const style: MediaParam = { accepts: "image", type: "list", min_side: 256, max_side: 4096, max_pixels: 16_000_000 };
+    expect(mediaRefusals({ style_images: style }, { style_images: ["u"] }, { u: { width: 10_000, height: 400 } })[0]?.media)
+      .toMatchObject({ measure: "ratio", max: 16, actual: { size: [10_000, 400] } });
+    expect(broken(style, { width: 8000, height: 500 })).toEqual([]);
+  });
+
+  it("refuses an audio only when no MP3 the model takes can be made of it", () => {
+    expect(broken(AUDIO, { mimeType: "audio/mp4", bytes: 1_000_000, duration: 15 })).toEqual([]);
+    expect(broken(AUDIO, { mimeType: "audio/wav", bytes: 60_000_000, duration: 340 })).toEqual([]);
+    expect(broken(AUDIO, { mimeType: "audio/mp4", bytes: 60_000_000 })).toEqual([]);
+    expect(broken(AUDIO, { mimeType: "audio/mp4", bytes: 16_000_000, duration: 3600 })).toEqual(["format", "bytes"]);
+    expect(broken({ ...AUDIO, containers: ["wav"] }, { mimeType: "audio/mp4", duration: 5 })).toEqual(["format"]);
+  });
+
+  it("refuses a video over any limit, its format first, then its size, then its frame", () => {
     expect(broken(VIDEO, { width: 8000, height: 1000, bytes: 60_000_000, mimeType: "video/webm" })).toEqual(["format", "bytes", "side", "ratio"]);
     expect(broken(VIDEO, { ...fine, width: 3840, height: 2400 })).toEqual(["pixels"]);
     expect(broken(VIDEO, { ...fine, width: 600, height: 400 })).toEqual(["pixels"]);
-    expect(broken(AUDIO, { bytes: 15_000_001, mimeType: "audio/mp4" })).toEqual(["format", "bytes"]);
   });
 
   it("holds a video to the sizes a model lists, either way up only when listed", () => {
@@ -68,6 +82,12 @@ describe("mediaRefusals", () => {
   it("gives a file alone in its param no number", () => {
     expect(mediaRefusals({ video: { ...VIDEO, type: undefined } }, { video: "a" }, { a: { ...fine, width: 100 } })[0]?.media?.item).toBeUndefined();
     expect(mediaRefusals({ videos: VIDEO }, { videos: ["a"] }, { a: { ...fine, width: 100 } })[0]?.media?.item).toBeUndefined();
+  });
+
+  it("tells a song from a vocal, which one mode takes side by side", () => {
+    const wav: MediaParam = { accepts: "audio", containers: ["wav"] };
+    const found = mediaRefusals({ song: wav, vocal: wav, melody: wav }, { song: "a", vocal: "a", melody: "a" }, { a: { mimeType: "audio/mp4" } });
+    expect(found.map((one) => one.media.name)).toEqual(["song", "vocal", "audio"]);
   });
 
   it("judges style pictures that travel in a pool by the pool's limits, under their own name", () => {
@@ -114,6 +134,28 @@ describe("nextLongEdge", () => {
   });
 });
 
+describe("audioBitrates", () => {
+  it("is empty for an audio the model takes as it is, and for what is no audio", () => {
+    expect(audioBitrates(AUDIO, { mimeType: "audio/mpeg", bytes: 15_000_000, duration: 15 })).toEqual([]);
+    expect(audioBitrates(AUDIO, { mimeType: null, bytes: null })).toEqual([]);
+    expect(audioBitrates(VIDEO, { mimeType: "audio/mp4" })).toEqual([]);
+  });
+
+  it("starts at the best quality that fits the file size the model takes", () => {
+    expect(audioBitrates(AUDIO, { mimeType: "audio/mp4", duration: 15 })).toEqual([192, 128, 96, 64]);
+    expect(audioBitrates(AUDIO, { mimeType: "audio/mp4", duration: 800 })).toEqual([128, 96, 64]);
+    expect(audioBitrates(AUDIO, { mimeType: "audio/mp4", duration: 3600 })).toEqual([]);
+  });
+
+  it("makes no copy past what the ingest Worker can hand over, whatever the model takes", () => {
+    expect(audioBitrates({ ...AUDIO, max_bytes: undefined }, { mimeType: "audio/mp4", duration: 4000 })).toEqual([]);
+  });
+
+  it("tries every quality for an audio of unknown length", () => {
+    expect(audioBitrates(AUDIO, { mimeType: "audio/mp4" })).toEqual([192, 128, 96, 64]);
+  });
+});
+
 describe("limits hold for any file", () => {
   const facts = fc.record({
     width: fc.integer({ min: 1, max: 20_000 }), height: fc.integer({ min: 1, max: 20_000 }),
@@ -125,6 +167,16 @@ describe("limits hold for any file", () => {
       const less = broken(spec, { ...all, [hidden]: null });
       const whole = broken(spec, all);
       expect(less.every((measure) => whole.includes(measure))).toBe(true);
+    }));
+  });
+
+  it("a picture that is not refused keeps the least side at the edge it is prepared at", () => {
+    const style: MediaParam = { accepts: "image", min_side: 256, max_side: 4096 };
+    fc.assert(fc.property(facts, (all) => {
+      const image = { ...all, mimeType: "image/png" };
+      fc.pre(broken(style, image).length === 0);
+      const edge = pictureLongEdge(style, image) ?? Math.max(image.width, image.height);
+      expect(Math.round((Math.min(image.width, image.height) * edge) / Math.max(image.width, image.height))).toBeGreaterThanOrEqual(256);
     }));
   });
 

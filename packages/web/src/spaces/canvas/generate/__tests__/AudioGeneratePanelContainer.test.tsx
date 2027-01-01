@@ -1176,15 +1176,15 @@ describe('AudioGeneratePanelContainer — the music modes', () => {
       expect(params?.prompt ?? '').toBe('');
     });
 
-    it('says what the model takes, and sends nothing, for a recording larger than it does (inner#2134)', async () => {
+    it('sends a recording larger than the model takes, which is made an MP3 it takes (inner#2134)', async () => {
       const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
       const url = 'https://x/line.mp3';
       await openPanel({ ...CHANGING, sourceRecording: { url } }, undefined, {
         nodes: [{ id: 'src', type: 'audio', data: { handling: false, content: url, sizeBytes: 60_000_000, mimeType: 'audio/mpeg' } }],
       });
       fireEvent.click(screen.getByTestId('generate-audio-execute'));
-      expect(vi.mocked(toast.warning).mock.calls.at(-1)?.[0]).toMatch(/Chatterbox takes files up to .*50.*This one is .*60/);
-      expect(create).not.toHaveBeenCalled();
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(create.mock.calls[0]?.[0]?.params).toMatchObject({ source_audio: url });
     });
 
     it('shows the first cloning model on a node that stored a model no longer offered', async () => {

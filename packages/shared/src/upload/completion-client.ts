@@ -10,6 +10,7 @@
  */
 
 import type { AgentPictureSpec } from "@shared/upload/agent-picture-types.js";
+import type { ModelAudioSpec } from "@shared/upload/model-audio-types.js";
 import { readPagesAnswerSchema, type ReadPagesAnswer, type ReadPagesRequest } from "@shared/agent/read-pages.js";
 import {
   completionPullResponseSchema,
@@ -391,6 +392,7 @@ export async function cancelPageReadAtIngest(
  * @param request.contentType - What the object is stored as.
  * @param request.deadlineAt - When the read runs out, epoch ms.
  * @param request.agentPicture - The Agent JPEG to make, when one is wanted.
+ * @param request.modelAudio - The MP3 copy to make, when one is wanted.
  * @param request.retentionMs - How long the Worker keeps the request's record and message.
  * @returns Nothing, once the read is under way.
  * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
@@ -405,6 +407,7 @@ export async function startMediaReadAtIngest(
     contentType: string;
     deadlineAt: number;
     agentPicture?: AgentPictureSpec;
+    modelAudio?: ModelAudioSpec;
     retentionMs?: number;
   },
 ): Promise<void> {
