@@ -12,6 +12,7 @@ import { Button } from '@web/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@web/components/ui/select';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { EMPTY_TIMELINE_WEB_RESOLUTION } from '@web/data/yjs/timeline-arrangement';
 import { useTranslation } from '@web/i18n/use-translation';
 import { isEditableTarget } from '@web/lib/is-editable-target';
@@ -215,7 +216,8 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     commit([{ ...clips[1]!, transition: junction.transition }, { ...junction, transition: { kind: 'cut', duration: 0 } }]);
   }
   /**
-   * Exports, or says why it cannot: an accepted export returns to the panel, a refused one stays here with its reason.
+   * Exports, or says why it cannot: an accepted export returns to the panel, a refused one stays here with its reason, which the
+   * plan prompt tells for a reached ceiling.
    * @throws {never} The run's own failure path reports request failures.
    */
   async function exportTimeline(): Promise<void> {
@@ -225,7 +227,7 @@ function TimelineWorkspace(props: VideoTimelineDialogProps): React.JSX.Element {
     try {
       const outcome = await props.onRun() as { kind?: string; error?: unknown } | undefined;
       if (outcome?.kind === 'done') props.onOpenChange(false);
-      else if (outcome?.kind === 'failed') toast.error(plannedRunRefusalText(outcome.error, t));
+      else if (outcome?.kind === 'failed' && !isTierLimitRefusal(outcome.error)) toast.error(plannedRunRefusalText(outcome.error, t));
     } finally {
       setExporting(false);
     }
