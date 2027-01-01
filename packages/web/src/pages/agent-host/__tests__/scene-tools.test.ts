@@ -618,6 +618,18 @@ describe('undo_last_step in a 3D Space', () => {
     expect(byName()).toEqual(before);
   });
 
+  it('leaves a step that took a colour away and set it again, once somebody cleared it', async () => {
+    const one = agent();
+    await edit(agent(), { do: 'add', what: 'box', name: 'A' });
+    const { id } = byName().A!;
+    await edit(agent(), { do: 'look', id, part: '0', color: '#ff0000', roughness: 0.2 });
+    await edit(one, { do: 'reset_look', id }, { do: 'look', id, part: '0', color: '#ff0000' });
+    memberPage().write({ type: 'look', id, part: '0', set: { color: null, metalness: 0.5 } });
+    const left = byName();
+    expect(await undo(one)).toEqual({ text: expect.stringContaining(id) as string, error: true });
+    expect(byName()).toEqual(left);
+  });
+
   it('takes away whole what it made, whatever was written in it and back', async () => {
     const one = agent();
     await edit(one, { do: 'add', what: 'box', name: 'A' });

@@ -33,7 +33,9 @@ export interface StepPlaces {
   /** The canvas nodes it placed, moved, sized or removed, and the groups it took them into or out of: what a group's lock holds as well. */
   placed: Set<string>;
   /** The groups of a canvas before the step. */
-  groups: Record<string, NodeEntry>;
+  groups: Entries;
+  /** The fields it wrote again as they were. */
+  rewritten: string[][];
 }
 
 /**
@@ -111,9 +113,6 @@ function placesNode(path: string[]): boolean {
   return field === 'data' ? key === 'width' || key === 'height' : field !== undefined;
 }
 
-/** A canvas node, as its map holds it. */
-type NodeEntry = { type?: string; parentId?: string } & Partial<Record<'position' | 'data', Record<string, unknown>>>;
-
 /** What the maps of a document hold, by root, entry and field. */
 type Entries = Record<string, Record<string, unknown>>;
 
@@ -131,20 +130,8 @@ export function entriesOf(doc: Y.Doc): Entries {
  * @param entries - What the maps hold.
  * @returns The nodes by id; none in another Space.
  */
-function nodesIn(entries: Entries): Record<string, NodeEntry> {
-  return (entries['nodesMap'] ?? {}) as Record<string, NodeEntry>;
-}
-
-/**
- * Whether two nodes hold the same in a field.
- * @param one - A node.
- * @param other - The other.
- * @param field - The field.
- * @param keys - What to compare of it.
- * @returns Whether they do.
- */
-function same(one: NodeEntry, other: NodeEntry, field: 'position' | 'data', ...keys: string[]): boolean {
-  return keys.every((key) => one[field]?.[key] === other[field]?.[key]);
+function nodesIn(entries: Entries): Entries {
+  return (entries['nodesMap'] ?? {}) as Entries;
 }
 
 /**
@@ -189,6 +176,7 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
   const placed = new Set<string>();
   const touched = new Set<string>();
   const now = entriesOf(doc);
+  const rewritten: string[][] = [];
   for (const changed of [step.insertions, step.deletions]) {
     for (const item of itemsIn(doc, changed)) {
       const box = boxAround(item);
@@ -197,8 +185,12 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
         continue;
       }
       const path = pathTo(doc, item);
-      // What it wrote again as it was it did not change.
-      if (path.length === 0 || valueAt(before, path) === valueAt(now, path)) continue;
+      if (path.length === 0) continue;
+      // What it wrote again as it was it did not change, and undoing is to leave it as it is then.
+      if (valueAt(before, path) === valueAt(now, path)) {
+        rewritten.push(path);
+        continue;
+      }
       const [root, id] = path as [string, string];
       touched.add(id);
       paths.push(path);
@@ -220,6 +212,7 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
     boxes: [...boxes].map((box) => leaveBox(box, boxOf(box)!, Y.isDeleted(step.insertions, box.id))),
     placed,
     groups: Object.fromEntries(Object.entries(nodesIn(before)).filter(([, { type }]) => type === 'group')),
+    rewritten,
   };
 }
 
@@ -254,8 +247,9 @@ export function lockedSince(doc: Y.Doc, places: StepPlaces): string[] {
 }
 
 /**
- * What an undo would not bring back to how it was before the step: yjs passes
- * over what somebody else has written since, were it the same again.
+ * What an undo would not bring back to how it was before the step, yjs passing
+ * over what somebody else has written since, were it the same again; and what
+ * the step left as it was and the undo would not.
  * @param doc - The document.
  * @param undone - A copy of it with the step undone.
  * @param places - The places of the step.
@@ -263,16 +257,22 @@ export function lockedSince(doc: Y.Doc, places: StepPlaces): string[] {
  */
 export function notAsBefore(doc: Y.Doc, undone: Y.Doc, places: StepPlaces): string[] {
   const entries = entriesOf(undone);
-  const nodes = nodesIn(entries);
+  const [now, nodes] = [entriesOf(doc), nodesIn(entries)];
+  const overwritten = places.rewritten.filter((path) => valueAt(entries, path) !== valueAt(now, path)).map(([, id]) => id!);
   const amiss = [...places.before].filter(([field, before]) => {
     const path = JSON.parse(field) as string[];
     const gone = places.fields.get(field) !== undefined && read(doc, field) === undefined;
     return !gone && valueAt(entries, path) !== before;
   }).map(([field]) => (JSON.parse(field) as string[])[1]!);
   // A node is counted from its group's corner. Somebody may have taken the group away, or made it larger over that corner.
-  const groups = [...places.placed].flatMap((id) => nodes[id]?.parentId ?? []).filter((id) => {
-    const [is, was] = [nodes[id], places.groups[id]];
-    return is === undefined || (was !== undefined && !same(is, was, 'position', 'x', 'y') && !same(is, was, 'data', 'width', 'height'));
-  });
-  return [...new Set([...amiss, ...groups])];
+  /**
+   * Whether a group holds something else there than before the step.
+   * @param id - The group.
+   * @param path - The path in it.
+   * @returns Whether it does.
+   */
+  const differs = (id: string, ...path: string[]): boolean => valueAt(nodes, [id, ...path]) !== valueAt(places.groups, [id, ...path]);
+  const groups = [...places.placed].flatMap((id) => nodes[id]?.['parentId'] as string | undefined ?? [])
+    .filter((id) => nodes[id] === undefined || (id in places.groups && differs(id, 'position') && (differs(id, 'data', 'width') || differs(id, 'data', 'height'))));
+  return [...new Set([...amiss, ...overwritten, ...groups])];
 }

@@ -670,30 +670,53 @@ describe('undo_last_step', () => {
     expect(dataOf(peer, id).get('paramsByModel')).toEqual({ painter: { ratio: '16:9' } });
   });
 
-  it('takes back a move of a group that only grew since', async () => {
+  it.each<[string, Node]>([
+    ['a prompt', added],
+    ['the words of a text', { role: 'written', type: 'text', name: 'Script', prompt: [{ text: 'a sky' }] } as unknown as Node],
+  ])('leaves a step that wrote %s again as it was, once somebody wrote in it', async (_what, node) => {
+    const one = agent();
+    await propose(agent(), [node]);
+    const { id } = nodesNow()[0]!;
+    const rename = (): ReturnType<typeof propose> => propose(one, [{ ...node, name: 'Storm', existing: id, before: readNow(id) } as Node]);
+    await rename();
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.name).toBe(node.name);
+
+    await rename();
+    const wordsIn = (held: unknown): Y.XmlText[] => {
+      if (held instanceof Y.XmlText) return [held];
+      if (held instanceof Y.Map) return [...held.values()].flatMap(wordsIn);
+      return held instanceof Y.XmlFragment ? held.toArray().flatMap(wordsIn) : [];
+    };
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    wordsIn(peer.getMap('nodesMap').get(id)).find((words) => words.toString() === 'a sky')!.insert(1, ' deep');
+    const left = readNow(id);
+    expect(JSON.stringify(left)).toContain('a deep sky');
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(id) as string, error: true });
+    expect(readNow(id)).toEqual(left);
+  });
+
+  it.each(['moved', 'widened'])('leaves a group it %s once that grew, and takes back its name alone', async (how) => {
     const one = agent();
     const { b, group } = await pairInGroup();
     const [was, at] = [standsAt(group), standsAt(b)];
-    await move(one, group, was.x + 600, was.y);
-    await move(agent(), b, at.x + 660, at.y);
-    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
-    expect(standsAt(group)).toEqual(was);
-  });
-
-  it.each([['wider', 60, 0], ['taller', 0, 60]])('takes back a move that made a group %s and that alone, once the group grew the other way', async (_how, x, y) => {
-    const one = agent();
-    const { b, group } = await pairInGroup();
-    const sizeNow = (): [number, number] => {
+    if (how === 'moved') await move(one, group, was.x + 600, was.y);
+    else await move(one, b, at.x + 60, at.y);
+    // As the canvas does by itself once a picture in the group is larger.
+    const grow = (): void => {
       const { width, height } = canvasSpace.readCanvasGraph(PID, CANVAS).nodes.find((node) => node.id === group)!.data as { width: number; height: number };
-      return [width, height];
+      canvasSpace.expandGroup(PID, CANVAS, group, standsAt(group), width, height + 60);
     };
-    const [was, at] = [sizeNow(), standsAt(b)];
-    await move(one, b, at.x + x, at.y + y);
-    const [width, height] = sizeNow();
-    expect([width > was[0], height > was[1]]).toEqual([x > 0, y > 0]);
-    canvasSpace.expandGroup(PID, CANVAS, group, standsAt(group), width + y, height + x);
+    grow();
+    const left = canvasSpace.readCanvasGraph(PID, CANVAS).nodes;
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(group) as string, error: true });
+    expect(canvasSpace.readCanvasGraph(PID, CANVAS).nodes).toEqual(left);
+
+    const { name } = nodesNow().find((node) => node.id === group)!;
+    await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: group, name: 'Act 1' }] });
+    grow();
     expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
-    expect(sizeNow()).toEqual([was[0] + y, was[1] + x]);
+    expect(nodesNow().find((node) => node.id === group)!.name).toEqual(name);
   });
 
   it('takes back a move in a group it widened and somebody dragged since, and leaves the group there', async () => {
@@ -708,18 +731,23 @@ describe('undo_last_step', () => {
     expect(standsAt(group)).toEqual({ x: 4000, y: 300 });
   });
 
-  it('puts a node back into its group where somebody dragged that, and not where it grew over its corner', async () => {
+  it.each(['dragged that', 'made it wider'])('puts a node back into its group where somebody %s', async (how) => {
     const one = agent();
     const { a, b, group } = await pairInGroup();
     const was = nodesNow().find((node) => node.id === a)!;
     await move(one, a, 9000, 9000);
-    await move(agent(), group, 4000, 300);
+    if (how === 'dragged that') await move(agent(), group, 4000, 300);
+    else await move(agent(), b, standsAt(b).x + 120, standsAt(b).y);
     expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
     expect(nodesNow().find((node) => node.id === a)).toEqual(was);
+  });
 
+  it.each([['left', -120, 0], ['top', 0, -290]])('leaves a node out of its group once that grew over its %s edge', async (_edge, x, y) => {
+    const one = agent();
+    const { a, b, group } = await pairInGroup();
     await move(one, a, 9000, 9000);
     const at = standsAt(b);
-    await move(agent(), b, at.x - 120, at.y);
+    await move(agent(), b, at.x + x, at.y + y);
     const left = nodesNow();
     expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(group) as string, error: true });
     expect(nodesNow()).toEqual(left);
@@ -806,7 +834,10 @@ describe('undo_last_step', () => {
           const [is, was] = [state[id], left[id]!];
           if (is === undefined) return false;
           const around = [before[id]!.parentId, was.parentId].filter((one) => one !== undefined) as string[];
+          // A group's place and size are one frame.
+          const framed = id === group && (placed(id) || wrote(id).some((field) => field !== 'name'));
           return is.locked !== was.locked
+            || (framed && !same([is.position, is.width, is.height], [was.position, was.width, was.height]))
             || wrote(id).some((field) => is[field] !== was[field])
             || (placed(id) && (!same([is.position, is.parentId], [was.position, was.parentId]) || around.some((one) => !same(state[one], left[one]))));
         }));
