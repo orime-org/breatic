@@ -54,23 +54,34 @@ describe("settleChargeLogged", () => {
     expect(h.error).not.toHaveBeenCalled();
   });
 
-  it("logs a shortfall for reconciliation with the context, the request and what was and was not charged", async () => {
+  it("warns of a shortfall the studio now owes with the context, the request and what was and was not charged", async () => {
     h.settleCharge.mockResolvedValue({ ...OUTCOME, charged: "1.000000", shortfall: "2.000000" });
     await settleChargeLogged("req-1", CONTEXT);
-    expect(h.error).toHaveBeenCalledExactlyOnceWith(
+    expect(h.warn).toHaveBeenCalledExactlyOnceWith(
       { executionId: "exec-1", userId: "user-1", amount: 3, requestId: "req-1", studioId: "studio-1", charged: "1.000000", shortfall: "2.000000" },
+      "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt",
+    );
+    expect(h.error).not.toHaveBeenCalled();
+  });
+
+  it("logs a shortfall no studio owes as an error, for reconciliation", async () => {
+    h.settleCharge.mockResolvedValue({ billed: false, charged: "0.000000", shortfall: "3.000000", studioId: null, lotIds: [] });
+    await settleChargeLogged("req-1", CONTEXT);
+    expect(h.error).toHaveBeenCalledExactlyOnceWith(
+      { ...CONTEXT, requestId: "req-1", studioId: null, charged: "0.000000", shortfall: "3.000000" },
       "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
     );
+    expect(h.warn).not.toHaveBeenCalled();
   });
 
   it("logs a one-micro-credit shortfall and keeps a zero one silent", async () => {
     h.settleCharge.mockResolvedValueOnce({ ...OUTCOME, shortfall: "0.000000" });
     await settleChargeLogged("req-1", CONTEXT);
-    expect(h.error).not.toHaveBeenCalled();
+    expect(h.warn).not.toHaveBeenCalled();
 
     h.settleCharge.mockResolvedValueOnce({ ...OUTCOME, charged: "2.999999", shortfall: "0.000001" });
     await settleChargeLogged("req-1", CONTEXT);
-    expect(h.error).toHaveBeenCalledTimes(1);
+    expect(h.warn).toHaveBeenCalledTimes(1);
   });
 
   it("logs a settlement that threw and does not throw", async () => {

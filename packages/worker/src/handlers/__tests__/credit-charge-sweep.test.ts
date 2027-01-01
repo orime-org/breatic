@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   listSweepableChargeRequests: vi.fn<(minAgeMs: number, limit: number) => Promise<SweepRow[]>>(),
   settleCharge: vi.fn<(requestId: string) => Promise<unknown>>(),
   error: vi.fn(),
+  warn: vi.fn(),
 }));
 
 /** A pending request as the sweep lists it. */
@@ -36,7 +37,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
   return {
     ...actual,
     getWorkerConfig: h.getWorkerConfig,
-    logger: { info: vi.fn(), warn: vi.fn(), error: h.error, debug: vi.fn() },
+    logger: { info: vi.fn(), warn: h.warn, error: h.error, debug: vi.fn() },
   };
 });
 
@@ -121,14 +122,14 @@ describe("sweepCreditCharges", () => {
     expect(h.error).not.toHaveBeenCalled();
   });
 
-  it("logs a shortfall for reconciliation with the row's fields and what was charged", async () => {
+  it("warns of a shortfall with the row's fields and what was charged", async () => {
     h.settleCharge.mockResolvedValueOnce({ ...OUTCOME, charged: "0.400000", shortfall: "0.600000", studioId: "studio-9" });
 
     await sweepCreditCharges();
 
-    expect(h.error).toHaveBeenCalledExactlyOnceWith(
+    expect(h.warn).toHaveBeenCalledExactlyOnceWith(
       { ...contextOf(ROWS[0]!), studioId: "studio-9", charged: "0.400000", shortfall: "0.600000" },
-      "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
+      "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt",
     );
   });
 

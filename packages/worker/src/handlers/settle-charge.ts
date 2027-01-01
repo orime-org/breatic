@@ -9,8 +9,7 @@
  */
 
 import { logger } from "@breatic/core";
-import { creditLotService } from "@breatic/domain";
-import { parseCreditDecimal } from "@breatic/shared";
+import { creditLotService, shortfallLine } from "@breatic/domain";
 
 /** What every line about a stuck charge carries: who is charged, how much, and what the delivery was. */
 export type SettleLogContext = { userId: string; amount: number | string } & Record<string, unknown>;
@@ -23,17 +22,8 @@ export type SettleLogContext = { userId: string; amount: number | string } & Rec
  */
 export async function settleChargeLogged(requestId: string, context: SettleLogContext): Promise<void> {
   try {
-    const outcome = await creditLotService.settleCharge(requestId);
-    if (outcome === null) return;
-    if (parseCreditDecimal(outcome.shortfall) > 0n) {
-      // The studio's pool ran out, or its credits were reassigned while the
-      // work ran. The result is already delivered, so what is left uncharged
-      // goes to reconciliation.
-      logger.error(
-        { ...context, requestId, studioId: outcome.studioId, charged: outcome.charged, shortfall: outcome.shortfall },
-        "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
-      );
-    }
+    const short = shortfallLine(await creditLotService.settleCharge(requestId));
+    if (short !== null) logger[short.level]({ ...context, requestId, ...short.fields }, short.message);
   } catch (err) {
     logger.error({ ...context, err, requestId }, "credit_charge_settle_failed");
   }

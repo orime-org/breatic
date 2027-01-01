@@ -24,6 +24,7 @@ const h = vi.hoisted(() => ({
   settleCharge: vi.fn(),
   releaseHold: vi.fn(),
   error: vi.fn(),
+  warn: vi.fn(),
 }));
 
 vi.mock("@breatic/core", () => ({
@@ -38,11 +39,13 @@ vi.mock("@breatic/core", () => ({
   storageKey: vi.fn(),
   env: {},
   NotFoundError: class extends Error {},
-  logger: { info: vi.fn(), warn: vi.fn(), error: h.error, debug: vi.fn() },
+  logger: { info: vi.fn(), warn: h.warn, error: h.error, debug: vi.fn() },
 }));
 vi.mock("@breatic/domain", async () => ({
   // The real grading, so a failed run is logged and stored as it is.
   ...(await import("@domain/provider/grade-failure.js")),
+  // The real judgement of a charge that came up short.
+  ...(await import("@domain/credit/shortfall-line.js")),
   buildAgentConfig: vi.fn(),
   generateTextRetry: vi.fn(),
   taskService: {},
@@ -114,9 +117,9 @@ describe("settleRunCharge", () => {
   it("logs a charge that could not be covered", async () => {
     h.settleCharge.mockResolvedValue({ billed: true, charged: "2.000000", shortfall: "5.000000", studioId: "s", lotIds: [] });
     await settleRunCharge({ ...RUN, wasFirst: true, creditsUsed: 7 });
-    expect(h.error).toHaveBeenCalledExactlyOnceWith(
+    expect(h.warn).toHaveBeenCalledExactlyOnceWith(
       { ...CONTEXT, studioId: "s", charged: "2.000000", shortfall: "5.000000" },
-      "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
+      "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt",
     );
   });
 
@@ -174,10 +177,10 @@ describe("decimal charge outcomes", () => {
   it("M20 logs an exact one-micro-credit shortfall", async () => {
     h.settleCharge.mockResolvedValue({ billed: true, charged: "6.999999", shortfall: "0.000001", studioId: "s", lotIds: [] });
     await settleRunCharge({ ...RUN, wasFirst: true, creditsUsed: 7 });
-    expect(h.error).toHaveBeenCalledTimes(1);
-    expect(h.error).toHaveBeenCalledWith(
+    expect(h.warn).toHaveBeenCalledTimes(1);
+    expect(h.warn).toHaveBeenCalledWith(
       { ...CONTEXT, studioId: "s", charged: "6.999999", shortfall: "0.000001" },
-      "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
+      "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt",
     );
     expect(h.releaseHold).toHaveBeenCalledTimes(0);
   });
