@@ -5611,6 +5611,11 @@
       ]
     },
     "family": "load",
+    "compounds": {
+      "ko": [
+        "가져오기 기능"
+      ]
+    },
     "accepted": {
       "ja": [
         "読み込まれ",
@@ -5683,6 +5688,7 @@
       "chat.agent.roleEditor.loadFailed",
       "chrome.languageLoadFailed",
       "common.pageUnavailable.action",
+      "common.partUnavailable",
       "connection.banner.reload",
       "project.leaveGuard.combinedDescription",
       "project.leaveGuard.unsyncedDescription",
@@ -5701,6 +5707,7 @@
       "spaces.document.schemaOutdated.risksLead",
       "spaces.document.styles.failed",
       "spaces.document.versions.unavailable",
+      "spaces.threeD.importModel.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
       "studio.container.imageError.hash_unavailable",
@@ -8883,6 +8890,7 @@
       "canvas.task.failure.lipsync_no_face",
       "canvas.template.launch-story-3-beat.step.trim",
       "chat.empty.role.character.intro",
+      "common.partUnavailable",
       "membership.confirm.periodNote",
       "studio.container.cover.cropHint",
       "studio.container.dialog.slugHelperProject",
@@ -22400,6 +22408,7 @@
       "chat.agent.roleEditor.loadFailed",
       "chrome.languageLoadFailed",
       "common.pageUnavailable.message",
+      "common.partUnavailable",
       "credits.buy.confirmTax",
       "credits.buy.taxNotice",
       "credits.checkoutWait.body",
@@ -22416,6 +22425,7 @@
       "spaces.document.schemaOutdated.body",
       "spaces.document.styles.failed",
       "spaces.document.versions.unavailable",
+      "spaces.threeD.importModel.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
       "studio.container.imageError.hash_unavailable",

@@ -4523,6 +4523,7 @@
     "loading": "Carregando…",
     "clipboardError": "Não foi possível copiar",
     "nextPageError": "Não foi possível carregar a próxima página.",
+    "partUnavailable": "Esta parte não carregou. Atualize a página e tente novamente.",
     "pageUnavailable": {
       "message": "Esta página não carregou.",
       "action": "Atualizar"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "Alguns arquivos têm o mesmo caminho. Escolha um conjunto sem conflitos.",
         "errorUpload": "Não foi possível fazer upload do modelo. Tente novamente.",
         "errorLoad": "Não foi possível carregar o modelo. Tente novamente.",
+        "unavailable": "A importação não carregou. Atualize a página e tente novamente.",
         "limit": {
           "input": "Os arquivos selecionados somam {actual} MiB; o limite é {allowed} MiB.",
           "files": "{actual} arquivos; o limite é {allowed}.",

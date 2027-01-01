@@ -5,6 +5,7 @@ import * as React from 'react';
 import { useTakeAnnotationOpen } from '@web/features/annotation-mentions/annotation-open';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useEditRightResets } from '@web/lib/edit-right';
+import { lazyPart } from '@web/lib/lazy-part';
 import { toast } from '@web/lib/toast';
 import { commentsOn } from '@web/spaces/document/document-comment-extension';
 import { cn } from '@web/lib/utils';
@@ -72,9 +73,7 @@ import type { Awareness } from 'y-protocols/awareness';
 // The snapshot panel, its preview editor and the diff renderer load when the
 // panel first opens (inner#1129 design §7.1); a chunk that cannot be fetched
 // says so in the panel's place.
-const DocumentVersionArea = React.lazy(() =>
-  import('@web/spaces/document/DocumentVersionArea').catch(() => ({ default: DocumentVersionAreaUnavailable })),
-);
+const DocumentVersionArea = lazyPart('document-versions', () => import('@web/spaces/document/DocumentVersionArea'), DocumentVersionAreaUnavailable);
 
 interface DocumentEditorProps {
   /** The live editor and its surface, created and owned by the cache. */

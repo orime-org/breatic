@@ -31,6 +31,7 @@ import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusi
 import { useTranslation } from '@web/i18n/use-translation';
 import { useEditRightResets } from '@web/lib/edit-right';
 import { isEditableTarget } from '@web/lib/is-editable-target';
+import { lazyPart } from '@web/lib/lazy-part';
 import { toast } from '@web/lib/toast';
 import { stopFollowing } from '@web/stores/follow';
 import type { SpaceBodyProps } from '@web/spaces';
@@ -63,6 +64,7 @@ import { userMovedScroll, type TrackScroll } from '@web/spaces/timeline/timeline
 import { webClipView } from '@web/spaces/timeline/timeline-web-clip-view';
 import { TimelineWebAnimationPicker } from '@web/spaces/timeline/TimelineWebAnimationPicker';
 import type { PlayableRow } from '@web/spaces/web-animation/motion-parts';
+import { TimelineLayerHandlesUnavailable } from '@web/spaces/timeline/TimelineLayerHandlesUnavailable';
 import { TimelineWebPreview, PreviewNote, type TimelineUploadNote, type TimelineWebEntry } from '@web/spaces/timeline/TimelineWebPreview';
 import { useTimelineLimitsQuery, useTimelinePreviewLimits } from '@web/spaces/timeline/use-timeline-limits';
 import { timelineApi, timelineMediaQueryKey } from '@web/data/api/timeline';
@@ -117,7 +119,7 @@ function TimelineSelectedProperties({ elementFailed, onRetry, ...props }: Timeli
 
 const MAGNET_ICON = <Magnet className='size-4' />;
 // The preview handles carry react-moveable, loaded the first time an editable layer is selected (#1410 design §4.3).
-const TimelineLayerHandles = React.lazy(() => import('@web/spaces/timeline/TimelineLayerHandles').then((module) => ({ default: module.TimelineLayerHandles })));
+const TimelineLayerHandles = lazyPart('timeline-layer-handles', async () => ({ default: (await import('@web/spaces/timeline/TimelineLayerHandles')).TimelineLayerHandles }), TimelineLayerHandlesUnavailable);
 const NOTE_LAYER_STYLE = { zIndex: 20 } as const;
 const OPERATION_LAYER_STYLE = { zIndex: 10 } as const;
 const SNAP_ICON = <ArrowRightToLine className='size-4' />;

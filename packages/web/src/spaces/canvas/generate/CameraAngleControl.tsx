@@ -16,6 +16,7 @@ import {
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { corsUrl } from '@web/lib/cors-url';
+import { lazyPart } from '@web/lib/lazy-part';
 import { cn } from '@web/lib/utils';
 import { CAMERA_SPHERE, type AngleParams, type AngleSphere } from '@web/spaces/canvas/generate/angle-spheres';
 import type { CameraAngleSphereProps, LightTint } from '@web/spaces/canvas/generate/camera-angle-sphere-props';
@@ -70,10 +71,7 @@ function SphereUnavailable(): React.JSX.Element {
 // The sphere carries three.js, so it is fetched only when this control first
 // draws. A chunk that cannot be fetched (a tab left open across a deploy) says
 // so in the sphere's place; nothing reloads the tab.
-const LazySphere = React.lazy(
-  (): Promise<{ default: React.ComponentType<CameraAngleSphereProps> }> =>
-    import('@web/spaces/canvas/generate/CameraAngleSphere').catch(() => ({ default: SphereUnavailable })),
-);
+const LazySphere = lazyPart<CameraAngleSphereProps>('camera-angle-sphere', () => import('@web/spaces/canvas/generate/CameraAngleSphere'), SphereUnavailable);
 
 interface CameraAngleControlProps {
   /** Which sphere this is: its grid, axes, reset pose and name. The camera's when absent. */

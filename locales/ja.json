@@ -4523,6 +4523,7 @@
     "loading": "読み込み中…",
     "clipboardError": "コピーできませんでした",
     "nextPageError": "次のページを読み込めませんでした。",
+    "partUnavailable": "この部分を読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
     "pageUnavailable": {
       "message": "このページを読み込めませんでした。",
       "action": "再読み込み"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "同じパスのファイルがあります。競合のないファイル一式を選択してください。",
         "errorUpload": "モデルをアップロードできませんでした。再試行してください。",
         "errorLoad": "モデルを読み込めませんでした。再試行してください。",
+        "unavailable": "インポート機能を読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
         "limit": {
           "input": "選択したファイルは合計 {actual} MiB です（上限 {allowed} MiB）。",
           "files": "ファイル数は {actual} 個です（上限 {allowed} 個）。",
