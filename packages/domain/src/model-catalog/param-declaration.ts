@@ -106,8 +106,9 @@ const declarationSchema = z.object({
   max_result_pixels: z.number().int().positive().optional(),
   // The file containers the model takes, by extension (inner#2441).
   containers: z.array(z.string().min(1)).min(1).optional(),
-  // What each side of the file's frame, and its pixels in all, may measure (inner#2134). A video or an audio outside a
-  // limit is refused before the run; a picture too large or of another format is remade for it, one too small is refused.
+  // What each side of the file's frame, and its pixels in all, may measure (inner#2134). A video outside a limit is
+  // refused before the run; a picture too large or of another format is remade for it, one too small or too elongated is
+  // refused. An audio has no frame.
   min_side: z.number().int().positive().optional(),
   max_side: z.number().int().positive().optional(),
   min_pixels: z.number().int().positive().optional(),

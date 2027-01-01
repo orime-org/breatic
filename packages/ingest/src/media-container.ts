@@ -253,7 +253,7 @@ export class MediaContainer extends Container<MediaEnv> {
     );
   }
 
-  /** The Agent read requests this object holds (inner#2072 design 4.5). */
+  /** The read requests this object holds (inner#2072 design 4.5). */
   private readonly reads: ReadRequests;
 
   /**
@@ -273,7 +273,7 @@ export class MediaContainer extends Container<MediaEnv> {
   }
 
   /**
-   * Start an Agent read under its request id; it runs after this returns and
+   * Start a read under its request id; it runs after this returns and
    * ends with a completion message.
    * @param input - The request id, waiter, deadline and retention, and what to read.
    * @returns Whether the start was refused (its deadline passed).
@@ -350,7 +350,7 @@ export class MediaContainer extends Container<MediaEnv> {
   }
 }
 
-/** An Agent media read request. */
+/** A media read request: an Agent's, or the worker's for a copy of a run's file (inner#2134). */
 export interface MediaReadStart extends ReadStart {
   storageKey: string;
   contentType: string;

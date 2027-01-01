@@ -381,13 +381,13 @@ export async function cancelPageReadAtIngest(
 }
 
 /**
- * Start an Agent media read under its request id (inner#2072).
+ * Start a media read under its request id (inner#2072): an Agent's, or the worker's for a copy of a run's file (inner#2134).
  * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The read.
  * @param request.requestId - Names the read; a repeat meets the first.
- * @param request.waiter - The turn's inbox.
+ * @param request.waiter - The turn's inbox, or the worker's job.
  * @param request.storageKey - The object to read.
  * @param request.contentType - What the object is stored as.
  * @param request.deadlineAt - When the read runs out, epoch ms.
@@ -441,7 +441,7 @@ export async function readMediaReadAtIngest(
 }
 
 /**
- * The numbers and the JPEG's facts a media read's record holds.
+ * The numbers and the facts of the JPEG or the MP3 a media read's record holds.
  * @param record - The record.
  * @returns Them, once done.
  * @throws {ReadRequestRunning} When it is still running.

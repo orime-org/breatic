@@ -145,11 +145,11 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
    * The run as provider takes it.
    * @param legacy - What the task left behind.
    * @returns Its input.
-   * @throws {StillRunning} While a picture of it is being made into one the model takes (inner#2134).
+   * @throws {StillRunning} While a picture or an audio of it is being made into one the model takes (inner#2134).
    */
   const input = async (legacy: LegacyRows): Promise<MediaInput> => {
     const laidOut = paramsToSend(entry, validated, prompt);
-    // Before the rewrite, which is paid for and would be asked for again on the pickup that finds the pictures made.
+    // Before the rewrite, which is paid for and would be asked for again on the pickup that finds the copies made.
     const sent = generationSent(legacy) ? laidOut : {
       ...laidOut,
       params: await preparedFiles(laidOut.params, declared.params ?? {}, { taskId: task.taskId, deadlineAt: task.deadlineAt, waiter: { queue: "tasks", jobId: task.sync?.job.id ?? task.taskId } }),

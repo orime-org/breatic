@@ -148,7 +148,7 @@ function mediaText(media: MediaLimit, model: string, shown: RefusalShown): strin
 /**
  * Tell the user, in their language, why a model takes no run as set up (#1521): the limit a file of the run
  * broke, or the limit the run broke when the refusal states a count, else the setting relaxed moderation does not take when that is what stopped it, else that the
- * settings do not suit the model. One sentence, the same on the panel, in the server's refusal and on a failed node.
+ * settings do not suit the model. The panel, the server's refusal and a failed node say it alike but for what `shown` names.
  * @param refusal - The refusal of the first upstream the run's route would try.
  * @param model - What the user knows the model as.
  * @param shown - How the page that says it speaks of the file a refusal is about, and of what refuses it.

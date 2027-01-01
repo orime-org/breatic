@@ -342,7 +342,7 @@
         "style": "estilo",
         "video": "vídeo",
         "audio": "áudio",
-        "source_audio": "a gravação",
+        "source_audio": "gravação",
         "reference_image": "Imagem de referência",
         "style_image": "Imagem de estilo"
       }
