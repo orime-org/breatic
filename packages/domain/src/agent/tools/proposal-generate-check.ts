@@ -593,6 +593,8 @@ export interface HeldSource {
   into: string;
   /** Its kind, for one in the pool; absent when which words @ it, or what it is, is not known. */
   kind: string | undefined;
+  /** Its address, where it holds a file now. */
+  url?: string | undefined;
 }
 
 /**
