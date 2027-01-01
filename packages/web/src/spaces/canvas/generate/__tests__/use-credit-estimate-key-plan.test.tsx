@@ -180,10 +180,11 @@ describe('useRunCheck — the files on the canvas', () => {
     { id: 'talk', data: { handling: false, content: 'talk.m4a', mimeType: 'audio/mp4', duration: 9000 } },
     { id: 'mov', data: { handling: false, name: 'Dance take', content: 'a.mov', mimeType: 'video/quicktime', sizeBytes: 10 } },
     { id: 'big', data: { handling: false, content: 'big.mp4', mimeType: 'video/mp4', sizeBytes: 60_000_000 } },
+    { id: 'copy', data: { handling: false, name: 'COPY-Dance take', content: 'a.mov', mimeType: 'video/quicktime', sizeBytes: 10 } },
     { id: 'empty', data: { handling: false, content: '' } },
   ];
-  const said = (params: Record<string, unknown>): string | undefined =>
-    renderHook(() => useRunCheck(PICKY, { params }, 1, undefined, nodes), { wrapper: wrapper() }).result.current.refusalText;
+  const said = (params: Record<string, unknown>, shown?: Parameters<typeof useRunCheck>[5]): string | undefined =>
+    renderHook(() => useRunCheck(PICKY, { params }, 1, undefined, nodes, shown), { wrapper: wrapper() }).result.current.refusalText;
 
   it('says what a picture too small for the model measures, and lets one too large through to be made smaller', () => {
     expect(said({ image: 'small.png' })).toMatch(/Midjourney.*300.*200 × 900/);
@@ -195,8 +196,16 @@ describe('useRunCheck — the files on the canvas', () => {
     expect(said({ videos: ['big.mp4'] })).toMatch(/50 MB.*60 MB/);
   });
 
-  it('calls a reference by the name its node has in the rail, and a slot by its own label', () => {
-    expect(said({ videos: ['x.mp4', 'a.mov'] })).toMatch(/^Dance take: /);
+  it('calls a reference by the name its row in the rail shows, whichever other node shows the same file', () => {
+    const references = [{ mediaUrl: 'x.mp4', sourceNodeName: 'Walk' }, { mediaUrl: 'a.mov', sourceNodeName: 'Dance take' }];
+    expect(said({ videos: ['x.mp4', 'a.mov'] }, { references })).toMatch(/^Dance take: /);
+    expect(said({ videos: ['x.mp4', 'a.mov'] }, { references: [{ mediaUrl: 'a.mov', sourceNodeName: '' }] })).toMatch(/^Video 2: /);
+  });
+
+  it('calls a slot by the label it is drawn under, and by its place when it holds several', () => {
+    const slots = [{ param: 'image', labelKey: 'canvas.generatePanel.characterImage' }];
+    expect(said({ image: 'small.png' }, { slots })).toMatch(/^Character: /);
+    expect(said({ image: ['huge.png', 'small.png'] }, { slots })).toMatch(/^Character 2: /);
     expect(said({ image: 'small.png' })).toMatch(/^Image: /);
   });
 

@@ -4,7 +4,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { audioBitrates, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaParam } from "@shared/media-limits.js";
+import { audioBitrates, isRemade, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaParam } from "@shared/media-limits.js";
 
 const IMAGE: MediaParam = {
   accepts: "image", type: "list", containers: ["jpg", "png"], max_bytes: 30_000_000,
@@ -190,5 +190,19 @@ describe("limits hold for any file", () => {
       expect(edge).toBeLessThanOrEqual(6000);
       expect(edge * short).toBeLessThanOrEqual(36_000_000);
     }));
+  });
+});
+
+describe("isRemade", () => {
+  it.each([
+    ["a picture of a stated format", { accepts: "image", containers: ["jpg"] }, true],
+    ["a picture of a stated size", { accepts: "image", max_pixels: 100 }, true],
+    ["a picture with only a least side", { accepts: "image", min_side: 300 }, false],
+    ["an audio of a stated format", { accepts: "audio", containers: ["mp3", "wav"] }, true],
+    ["an audio of a model that takes no MP3", { accepts: "audio", containers: ["wav"] }, false],
+    ["an audio with no limit", { accepts: "audio" }, false],
+    ["a video", { accepts: "video", containers: ["mp4"], max_bytes: 1 }, false],
+  ] as const)("holds of %s: %o is %s", (_what, param, remade) => {
+    expect(isRemade(param)).toBe(remade);
   });
 });

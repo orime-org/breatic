@@ -118,6 +118,19 @@ export function audioBitrates(param: MediaParam, facts: MediaFacts): number[] {
   return MP3_KBPS.filter((kbps) => duration == null || duration * kbps * 125 <= most);
 }
 
+/**
+ * Whether a file over one of a param's upper limits, or in another format, is made into one the model takes before the
+ * run is sent.
+ * @param param - The limits that hold for its files.
+ * @returns True for a picture or an audio with such a limit.
+ * @throws {never} Never.
+ */
+export function isRemade(param: MediaParam): boolean {
+  const limited = param.containers !== undefined || param.max_bytes !== undefined;
+  if (param.accepts === "audio") return limited && takesFormat(param, "audio/mpeg");
+  return param.accepts === "image" && (limited || param.max_side !== undefined || param.max_pixels !== undefined);
+}
+
 /** One limit a file breaks, before the file is named. */
 type Broken = Pick<MediaLimit, "measure" | "max" | "min" | "containers" | "sizes" | "actual"> & { readonly words: string };
 

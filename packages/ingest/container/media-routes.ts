@@ -33,7 +33,7 @@
  * between the two sides, and a second copy in here would drift from it.
  */
 
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -48,6 +48,7 @@ import {
   coverArgs,
   previewArgs,
   agentPictureArgs,
+  PROBE_MAX_BYTES,
   modelAudioArgs,
   readProbeOutput,
 } from "@ingest/probe-command.js";
@@ -295,9 +296,15 @@ function audioSpecOf(sent: unknown): ProbeRequest["modelAudio"] {
 async function makeModelAudio(request: ProbeRequest, report: ProbeReport, signal: AbortSignal): Promise<Uint8Array | null> {
   const spec = request.modelAudio;
   if (spec === undefined || !hasSound(report)) return null;
-  const made = await readServedObject(request.objectUrl, signal, (local) =>
-    runTool("ffmpeg", modelAudioArgs(local, spec, report.durationSeconds), { signal, maxBytes: MODEL_AUDIO_MAX_BYTES }));
-  return made === null ? null : new Uint8Array(made);
+  const dir = await mkdtemp(join(tmpdir(), "model-audio-"));
+  try {
+    const path = join(dir, "made.mp3");
+    const made = await readServedObject(request.objectUrl, signal, (local) =>
+      runTool("ffmpeg", modelAudioArgs(local, spec, report.durationSeconds, path), { signal, maxBytes: PROBE_MAX_BYTES, writesFile: true }));
+    return made === null || (await stat(path)).size > MODEL_AUDIO_MAX_BYTES ? null : new Uint8Array(await readFile(path));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 /** What an upright run reaches out to, in this container. */

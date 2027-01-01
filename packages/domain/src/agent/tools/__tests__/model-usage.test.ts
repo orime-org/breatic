@@ -11,7 +11,7 @@ import { asSchema } from "ai";
 
 import { modelUsageTool } from "@domain/agent/tools/model-usage.js";
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
-import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
+import { getFullModelConfig, MODALITIES } from "@domain/model-catalog/model-catalog.js";
 
 beforeEach(() => {
   restoreProcessEnv();
@@ -124,5 +124,24 @@ describe("get_model_usage description", () => {
   it("offers the notes as information and leaves how to use them to the agent (inner#2040)", () => {
     expect(description()).toMatch(/only tells models apart; the notes say more/);
     expect(description()).not.toMatch(/\bbefore proposing\b|\bmust\b|\balways\b|\bsay why\b|\bcrop/i);
+  });
+
+  it("says which inputs are made into a file the model takes, so a format a note names rules none out (inner#2134)", async () => {
+    const answer = await read({ models: ["seedance-2.5-text-to-video"] });
+    expect(answer).toMatch(/Made into a JPEG or an MP3 .*: .*\baudios\b/);
+    expect(answer).not.toMatch(/Made into a JPEG or an MP3 .*\bvideos\b/);
+  });
+
+  it("declares the formats of every audio input whose note names them, so another one is remade", () => {
+    const silent = MODALITIES.flatMap((modality) => getFullModelConfig(modality).models).flatMap((model) =>
+      Object.entries(model.usage.inputs).filter(([slot, note]) => {
+        const param = model.params?.[slot] as { accepts?: string; containers?: string[] } | undefined;
+        return param?.accepts === "audio" && /\b(wav|mp3)\b/i.test(note) && param.containers === undefined;
+      }).map(([slot]) => `${model.name}.${slot}`));
+    expect(silent).toEqual([]);
+  });
+
+  it("says nothing of it for a model that states no limit on a file, or takes none", async () => {
+    expect(await read({ models: ["vocal-remover"] })).not.toContain("Made into");
   });
 });

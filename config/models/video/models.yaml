@@ -4271,6 +4271,8 @@ models:
         description: "Source audio"
         default: null
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        limits_source: ["https://wavespeed.ai/docs/docs-api/bytedance/bytedance-avatar-omni-human-1.5"]
         fill: "canvas"
       image:
         description: "Source image"

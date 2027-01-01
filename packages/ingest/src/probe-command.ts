@@ -497,26 +497,25 @@ export function agentPictureArgs(spec: AgentPictureSpec): string[] {
   ];
 }
 
-/** What an MP3 may add to the length of what it was made of: the encoder fills its last frame and its own delay. */
-const MP3_ADDS_SECONDS = 0.06;
-
 /**
- * Encode an object's sound as an MP3 that plays no longer than it, since an audio cut to exactly a model's longest
- * would otherwise come out past it.
+ * Encode an object's sound as an MP3 that plays exactly as long as it, since an audio is often cut to just a model's
+ * shortest or longest. It is written to a file because its header, filled in at the end, holds the length without the
+ * silence the encoder adds.
  * @param objectUrl - Where the container reads the object.
  * @param spec - The bitrate.
  * @param durationSeconds - How long the object plays, when known.
- * @returns The ffmpeg arguments, writing the MP3 to stdout.
+ * @param path - Where the MP3 is written.
+ * @returns The ffmpeg arguments.
  * @throws {never} Never.
  */
-export function modelAudioArgs(objectUrl: string, spec: ModelAudioSpec, durationSeconds: number | null): string[] {
+export function modelAudioArgs(objectUrl: string, spec: ModelAudioSpec, durationSeconds: number | null, path: string): string[] {
   return [
-    "-v", "error", "-nostdin",
+    "-v", "error", "-nostdin", "-y",
     "-protocol_whitelist", protocolsFor("object"),
     "-i", objectUrl,
     "-map", "0:a:0", "-map_metadata", "-1",
-    ...(durationSeconds !== null && durationSeconds > 2 * MP3_ADDS_SECONDS ? ["-t", (durationSeconds - MP3_ADDS_SECONDS).toFixed(3)] : []),
-    "-ar", "44100", "-c:a", "libmp3lame", "-b:a", `${spec.kbps}k`, "-f", "mp3", "pipe:1",
+    ...(durationSeconds === null ? [] : ["-t", durationSeconds.toFixed(6)]),
+    "-ar", "44100", "-c:a", "libmp3lame", "-b:a", `${spec.kbps}k`, "-f", "mp3", path,
   ];
 }
 

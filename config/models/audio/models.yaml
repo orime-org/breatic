@@ -281,7 +281,7 @@ models:
     guide: "Starts from an existing recording: keeps its melody and re-renders it in a new style instead of composing a new piece."
     usage:
       strengths: "Makes a new rendition of an existing song in a different style. MiniMax says Cover pulls out the melodic skeleton, so the melody stays while the genre or arrangement changes, such as folk to metal or a symphony to synths. Lyrics are extracted from the source automatically by speech recognition."
-      limits: "Prompt required, 10-300 characters. Source audio 6 seconds to 6 minutes, as an MP3 of at most 50 MB; any other audio is made into one before it is sent."
+      limits: "Prompt required, 10-300 characters. Source audio 6 seconds to 6 minutes, as an MP3 of at most 50 MB."
       inputs:
         audio: "The song to cover: its melody is kept and its lyrics are extracted by speech recognition, while the new style comes from the prompt."
       prompt: "Describes the target cover style in 10-300 characters: genre, instruments, tempo and mood (MiniMax's example: Jazz, smooth, late night lounge, saxophone)."

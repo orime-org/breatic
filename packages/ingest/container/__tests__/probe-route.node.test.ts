@@ -136,18 +136,18 @@ describe("/probe", () => {
   }
 
   it.each([
-    ["an M4A cut to a model's whole limit", 15, ["sine=f=440:sample_rate=48000:d=15", "-ac", "2", "-c:a", "aac", "-movflags", "+faststart", "whole.m4a"]],
+    ["an M4A cut to a model's longest", 15, ["sine=f=440:sample_rate=48000:d=15", "-ac", "2", "-c:a", "aac", "-movflags", "+faststart", "whole.m4a"]],
+    ["an M4A cut to a model's shortest", 2, ["sine=f=440:sample_rate=48000:d=2", "-c:a", "aac", "-movflags", "+faststart", "short.m4a"]],
     ["one of many channels at a rate MP3 has none of", 3.3, ["sine=f=440:sample_rate=96000:d=3.3", "-af", "pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0", "-c:a", "aac", "-movflags", "+faststart", "many.m4a"]],
     ["a narrow recording", 2, ["sine=f=440:sample_rate=8000:d=2", "-c:a", "pcm_s16le", "narrow.wav"]],
-  ])("makes an MP3 of %s that plays no longer than it", async (_what, seconds, args) => {
+  ])("makes an MP3 of %s that plays exactly as long as it", async (_what, seconds, args) => {
     const answer = await readProbeAnswer(await probe(await objectUrl(tone(...args)), { modelAudio: { version: 1, kbps: 192 } }));
 
     const path = join(dir, "made.mp3");
     writeFileSync(path, answer.modelAudio!);
     const [codec, rate, duration] = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate:format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }).split(/[\n,]/);
     expect([codec, rate]).toEqual(["mp3", "44100"]);
-    expect(Number(duration)).toBeLessThanOrEqual(seconds);
-    expect(Number(duration)).toBeGreaterThan(seconds - 0.1);
+    expect(Number(duration)).toBeCloseTo(seconds, 3);
   });
 
   it("makes no MP3 of a file that holds no sound", async () => {
