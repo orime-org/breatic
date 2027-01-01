@@ -524,9 +524,9 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
    * Rechecks the current gate and publishes one complete atomic edit.
    * @throws {Error} When the changed snapshot fails its tool schema.
    * @param next - The complete next snapshot or sequence.
-   * @param undo - True for the user's own edit, an undo step; false for one the panel makes by itself; a prompt field's
-   *   focus for a keystroke, which joins the step the previous keystroke of that focus landed in while it is still on top,
-   *   as a held arrow-key nudge does (`use-keyboard-nudge.ts`).
+   * @param undo - True for the user's own edit, an undo step; false for how the tool opens and what the panel writes by
+   *   itself; a prompt field's focus for a keystroke, which joins the step the previous keystroke of that focus landed in
+   *   while it is still on top, as a held arrow-key nudge does (`use-keyboard-nudge.ts`).
    * @returns Whether the current authoritative revision accepted the edit.
    */
   const change = React.useCallback((next: VideoToolDraft, undo: boolean | symbol = true): boolean => {
