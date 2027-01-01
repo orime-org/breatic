@@ -95,6 +95,18 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
 }
 
 /**
+ * Takes the page's caret out of the text being edited as a modal opens over it. Safari keeps it there when focus goes
+ * to a button or a panel, and goes on typing at it under the modal; `@tiptap/core`'s `blur` command clears it for the
+ * same reason. The editor draws its own selection again once focus returns to it.
+ */
+export function leaveTextUnderModal(): void {
+  const selection = document.getSelection();
+  const at = selection?.anchorNode;
+  const element = at instanceof Element ? at : at?.parentElement;
+  if (element?.closest('[contenteditable="true"]')) selection?.removeAllRanges();
+}
+
+/**
  * Whether focus has moved on to another element, rather than going down with a closing overlay to the body.
  * @returns True when something other than the body holds focus.
  */

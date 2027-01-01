@@ -10,7 +10,7 @@ import {
   OVERLAY_CONTENT_CLASS,
 } from '@web/components/ui/dialog';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { leaveTextUnderModal, useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -64,6 +64,10 @@ const AlertDialogContent = React.forwardRef<
               className,
             )}
             {...props}
+            onOpenAutoFocus={(event) => {
+              leaveTextUnderModal();
+              props.onOpenAutoFocus?.(event);
+            }}
             onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
           />
         </DirectionRegion>

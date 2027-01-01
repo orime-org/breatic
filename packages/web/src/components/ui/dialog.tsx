@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { leaveTextUnderModal, useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -157,6 +157,7 @@ const DialogContent = React.forwardRef<
           props.onOpenAutoFocus?.(e);
           if (e.defaultPrevented) return;
           e.preventDefault();
+          leaveTextUnderModal();
           (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
         }}
         // The overlay's scrollbar rail sits outside the content and so
