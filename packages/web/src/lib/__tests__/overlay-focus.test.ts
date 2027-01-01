@@ -42,6 +42,17 @@ describe('useReturnFocus', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('leaves the close focus to the dialog under it when there is nothing to give focus back to', () => {
+    // A button in a popover, gone with it before the prompt it led to closes.
+    const opener = document.body.appendChild(document.createElement('button'));
+    opener.focus();
+    const { result } = renderHook(() => useReturnFocus(true));
+    opener.remove();
+    const closing = new Event('focusScope.autoFocusOnUnmount', { cancelable: true });
+    result.current(closing);
+    expect(closing.defaultPrevented).toBe(false);
+  });
+
   it('remembers the opener while one overlay hands over to the next, and gives focus back after the last', () => {
     const opener = document.body.appendChild(document.createElement('input'));
     const inNext = document.body.appendChild(document.createElement('button'));

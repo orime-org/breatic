@@ -78,11 +78,8 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
   }
 
   return React.useCallback((event: Event): void => {
-    // Radix's own handler runs after this one and only while the event is not
-    // already prevented, so preventing it here is what keeps it from focusing
-    // the trigger it does not have.
-    event.preventDefault();
     if (focusMovedOn()) {
+      event.preventDefault();
       leftElsewhere.current = !showing.current;
       return;
     }
@@ -94,6 +91,9 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
     // overlay was up; on the page itself the body is then where focus was headed anyway.
     if (!formToCome.current && target?.isConnected) target.focus();
     else if (overlay?.isConnected) (overlay.querySelector<HTMLElement>(TEXT_BOX) ?? overlay).focus();
+    // Focus landed: Radix has nothing left to do. With neither left on the page (a button in a popover that closed
+    // behind the prompt it led to), a dialog still open under this one takes it, in `useModalCloseFocus`.
+    if (focusMovedOn()) event.preventDefault();
   }, []);
 }
 
