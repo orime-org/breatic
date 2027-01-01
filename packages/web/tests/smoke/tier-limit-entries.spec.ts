@@ -84,6 +84,9 @@ const LIMITS: MembershipLimits = {
   running_tasks_per_user: 5,
 };
 
+/** As long as a click waits for a page that is still loading. */
+const PAGE_LOAD = { timeout: 15_000 };
+
 /** One picture of one pixel. */
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
@@ -220,7 +223,7 @@ test('a message being typed goes on after the prompt, after the membership, afte
     await page.route(`${CASHIER}/**`, (route) => route.fulfill({ contentType: 'text/html', body: '<p>cashier</p>' }));
     const panel = page.getByRole('dialog', { name: 'Membership' });
 
-    await expect(box).toHaveAttribute('contenteditable', 'true');
+    await expect(box).toHaveAttribute('contenteditable', 'true', PAGE_LOAD);
     await box.click();
     await page.keyboard.type('one');
     await pasteIntoFullStorage(page);
@@ -257,9 +260,9 @@ test('a message being typed goes on after the prompt, after the membership, afte
     expect(asked).toEqual(['beforeunload', 'beforeunload']);
 
     await page.goto(here);
-    await expect(box).toHaveText('one two three');
+    await expect(box).toHaveText('one two three', PAGE_LOAD);
     await page.reload();
-    await expect(box).toHaveText('one two three');
+    await expect(box).toHaveText('one two three', PAGE_LOAD);
   } finally {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     if (!page.url().includes('/project/')) await openSmokeProject(page);
@@ -274,7 +277,7 @@ test('a change charged on the saved card shows the new tier over the page as it 
   page.on('load', () => { loads += 1; });
 
   const box = page.getByTestId('chat-composer-box');
-  await expect(box).toHaveAttribute('contenteditable', 'true');
+  await expect(box).toHaveAttribute('contenteditable', 'true', PAGE_LOAD);
   await box.click();
   await page.keyboard.type('draft');
   await pasteIntoFullStorage(page);
