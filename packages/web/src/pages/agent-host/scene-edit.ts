@@ -26,7 +26,7 @@ import { LIGHT_LABEL } from '@web/spaces/three-d/SceneDirectorPanel';
 const THINGS = ['box', 'figure', 'model', 'camera', 'directional_light', 'point_light', 'spot_light'] as const;
 type Thing = (typeof THINGS)[number];
 
-const color = z.string().regex(/^#[0-9a-f]{6}$/iu, 'write a colour as #rrggbb');
+const color = z.string().toLowerCase().regex(/^#[0-9a-f]{6}$/u, 'write a colour as #rrggbb');
 const stored = SceneObjectValuesSchema.shape;
 
 /** What an object is set to beyond its name and place; which kind takes which is in {@link TAKEN_BY}. */
@@ -90,9 +90,9 @@ export const SCENE_CHANGES_DESCRIPTION =
   '- {do:"add", what, as?, name?, position?, …}: `what` is "box" (1 m on each side, its origin in the middle of its underside), "figure" (a person 1.7 m tall with joints, standing at its origin, facing +Z), "model" (with `model`, an address read_scene lists under `models`), "camera", "directional_light", "point_light" or "spot_light". ' +
   '`as` is a name of your choice that later changes of the same call use as its id.\n' +
   '- {do:"set", id, name?, position?, …}: changes what you give and leaves the rest.\n' +
-  '  Both take, by kind: rotation (all but point lights); scale, one number or [x,y,z] (box, figure, model); lookAt, a point to turn to, in place of rotation (camera, directional and spot lights, which face -Z when not turned); ' +
+  '  Both take, by kind: rotation (all but point lights); scale, one number or [x,y,z] (box, figure, model); lookAt, a point to turn to, in place of rotation (camera, directional and spot lights, which face -Z at rotation [0,0,0] and, when added with neither, the point [0,0,0]); ' +
   'focalLength in mm, frame such as "16:9" or "Free" with freeRatio (camera); color, intensity (directional up to 20, point and spot up to 400), castShadow (lights); angle, half the cone (spot light).\n' +
-  '- {do:"duplicate", id, as?}: a copy a metre beside it.\n' +
+  '- {do:"duplicate", id, as?}: a copy, 1 m from it along X and along Z.\n' +
   '- {do:"delete", ids}.\n' +
   '- {do:"pose", id, preset?, joints?, hips?, reset?}: `preset` ("stand", "sit", "lie", "walk", "wave") poses a whole person; `joints` turns single joints, {"<joint>": [x,y,z]}, by the keys read_scene gives, from how they are at rest; for a person, rest is standing with the arms straight out, facing +Z, left hand on +X. `hips` moves the hips, in hip heights. `reset` starts from rest.\n' +
   '- {do:"look", id, part, …}: how one part looks, by the key read_scene gives (a box has part "0"): color, roughness, metalness, opacity, transmission (0 to 1), emissive, emissiveIntensity (0 to 10), map (the address of a picture in Breatic, or "none"), mapRepeat and mapOffset [x,y], mapRotation. null puts back what the model has.\n' +
@@ -136,19 +136,25 @@ const PLACES: Readonly<Record<Thing, SceneVector>> = {
   box: [0, 0, 0], figure: [0, 0, 0], model: [0, 0, 0], camera: [0, 1.5, 5], directional_light: [2, 4, 3], point_light: [2, 4, 3], spot_light: [2, 4, 3],
 };
 
+/** What each thing but a model of the Space's own is, in the scene. */
+const MODEL_OF: Readonly<Record<Exclude<Thing, 'model'>, SceneModel>> = {
+  box: { kind: 'builtin', id: 'box' }, figure: { kind: 'builtin', id: 'figure' }, camera: { kind: 'camera' },
+  directional_light: { kind: 'light', type: 'directional' }, point_light: { kind: 'light', type: 'point' }, spot_light: { kind: 'light', type: 'spot' },
+};
+
 /**
  * Refuse settings an object of a kind does not have.
- * @param thing - Its kind.
+ * @param model - Its model.
  * @param given - The settings.
  * @throws {ToolRefusal} When there is one, or a light is set brighter than its kind goes.
  */
-function checkSettings(thing: Thing, given: Settings): void {
+function checkSettings(model: SceneModel, given: Settings): void {
+  const thing = thingOf(model);
   for (const key of Object.keys(TAKEN_BY) as Setting[]) {
     if (given[key] !== undefined && !TAKEN_BY[key].includes(thing)) throw new ToolRefusal(`${key} is not for a ${thing}, only for ${TAKEN_BY[key].join(', ')}`);
   }
   if (given.rotation !== undefined && given.lookAt !== undefined) throw new ToolRefusal('give rotation or lookAt, not both');
-  const type = thing.endsWith('_light') ? thing.slice(0, -'_light'.length) as keyof typeof SCENE_LIGHT_INTENSITY : undefined;
-  if (type !== undefined && (given.intensity ?? 0) > SCENE_LIGHT_INTENSITY[type].max) throw new ToolRefusal(`the intensity of a ${thing} goes up to ${SCENE_LIGHT_INTENSITY[type].max}`);
+  if (model.kind === 'light' && (given.intensity ?? 0) > SCENE_LIGHT_INTENSITY[model.type].max) throw new ToolRefusal(`the intensity of a ${thing} goes up to ${SCENE_LIGHT_INTENSITY[model.type].max}`);
 }
 
 /** Works out one call's changes, in order. */
@@ -199,7 +205,7 @@ class ScenePlanner {
       }
       case 'ambient': {
         const { color: ambientColor, intensity: ambientIntensity } = asked;
-        return () => [{ type: 'environment', set: { ...(ambientColor !== undefined && { ambientColor: ambientColor.toLowerCase() }), ...(ambientIntensity !== undefined && { ambientIntensity }) } }];
+        return () => [{ type: 'environment', set: { ...(ambientColor !== undefined && { ambientColor }), ...(ambientIntensity !== undefined && { ambientIntensity }) } }];
       }
     }
   }
@@ -273,12 +279,11 @@ class ScenePlanner {
    */
   private add(asked: Extract<SceneChange, { do: 'add' }>, at: number): SceneCommandStep {
     const { what, as: called, model: address, name, position = PLACES[what], scale, focalLength, frame, freeRatio, color: lit, intensity, castShadow, angle } = asked;
-    checkSettings(what, asked);
     if ((what === 'model') !== (address !== undefined)) throw new ToolRefusal('`model` goes with what: "model", and only with it');
     const own = address === undefined ? undefined : this.deps.models.get(address);
-    if (address !== undefined && own === undefined) throw new ToolRefusal(`${address} is not a model of this Space; read_scene lists the ones it has, and import_model brings one in`);
-    const model: SceneModel = own?.model
-      ?? (what === 'box' || what === 'figure' ? { kind: 'builtin', id: what } : what === 'camera' ? { kind: 'camera' } : { kind: 'light', type: what.slice(0, -'_light'.length) as keyof typeof SCENE_LIGHT_INTENSITY });
+    const model = what === 'model' ? own?.model : MODEL_OF[what];
+    if (model === undefined) throw new ToolRefusal(`${address} is not a model of this Space; read_scene lists the ones it has, and import_model brings one in`);
+    checkSettings(model, asked);
     const made = this.make(called, at, model);
     // Something that faces a way and is told none faces the middle of the scene.
     const aimed = { ...asked, ...(asked.rotation === undefined && asked.lookAt === undefined && (AIMED as readonly Thing[]).includes(what) && { lookAt: [0, 0, 0] as SceneVector }) };
@@ -288,7 +293,7 @@ class ScenePlanner {
       if (model.kind === 'light') {
         const number = nextDirectorNumber(objects, 'light');
         object = { ...base, number, name: name ?? t('spaces.threeD.director.lightName', { type: t(`spaces.threeD.director.${LIGHT_LABEL[model.type]}`), n: number }),
-          color: lit?.toLowerCase() ?? SCENE_LIGHT_COLOR_DEFAULT, intensity: intensity ?? SCENE_LIGHT_INTENSITY[model.type].initial, castShadow: castShadow ?? true, ...(angle !== undefined && { angle }) };
+          color: lit ?? SCENE_LIGHT_COLOR_DEFAULT, intensity: intensity ?? SCENE_LIGHT_INTENSITY[model.type].initial, castShadow: castShadow ?? true, ...(angle !== undefined && { angle }) };
       } else if (model.kind === 'camera') {
         const number = nextDirectorNumber(objects, 'camera');
         object = { ...base, number, name: name ?? t('spaces.threeD.director.cameraName', { n: number }),
@@ -308,11 +313,11 @@ class ScenePlanner {
    */
   private set(asked: Extract<SceneChange, { do: 'set' }>): SceneCommandStep {
     const object = this.idOf(asked.id);
-    checkSettings(thingOf(this.things.get(object)!), asked);
-    const { do: _do, id: _id, rotation: _rotation, lookAt: _lookAt, scale, color: lit, ...kept } = asked;
+    checkSettings(this.things.get(object)!, asked);
+    const { do: _do, id: _id, rotation: _rotation, lookAt: _lookAt, scale, ...kept } = asked;
     return ({ objects }) => {
       const rotation = this.turn(asked, asked.position ?? objects.find((one) => one.id === object)?.position ?? [0, 0, 0]);
-      return [{ type: 'patch', patches: [{ id: object, ...kept, ...(rotation !== undefined && { rotation }), ...(scale !== undefined && { scale: triple(scale) }), ...(lit !== undefined && { color: lit.toLowerCase() }) }] }];
+      return [{ type: 'patch', patches: [{ id: object, ...kept, ...(rotation !== undefined && { rotation }), ...(scale !== undefined && { scale: triple(scale) }) }] }];
     };
   }
 
@@ -345,7 +350,7 @@ class ScenePlanner {
    * @throws {ToolRefusal} When there is no such part, or it cannot show the picture.
    */
   private async look(asked: Extract<SceneChange, { do: 'look' }>): Promise<SceneCommandStep> {
-    const { do: _do, id: ref, part, map, color: tint, emissive, ...rest } = asked;
+    const { do: _do, id: ref, part, map, ...rest } = asked;
     const object = this.idOf(ref);
     const { parts, ownBytes, clampBytes } = await this.factsOf(object);
     if (!parts.some(({ key }) => key === part)) throw new ToolRefusal(`it has no part ${part}; its parts are ${parts.map(({ key, name }) => (name === null ? key : `${key} (${name})`)).join(', ')}`);
@@ -365,7 +370,7 @@ class ScenePlanner {
           : 'the size of another picture on the object could not be read, so what it may still take is unknown');
       }
     }
-    const set = Object.fromEntries(Object.entries({ ...rest, map: picture, color: tint?.toLowerCase() ?? tint, emissive: emissive?.toLowerCase() ?? emissive }).filter(([, value]) => value !== undefined)) as SceneLookSet;
+    const set = Object.fromEntries(Object.entries({ ...rest, map: picture }).filter(([, value]) => value !== undefined)) as SceneLookSet;
     this.looks.set(object, { ...before, [part]: Object.fromEntries(Object.entries({ ...before[part], ...set }).filter(([, value]) => value !== null)) });
     return () => [{ type: 'look', id: object, part, set }];
   }

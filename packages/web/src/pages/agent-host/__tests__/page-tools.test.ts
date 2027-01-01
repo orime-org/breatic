@@ -515,6 +515,35 @@ describe('undo_last_step', () => {
     expect(nodesNow().map((node) => node.name)).toEqual(['My sky']);
   });
 
+  it('leaves what somebody has locked since, itself or the group around it, and says which', async () => {
+    const [one, other] = [agent(), agent()];
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    const id = seed();
+    await rename(one, id, 'A1');
+    dataOf(peer, id).set('locked', true);
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(nodesNow()[0]!.name).toBe('A1');
+    dataOf(peer, id).delete('locked');
+
+    await propose(other, [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    const group = nodesNow().find((node) => node.id === two.parentId)!;
+    const [inGroup, groupAt] = [two.position, group.position] as { x: number; y: number }[];
+    const move = (x: number): ReturnType<typeof callAgentTool> =>
+      call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: two.id, position: { x, y: groupAt!.y + inGroup!.y } }] });
+    // Moved inside the group, then taken out of it.
+    for (const x of [groupAt!.x + inGroup!.x + 4, 9000]) {
+      expect((await move(x)).error).toBeUndefined();
+      expect(nodesNow().find((node) => node.id === two.id)!.parentId).toBe(x === 9000 ? undefined : group.id);
+      dataOf(peer, group.id as string).set('locked', true);
+      const left = nodesNow();
+      const refused = await call(one, 'undo_last_step', {});
+      expect(refused.error).toBe(true);
+      expect(nodesNow()).toEqual(left);
+      dataOf(peer, group.id as string).delete('locked');
+    }
+  });
+
   /** An editor a collaborator has open on the document. */
   function editorAs(peer: Y.Doc): ReturnType<typeof buildDocumentEditor> {
     const editor = buildDocumentEditor({ fragment: documentBodyFragment(peer) });
@@ -674,6 +703,14 @@ describe('the other tools of the page', () => {
     expect(await call(agent(), 'create_space', { type: 'timeline', name: 'x' })).toEqual({ text: expect.stringContaining('do not fit') as string, error: true });
     expect(PAGE_LENT_TOOLS.map((tool) => [tool.name, (tool.inputSchema as { type?: string }).type])).toEqual(
       ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'read_scene', 'edit_scene', 'import_model', 'view_scene', 'undo_last_step'].map((name) => [name, 'object']));
+  });
+});
+
+describe('the schemas a program is sent', () => {
+  it('say what a list of a set length holds in words every program reads', () => {
+    for (const { name, inputSchema } of PAGE_LENT_TOOLS) expect(JSON.stringify(inputSchema), name).not.toContain('prefixItems');
+    const { properties } = PAGE_LENT_TOOLS.find(({ name }) => name === 'view_scene')!.inputSchema as { properties: { position: object } };
+    expect(properties.position).toMatchObject({ type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 });
   });
 });
 

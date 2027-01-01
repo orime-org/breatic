@@ -7,7 +7,7 @@ import { newId, t, type DesktopAgentHost } from '@breatic/shared';
 import type { z } from 'zod';
 
 import type { localAgentApi } from '@web/data/api/local-agent';
-import type { UploadFailure } from '@web/data/upload/media-upload';
+import { uploadMedia, UploadFailedError, type UploadFailure } from '@web/data/upload/media-upload';
 import { docName } from '@web/data/yjs/manager';
 import { readSpaces, type ProjectSpace } from '@web/data/yjs/project-meta';
 import type { AgentHand } from '@web/pages/agent-host/land-on-canvas';
@@ -118,4 +118,20 @@ export async function folderFile({ host, runId }: PageToolDeps, path: string): P
  */
 export function uploadRefusal({ reason, serverMessage }: Pick<UploadFailure, 'reason' | 'serverMessage'>, filename: string): ToolRefusal {
   return new ToolRefusal(serverMessage ?? t(uploadFailureMessageKey(reason), { filename })); // direction:allow a program reads it, not a screen
+}
+
+/**
+ * Put a file in the Project, in no Space yet.
+ * @param projectId - The Project.
+ * @param file - The file.
+ * @param signal - Stops it.
+ * @param spaceId - The Space it was made in, when it was made in one.
+ * @returns The address it is stored under.
+ * @throws {ToolRefusal} When it did not go up; says why.
+ */
+export async function storeFile(projectId: string, file: File, signal: AbortSignal, spaceId?: string): Promise<string> {
+  const stored = await uploadMedia(file, { projectId, ...(spaceId !== undefined && { spaceId }), derived: true }, undefined, signal).catch((err: unknown) => {
+    throw err instanceof UploadFailedError ? uploadRefusal(err, file.name) : err;
+  });
+  return stored.fileUrl;
 }

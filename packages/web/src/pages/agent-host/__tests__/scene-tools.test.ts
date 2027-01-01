@@ -23,10 +23,10 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
 // jsdom never decodes the format probe images.
 vi.mock('@web/spaces/three-d/model-texture-format', () => ({ detectTextureFormatSupport: async () => ({ webp: true, avif: true }) }));
 
-const { drawScene, runModelScript, prepareSceneModel, runMediaUpload } = vi.hoisted(() => ({ drawScene: vi.fn(), runModelScript: vi.fn(), prepareSceneModel: vi.fn(), runMediaUpload: vi.fn() }));
+const { drawScene, runModelScript, prepareSceneModel, runMediaUpload, uploadMedia } = vi.hoisted(() => ({ drawScene: vi.fn(), runModelScript: vi.fn(), prepareSceneModel: vi.fn(), runMediaUpload: vi.fn(), uploadMedia: vi.fn() }));
 vi.mock('@web/pages/agent-host/model-script', () => ({ runModelScript }));
 vi.mock('@web/spaces/three-d/model-import-preparation', () => ({ prepareSceneModel }));
-vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({ ...(await importOriginal<object>()), runMediaUpload }));
+vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({ ...(await importOriginal<object>()), runMediaUpload, uploadMedia }));
 vi.mock('@web/pages/agent-host/scene-view', () => ({ drawScene }));
 
 import { canvasApi } from '@web/data/api/canvas';
@@ -34,14 +34,15 @@ import { ApiException } from '@web/data/api/types';
 import * as sceneApi from '@web/data/api/scene';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
-import { applySceneCommand, readSceneDocument, type SceneCommand } from '@web/data/yjs/scene-document';
-import type { MediaUploadDeps } from '@web/data/upload/media-upload';
+import { applySceneCommand, createSceneHistory, readSceneDocument, type SceneCommand } from '@web/data/yjs/scene-document';
+import * as spaceWrite from '@web/data/yjs/space-write';
+import { assetsApi } from '@web/data/api/assets';
+import { UploadFailedError, type MediaUploadDeps } from '@web/data/upload/media-upload';
 import type { PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { callAgentTool } from '@web/pages/agent-host/page-tools';
 import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { IMPORT_LIMITS } from '@web/spaces/three-d/__tests__/scene-import-fixtures';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
-import * as derivedImages from '@web/spaces/canvas/upload-derived-image';
 import * as pictureSizes from '@web/spaces/three-d/look-picture-size';
 
 const PID = 'p1';
@@ -253,6 +254,12 @@ describe('read_scene', () => {
     expect(read.objects[1]).not.toHaveProperty('scale');
   });
 
+  it('gives the scale of something very small, which a model made in millimetres is', async () => {
+    await edit(agent(), { do: 'add', what: 'box', name: 'B', scale: [0.0004, 0.00123456, 1234.5678] });
+    const read = JSON.parse((await call(agent(), 'read_scene', {})).text) as { objects: object[] };
+    expect(read.objects[0]).toMatchObject({ scale: [0.0004, 0.001235, 1235] });
+  });
+
   it('gives an object asked for by id its size where it stands and its parts', async () => {
     await edit(agent(), { do: 'add', what: 'box', name: 'B', position: [1, 1, 0], scale: [2, 2, 2] }, { do: 'add', what: 'box', name: 'Other' });
     const { id } = byName().B!;
@@ -288,7 +295,7 @@ describe('view_scene', () => {
 
   it('looks through a camera or from a point, and keeps the picture for the canvas when asked', async () => {
     drawScene.mockResolvedValue({ pictures: [png('hi'), png('large')], missing: [] });
-    const upload = vi.spyOn(derivedImages, 'uploadDerivedImage').mockResolvedValue('https://cdn.example/shot.png');
+    uploadMedia.mockReset().mockResolvedValue({ fileUrl: 'https://cdn.example/shot.png' });
     await edit(agent(), { do: 'add', what: 'camera', name: 'Front' }, { do: 'add', what: 'box', name: 'B' });
     const { Front, B } = byName();
     openScene.mockReset();
@@ -296,12 +303,22 @@ describe('view_scene', () => {
     expect(kept.text).toContain('https://cdn.example/shot.png');
     expect(kept.png).toBe('aGk=');
     expect(drawScene).toHaveBeenLastCalledWith(expect.anything(), { camera: expect.objectContaining({ id: Front!.id }) }, [1024, 2048], CONTROLS, expect.any(AbortSignal));
-    expect(upload).toHaveBeenCalledWith(expect.objectContaining({ type: 'image/png', size: 5 }), { projectId: PID, spaceId: SCENE });
+    expect(uploadMedia).toHaveBeenCalledWith(expect.objectContaining({ type: 'image/png', size: 5 }), { projectId: PID, spaceId: SCENE, derived: true }, undefined, expect.any(AbortSignal));
     expect(openScene).toHaveBeenCalledWith(NAME, true);
     await call(agent(), 'view_scene', { position: [0, 1, 5], target: [0, 1, 0] });
     expect(drawScene).toHaveBeenLastCalledWith(expect.anything(), { view: { position: [0, 1, 5], target: [0, 1, 0] } }, [1024], CONTROLS, expect.any(AbortSignal));
     expect(await call(agent(), 'view_scene', { camera_id: B!.id })).toMatchObject({ error: true, text: expect.stringContaining(Front!.id) as string });
     expect(await call(agent(), 'view_scene', { position: [0, 1, 5] })).toMatchObject({ error: true });
+  });
+
+  it('says why a picture to keep was not kept, and stops keeping it when the run is stopped', async () => {
+    drawScene.mockResolvedValue({ pictures: [png('hi'), png('large')], missing: [] });
+    uploadMedia.mockReset().mockRejectedValueOnce(new UploadFailedError('upload', 'The storage is full.'));
+    expect(await call(agent(), 'view_scene', { keep: true })).toEqual({ error: true, text: 'The storage is full.' });
+    const stop = new AbortController();
+    uploadMedia.mockResolvedValueOnce({ fileUrl: 'https://cdn.example/shot.png' });
+    await callAgentTool(agent(), 'view_scene', { space_id: SCENE, keep: true }, stop.signal);
+    expect(uploadMedia.mock.lastCall?.[3]).toBe(stop.signal);
   });
 });
 
@@ -317,8 +334,9 @@ describe('import_model', () => {
   beforeEach(() => {
     dispose.mockReset();
     prepareSceneModel.mockReset().mockImplementation(async ([{ file }]: { file: File }[]) => ({ file, bounds: { center: [0, 0.5, 0], min: [-0.25, 0, -0.25] }, warnings: [], dispose }));
-    runMediaUpload.mockReset().mockImplementation(async (_file: File, _where: unknown, sinks: MediaUploadDeps) => {
-      sinks.onAnswered?.('t1');
+    vi.spyOn(assetsApi, 'requestUploadTicket').mockResolvedValue({ taskId: 't1' } as never);
+    runMediaUpload.mockReset().mockImplementation(async (_file: File, _where: unknown, sinks: MediaUploadDeps, signal: AbortSignal) => {
+      await sinks.requestTicket({} as never, signal);
       // The server finishes the file by itself: the call ends before the row holds the model.
       sinks.onRegistering?.();
     });
@@ -381,13 +399,46 @@ describe('import_model', () => {
     expect(await call(holding(new File([''], 'a.glb')), 'import_model', { path: '../b.glb' })).toMatchObject({ error: true });
     expect(runMediaUpload).not.toHaveBeenCalled();
     runMediaUpload.mockImplementationOnce(async (_file: File, _where: unknown, sinks: MediaUploadDeps) => {
-      sinks.onAnswered?.('t9');
       sinks.onFailure({ reason: 'transfer', taskId: 't9' });
     });
     const failed = vi.spyOn(sceneApi, 'reportSpaceTaskFailure').mockResolvedValue(undefined);
     expect(await call(holding(new File([''], 'a.glb')), 'import_model', { path: 'a.glb' })).toMatchObject({ error: true });
     // Its row would wait for its budget otherwise, telling every member it is still coming.
     expect(failed).toHaveBeenCalledWith(PID, SCENE, 't9');
+  });
+
+  it('ends its row when the run is stopped while the server is opening the upload', async () => {
+    const stop = new AbortController();
+    const failed = vi.spyOn(sceneApi, 'reportSpaceTaskFailure').mockResolvedValue(undefined);
+    // The server has opened the row by the time its answer is on the way.
+    vi.spyOn(assetsApi, 'requestUploadTicket').mockImplementation(async (_params, signal) => {
+      stop.abort(new Error('stopped'));
+      signal?.throwIfAborted();
+      return { taskId: 't7' } as never;
+    });
+    runMediaUpload.mockImplementationOnce(async (_file: File, _where: unknown, sinks: MediaUploadDeps, signal: AbortSignal) => {
+      await sinks.requestTicket({} as never, signal).catch(() => undefined);
+      signal.throwIfAborted();
+    });
+    await expect(callAgentTool(holding(new File(['glb'], 'a.glb')), 'import_model', { space_id: SCENE, path: 'a.glb' }, stop.signal)).rejects.toThrow('stopped');
+    expect(failed).toHaveBeenCalledWith(PID, SCENE, 't7');
+  });
+
+  it('takes one model of a file that holds several, naming the ones there are', async () => {
+    const info = { entries: ['a/chair.gltf', 'b/lamp.glb'], paths: [], missing: [] };
+    prepareSceneModel.mockRejectedValueOnce(new ModelImportError('entry', 'Choose a model entry', { detail: '', info }));
+    const several = await call(holding(new File([''], 'set.zip')), 'import_model', { path: 'set.zip' });
+    expect(several.error).toBe(true);
+    for (const word of ['entry', ...info.entries]) expect(several.text).toContain(word);
+    await call(holding(new File([''], 'set.zip')), 'import_model', { path: 'set.zip', entry: 'b/lamp.glb' });
+    expect(prepareSceneModel.mock.lastCall?.[1]).toBe('b/lamp.glb');
+  });
+
+  it('works on no model for a Space that has no room for one', async () => {
+    vi.spyOn(spaceWrite, 'checkAdd').mockReturnValue({ ok: false, reason: 'full' } as never);
+    expect(await call(holding(new File([''], 'a.js')), 'import_model', { path: 'a.js' })).toEqual({ error: true, text: expect.stringContaining('no room') as string });
+    expect(runModelScript).not.toHaveBeenCalled();
+    expect(runMediaUpload).not.toHaveBeenCalled();
   });
 });
 
@@ -404,6 +455,11 @@ describe('propose_scene_generation', () => {
     expect(answer).toEqual({ text: 'It is generating.', shown: { landed: { spaceId: SCENE, generating: [{ index: 0, estimate: { credits: 12, bound: 'exact' } }] } } });
     await call(passed({ mode: 'i23d', prompt: null, images: [{ assetId: 'a1', url: 'https://cdn.example/a.png' }] }), 'propose_scene_generation', { mode: 'i23d' });
     expect(submit.mock.lastCall?.[2]).toEqual({ mode: 'i23d', model: 'maker', params: { quality: 'low' }, origin: 'agent', image_asset_ids: ['a1'] });
+  });
+
+  it('shows no cost for one on the Studio payer\'s own key', async () => {
+    vi.spyOn(sceneApi, 'submitSceneGeneration').mockResolvedValue({ task_id: 'k', row_id: 't3', status: 'pending' });
+    expect((await call(passed({ onPayerKey: true }), 'propose_scene_generation', { mode: 't23d' })).shown).toEqual({ landed: { spaceId: SCENE, generating: [] } });
   });
 
   it('says why it is not generating, and generates in no Space that is not 3D', async () => {
@@ -454,6 +510,78 @@ describe('undo_last_step in a 3D Space', () => {
     const before = readSceneDocument(getDoc(NAME)).objects;
     expect((await undo(one)).error).toBe(true);
     expect(readSceneDocument(getDoc(NAME)).objects).toEqual(before);
+  });
+
+  it('moves and recolours nothing somebody has locked since, and says which', async () => {
+    for (const change of [{ do: 'set', position: [1, 0, 0] }, { do: 'look', part: '0', color: '#ff0000' }]) {
+      const one = agent();
+      const name = newId();
+      await edit(agent(), { do: 'add', what: 'box', name });
+      const { id } = byName()[name]!;
+      await edit(one, { ...change, id });
+      peer({ type: 'lock', ids: [id], locked: true });
+      const before = readSceneDocument(getDoc(NAME)).objects;
+      expect(await undo(one)).toEqual({ text: expect.stringContaining(id) as string, error: true });
+      expect(readSceneDocument(getDoc(NAME)).objects).toEqual(before);
+    }
+  });
+
+  it('takes back what somebody locked and unlocked again', async () => {
+    const one = agent();
+    await edit(one, { do: 'add', what: 'box', name: 'A' });
+    const { id } = byName().A!;
+    await edit(one, { do: 'set', id, position: [1, 0, 0] });
+    const member = memberPage();
+    for (const locked of [true, false]) member.write({ type: 'lock', ids: [id], locked });
+    expect((await undo(one)).error).toBeUndefined();
+    expect(byName().A).toMatchObject({ position: [0, 0, 0] });
+    expect((await undo(one)).error).toBeUndefined();
+    expect(byName()).toEqual({});
+  });
+
+  /** The scene as another member's page has it, with an undo history of its own. */
+  function memberPage(): { write: (command: SceneCommand) => void; undo: () => void } {
+    const [here, there] = [getDoc(NAME), new Y.Doc()];
+    Y.applyUpdate(there, Y.encodeStateAsUpdate(here));
+    there.on('update', (update: Uint8Array, origin: unknown) => { if (origin !== here) Y.applyUpdate(here, update, there); });
+    here.on('update', (update: Uint8Array, origin: unknown) => { if (origin !== there) Y.applyUpdate(there, update, here); });
+    const history = createSceneHistory(there, PEER);
+    return {
+      write: (command) => { expect(applySceneCommand(there, command, PEER, true, NAME, { maxLights: 9 }).ok).toBe(true); history.stopCapturing(); },
+      undo: () => { history.undo(); },
+    };
+  }
+
+  it.each<[string, object[]]>([
+    ['added', [{ do: 'add', what: 'box', name: 'A' }, { do: 'add', what: 'box', name: 'B' }]],
+    ['moved', [{ do: 'set', position: [5, 0, 0] }, { do: 'set', position: [5, 0, 0] }]],
+  ])('takes back no part of what it %s once somebody removed one and brought it back, which undoing cannot reach', async (_what, changes) => {
+    const one = agent();
+    if ('position' in changes[0]!) {
+      await edit(agent(), { do: 'add', what: 'box', name: 'A' }, { do: 'add', what: 'box', name: 'B' });
+      const { A, B } = byName();
+      await edit(one, { ...changes[0], id: A!.id }, { ...changes[1], id: B!.id });
+    } else await edit(one, ...changes);
+    const { id } = byName().A!;
+    const member = memberPage();
+    member.write({ type: 'delete', ids: [id] });
+    member.undo();
+    const before = byName();
+    expect(Object.keys(before).sort()).toEqual(['A', 'B']);
+    expect(await undo(one)).toEqual({ text: expect.stringContaining(id) as string, error: true });
+    expect(byName()).toEqual(before);
+  });
+
+  it('takes back a change to what it removed itself and brought back', async () => {
+    const one = agent();
+    await edit(agent(), { do: 'add', what: 'box', name: 'A' }, { do: 'look', id: 'change 1', part: '0', color: '#123456' });
+    const { id } = byName().A!;
+    const before = byName().A;
+    await edit(one, { do: 'set', id, position: [1, 0, 0] }, { do: 'look', id, part: '0', color: null, opacity: 0.5 });
+    await edit(one, { do: 'set', id, position: [2, 0, 0] });
+    await edit(one, { do: 'delete', ids: [id] });
+    for (let step = 0; step < 3; step++) expect((await undo(one)).error).toBeUndefined();
+    expect(byName().A).toEqual(before);
   });
 
   it('brings any scene back to how it was before the call', async () => {

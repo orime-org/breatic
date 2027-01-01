@@ -14,15 +14,15 @@ import { hashFile } from '@web/data/upload/hash';
 import { runMediaUpload, type UploadFailure } from '@web/data/upload/media-upload';
 import { docName } from '@web/data/yjs/manager';
 import { applySceneCommands, readSceneDocument, type SceneDocumentSnapshot } from '@web/data/yjs/scene-document';
+import { checkAdd } from '@web/data/yjs/space-write';
 import { AGENT_SCENE_ORIGIN, asAgentStep } from '@web/pages/agent-host/agent-steps';
-import { assertSpace, changed, folderFile, pageTool, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { assertSpace, changed, folderFile, pageTool, storeFile, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { planSceneChanges, SCENE_CHANGES_DESCRIPTION, sceneChangesSchema, sceneRefusal, thingOf, type PlaceableModel, type SceneChange } from '@web/pages/agent-host/scene-edit';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
 import type { SceneLookout } from '@web/pages/agent-host/scene-view';
 import type { LandedStep } from '@web/pages/project/chat/local-steps';
 import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
-import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 import { resolveUploadFailure } from '@web/spaces/canvas/upload-failure';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
 import { runOnce } from '@web/stores/task-actions-in-flight';
@@ -68,7 +68,7 @@ function described(object: SceneObject, three: SceneModels): Record<string, unkn
     ...(model.kind === 'asset' && { model: model.url }),
     position: position.map(short),
     rotation: degreesOf(rotation).map(short),
-    ...(isSceneModelFile(model) && { scale: scale.map(short) }),
+    ...(isSceneModelFile(model) && { scale: scale.map((factor) => Number(factor.toPrecision(4))) }),
     ...own,
     ...(locked && { locked }),
     ...(pose !== undefined && { pose: Object.fromEntries(Object.entries(pose).map(([key, value]) => [key === SCENE_POSE_HIPS_KEY ? 'hips' : key, (key === SCENE_POSE_HIPS_KEY ? value : degreesOf(value)).map(short)])) }),
@@ -153,6 +153,7 @@ function modelFault(fault: ModelImportError): string {
     ...(detail === '' ? [] : [detail]),
     ...(budget === undefined ? [] : [`${budget.limit}: ${budget.actual}, at most ${budget.allowed}`]),
     ...(info?.missing.length ? [`missing: ${info.missing.join(', ')}`] : []),
+    ...(fault.code === 'entry' && info !== undefined ? [`say which as \`entry\`: ${info.entries.join(', ')}`] : []),
   ];
   return facts.length === 0 ? message : `${message} (${facts.join('; ')})`;
 }
@@ -219,9 +220,13 @@ async function sendModel(deps: PageToolDeps, held: HeldDoc, spaceId: string, fil
     await runMediaUpload(file, { projectId, purpose: 'scene_model', spaceId, label }, {
       getUploadConfig: assetsApi.fetchUploadConfig,
       hashFile,
-      requestTicket: assetsApi.requestUploadTicket,
+      // The server has made the row once it is asked, so its answer is waited for even when the run is stopped.
+      requestTicket: async (params) => {
+        const answer = await assetsApi.requestUploadTicket(params);
+        taskId = answer.taskId;
+        return answer;
+      },
       sendToIngest: sendFileAndFinish,
-      onAnswered: (row) => { taskId = row; },
       onRegistering: () => { sending = false; },
       // Where it is stored is read from its row below.
       onSuccess: () => undefined,
@@ -329,21 +334,22 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
   ),
 
   import_model: pageTool(
-    'Bring a model into a 3D Space from the project folder: a .glb, .gltf or .zip file (with the files a .gltf names), or a .js file whose code makes the model. ' +
+    'Bring a model into a 3D Space from the project folder: a .glb, a .gltf that holds everything itself, a .zip of a .gltf and the files it names, or a .js file whose code makes the model. When a .zip holds several models, `entry` says which. ' +
       'Write such a file when no model at hand fits: a JavaScript module whose default export is a function, async or not, that returns a three.js object (a Group or a Mesh). It may import "three" and ' +
       '"three/addons/utils/BufferGeometryUtils.js" and nothing else, has no network and no page, and draws textures on an OffscreenCanvas. Model in metres, Y up, facing +Z, standing at y = 0; use MeshStandardMaterial or MeshPhysicalMaterial. ' +
       'Answers the address edit_scene adds the model by, and the corners `min` and `max` of the box around it. It shows in the scene once edit_scene has added it.',
-    z.object({ ...space, path: z.string().min(1), name: z.string().trim().min(1).max(SCENE_OBJECT_NAME_MAX).optional() }).strict(),
-    async (deps, { space_id: spaceId, path, name }, signal) => {
+    z.object({ ...space, path: z.string().min(1), entry: z.string().min(1).optional(), name: z.string().trim().min(1).max(SCENE_OBJECT_NAME_MAX).optional() }).strict(),
+    async (deps, { space_id: spaceId, path, entry, name }, signal) => {
       const { projectId } = deps;
       const { held } = await openScene(deps, spaceId, true);
+      if (!checkAdd(held.name, { notify: false }).ok) throw new ToolRefusal('Nothing was brought in: the Space has no room left.');
       const source = await folderFile(deps, path);
       const [, stem, kind] = /^(.*)\.(glb|gltf|zip|js)$/iu.exec(source.name) ?? [];
       if (stem === undefined || kind === undefined) throw new ToolRefusal(`${path} is not a model: bring in a .glb, .gltf or .zip file, or a .js file that makes one.`);
       const { import: limits, modelScriptTimeoutMs } = await getSceneControls(projectId, signal);
       const file = kind.toLowerCase() === 'js' ? await modelOf(source, stem, modelScriptTimeoutMs, signal) : source;
       const { prepareSceneModel } = await import('@web/spaces/three-d/model-import-preparation');
-      const ready = await prepareSceneModel([{ path: file.name, file }], undefined, signal, limits).catch((err: unknown) => {
+      const ready = await prepareSceneModel([{ path: file.name, file }], entry, signal, limits).catch((err: unknown) => {
         throw err instanceof ModelImportError ? new ToolRefusal(`${path} cannot be brought in: ${modelFault(err)}.`) : err;
       });
       const label = name ?? (stem.slice(0, SCENE_OBJECT_NAME_MAX) || path);
@@ -375,7 +381,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       const from: SceneLookout | null = camera !== undefined ? { camera } : position !== undefined && target !== undefined ? { view: { position, target } } : null;
       const [controls, { drawScene }] = await Promise.all([getSceneControls(projectId, signal), import('@web/pages/agent-host/scene-view')]);
       const { pictures: [seen, large], missing } = await drawScene(scene, from, keep ? [SEEN_LONG_EDGE, controls.capture.longEdgePx] : [SEEN_LONG_EDGE], controls, signal);
-      const address = large === undefined ? undefined : await uploadDerivedImage(new File([large], `${camera?.name ?? '3D'}.png`.replace(/[\\/:*?"<>|]/gu, '_'), { type: 'image/png' }), { projectId, spaceId });
+      const address = large === undefined ? undefined : await storeFile(projectId, new File([large], `${camera?.name ?? '3D'}.png`.replace(/[\\/:*?"<>|]/gu, '_'), { type: 'image/png' }), signal, spaceId);
       return {
         text: ['The scene as it is now.', ...missing.map((one) => `${one}.`), ...(address === undefined ? [] : [`Saved as ${address}.`])].join(' '),
         png: encodeBase64Bytes(await seen!.arrayBuffer()),

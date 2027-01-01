@@ -3,7 +3,7 @@
 
 /**
  * What a local Agent works a Project with (inner#2487, design 4.3): the
- * server's tools, two of which land here once the server has checked them,
+ * server's tools, some of which land here once the server has checked them,
  * and the page's own, which act on the Spaces directly.
  */
 
@@ -32,7 +32,6 @@ import {
 } from '@breatic/shared';
 import { z } from 'zod';
 
-import { uploadMedia, UploadFailedError } from '@web/data/upload/media-upload';
 import { AnnotationWriteRefused, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { isNodeLocked, readNodes, runCanvasUndoBatch, setNodeName } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
@@ -41,7 +40,7 @@ import { asAgentStep, undoAgentStep } from '@web/pages/agent-host/agent-steps';
 import { landInDocument } from '@web/pages/agent-host/land-in-document';
 import { landOnCanvas } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
-import { assertSpace, changed, folderFile, pageTool, spacesNow, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { assertSpace, changed, folderFile, pageTool, spacesNow, storeFile, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { generateModel, SCENE_TOOLS } from '@web/pages/agent-host/scene-tools';
 import { ToolRefusal } from '@web/pages/agent-host/space-hold';
 import { WATCH_TOOL } from '@web/pages/project/chat/local-steps';
@@ -91,18 +90,13 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   const { data: aim } = landingInput.safeParse(input);
   const acts = onExisting.safeParse(input).data?.nodes.some((node) => node.existing !== undefined) === true;
   const { runId, projectId } = deps;
-  /**
-   * Make the call.
-   * @returns Its answer.
-   */
-  const ask = (): ReturnType<typeof deps.api.callTool> => deps.api.callTool({ runId, projectId }, name, {
+  // What a run has read of a Space may be too large for a request and go up as a file.
+  if (aim !== undefined) await deps.hold.open(docName.projectMeta(projectId), false);
+  const answer = await deps.api.callTool({ runId, projectId }, name, {
     input,
     read_canvases: acts ? reads.canvases.filter((one) => one.spaceId === aim?.space_id) : [],
     read_documents: [...reads.documents.values()].filter((one) => one.spaceId === aim?.space_id),
   }, signal);
-  // What a run has read of a Space may be too large for a request and go up as a file.
-  if (aim !== undefined) await deps.hold.open(docName.projectMeta(projectId), false);
-  const answer = await ask();
   const cost = answer.credits === undefined ? {} : { credits: answer.credits };
   if ('error' in answer) return { text: answer.error, error: true, ...cost };
   if (answer.proposal === undefined) return { text: answer.output, ...cost };
@@ -116,7 +110,7 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   if (model.success) {
     const { space_id: sceneId } = landingInput.parse(input);
     await generateModel(deps, sceneId, model.data);
-    return changed(answer.output, { spaceId: sceneId, generating: [{ index: 0, estimate: { credits: model.data.credits, bound: 'exact' } }] });
+    return changed(answer.output, { spaceId: sceneId, generating: model.data.onPayerKey ? [] : [{ index: 0, estimate: { credits: model.data.credits, bound: 'exact' } }] });
   }
   const { space_id: spaceId, generate = false } = landingInput.parse(input);
   await assertSpace(deps, spaceId, 'canvas');
@@ -151,10 +145,7 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
     async (deps, { path }, signal) => {
       await deps.hold.open(docName.projectMeta(deps.projectId), false);
       const file = await folderFile(deps, path);
-      const stored = await uploadMedia(file, { projectId: deps.projectId, derived: true }, undefined, signal).catch((err: unknown) => {
-        throw err instanceof UploadFailedError ? uploadRefusal(err, file.name) : err;
-      });
-      return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
+      return { text: JSON.stringify({ url: await storeFile(deps.projectId, file, signal), name: file.name }), shown: { file: file.name } };
     },
   ),
 
@@ -254,7 +245,15 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
 export const PAGE_LENT_TOOLS: readonly LocalLentTool[] = Object.entries(PAGE_TOOLS).map(([name, { description, input }]) => ({
   name,
   description,
-  inputSchema: z.toJSONSchema(input),
+  inputSchema: z.toJSONSchema(input, {
+    // Some programs drop `prefixItems`, and then know neither how many a list holds nor of what. Every list of a set length here holds one kind.
+    override: ({ jsonSchema }) => {
+      const { prefixItems } = jsonSchema;
+      if (prefixItems === undefined) return;
+      delete jsonSchema.prefixItems;
+      Object.assign(jsonSchema, { items: prefixItems[0], minItems: prefixItems.length, maxItems: prefixItems.length });
+    },
+  }),
 }));
 
 /**
