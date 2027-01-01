@@ -23,12 +23,9 @@ export const FIXED_WAVEFORM_BARS: readonly number[] = Array.from({ length: WAVEF
 export function barsFromPeaks(peaks: readonly number[]): number[] {
   const n = peaks.length;
   const bars = Array.from({ length: WAVEFORM_BAR_COUNT }, (_, i) => {
-    const from = Math.min(n - 1, Math.floor((i * n) / WAVEFORM_BAR_COUNT));
-    const to = Math.max(from + 1, Math.floor(((i + 1) * n) / WAVEFORM_BAR_COUNT));
-    let loudest = 0;
-    for (let j = from; j < to; j += 1) loudest = Math.max(loudest, peaks[j] ?? 0);
-    return loudest;
+    const from = Math.floor((i * n) / WAVEFORM_BAR_COUNT);
+    return Math.max(...peaks.slice(from, Math.max(from + 1, Math.floor(((i + 1) * n) / WAVEFORM_BAR_COUNT))));
   });
   const top = Math.max(...bars);
-  return top > 0 ? bars.map((bar) => bar / top) : bars.map(() => 0);
+  return top > 0 ? bars.map((bar) => bar / top) : bars;
 }
