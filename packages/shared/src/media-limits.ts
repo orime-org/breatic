@@ -60,7 +60,7 @@ export const mediaLimitSchema = z.object({
   /** The param the file is on. */
   field: z.string(),
   /** What the user knows that param as. */
-  name: z.enum(["first_frame", "end_frame", "style", "image", "video", "audio", "song", "vocal"]),
+  name: z.enum(["first_frame", "end_frame", "style", "reference", "image", "video", "audio", "song", "vocal"]),
   /** Its place among the files of that param, from 1, when there are several. */
   item: z.number().int().positive().optional(),
   measure: z.enum(["format", "bytes", "side", "pixels", "ratio", "sizes"]),
@@ -190,6 +190,7 @@ function nameOf(field: string, param: MediaParam, params: Readonly<Record<string
   if (field === "end_image") return "end_frame";
   if (field === "image" && params.end_image !== undefined) return "first_frame";
   if (field === "style_images") return "style";
+  if (field === "reference_images") return "reference";
   if (field === "song" || field === "vocal") return field;
   return param.accepts ?? "image";
 }

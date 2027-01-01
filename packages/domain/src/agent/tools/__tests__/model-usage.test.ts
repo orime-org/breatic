@@ -141,6 +141,13 @@ describe("get_model_usage description", () => {
     expect(silent).toEqual([]);
   });
 
+  it("remakes every PNG for Wan 3.0, whose maker takes none with a transparent part", () => {
+    const pictures = getFullModelConfig("video").models.filter((model) => model.name.startsWith("wan-3.0")).flatMap((model) =>
+      Object.values(model.params ?? {}).filter((param) => (param as { accepts?: string }).accepts === "image" && !("joins" in (param as object))));
+    expect(pictures).toHaveLength(4);
+    for (const param of pictures) expect(param).toMatchObject({ containers: ["jpg", "webp"] });
+  });
+
   it("says nothing of it for a model that states no limit on a file, or takes none", async () => {
     expect(await read({ models: ["vocal-remover"] })).not.toContain("Made into");
   });

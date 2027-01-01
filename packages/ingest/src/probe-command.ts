@@ -503,7 +503,7 @@ export function agentPictureArgs(spec: AgentPictureSpec): string[] {
  * silence the encoder adds.
  * @param objectUrl - Where the container reads the object.
  * @param spec - The bitrate.
- * @param durationSeconds - How long the object plays, when known.
+ * @param durationSeconds - How long the object plays, when known for certain.
  * @param path - Where the MP3 is written.
  * @returns The ffmpeg arguments.
  * @throws {never} Never.

@@ -172,6 +172,8 @@ describe("inputRefusalText for a file the model does not take (inner#2134)", () 
       .toBe("End frame: MiniMax H3 takes at most 100 pixels on each side. This one is 240 × 320.");
     expect(said({ field: "style_images", name: "style", item: 1, measure: "ratio", max: 2.5, actual: { size } }))
       .toBe("Style 1: MiniMax H3 takes a long side up to 2.5 times the short side. This one is 240 × 320.");
+    expect(said({ field: "reference_images", name: "reference", item: 2, measure: "ratio", max: 2.5, actual: { size } }))
+      .toBe("Reference 2: MiniMax H3 takes a long side up to 2.5 times the short side. This one is 240 × 320.");
     expect(said({ field: "images", name: "image", measure: "pixels", min: 262_144, actual: { size } }))
       .toBe("Image: MiniMax H3 needs at least 262,144 pixels in all (width × height). This one is 240 × 320.");
     expect(said({ field: "videos", name: "video", measure: "pixels", max: 70_000, actual: { size } }))

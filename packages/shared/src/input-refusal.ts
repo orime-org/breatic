@@ -86,6 +86,7 @@ const MEDIA_NAMES: Readonly<Record<MediaLimit["name"], string>> = {
   first_frame: "canvas.generatePanel.firstFrame",
   end_frame: "canvas.generatePanel.endFrame",
   style: "canvas.generatePanel.style",
+  reference: "canvas.generatePanel.reference",
   image: "canvas.handle.nodeImage",
   video: "canvas.handle.nodeVideo",
   audio: "canvas.handle.nodeAudio",

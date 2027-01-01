@@ -61,11 +61,12 @@
 #                          short one, and the only frames a video may have. Only
 #                          what the vendor's documentation states, or every
 #                          upstream's where the vendor says nothing, with the
-#                          pages in `limits_source`. A video or an audio outside
-#                          one is refused before the run; a picture over
-#                          containers, max_bytes, max_side or max_pixels is sent
-#                          as a JPEG within them, so write the strictest of the
-#                          vendor's and the upstreams' there.
+#                          pages in `limits_source`. A video outside one is
+#                          refused before the run; a picture over containers,
+#                          max_bytes, max_side or max_pixels is sent as a JPEG
+#                          within them, and an audio over containers or max_bytes
+#                          as an MP3, so write the strictest of the vendor's and
+#                          the upstreams' there.
 #   param.default        — what the param holds when the user sets nothing.
 #   param.absent_value   — the value that stands for "let the upstream decide"
 #                          (`auto`); whether holding it sends nothing is set
@@ -672,6 +673,8 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
         max_bytes: 20000000
         min_side: 240
         max_side: 8000
@@ -2779,6 +2782,8 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
         max_bytes: 20000000
         min_side: 240
         max_side: 8000
@@ -2789,6 +2794,8 @@ models:
         description: "Last frame image"
         default: null
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
         max_bytes: 20000000
         min_side: 240
         max_side: 8000
@@ -4168,6 +4175,8 @@ models:
         default: null
         type: "list"
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
         max_bytes: 20000000
         min_side: 240
         max_side: 8000

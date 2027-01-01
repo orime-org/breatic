@@ -84,6 +84,13 @@ describe("mediaRefusals", () => {
     expect(mediaRefusals({ videos: VIDEO }, { videos: ["a"] }, { a: { ...fine, width: 100 } })[0]?.media?.item).toBeUndefined();
   });
 
+  it("tells a reference picture from the picture a tool works on", () => {
+    const pool: MediaParam = { ...IMAGE, type: "list" };
+    const long = { a: { width: 6000, height: 400, mimeType: "image/png" } };
+    const found = mediaRefusals({ images: pool, reference_images: { accepts: "image", type: "list", joins: "images" } }, { images: ["a"], reference_images: ["a"] }, long);
+    expect(found.map((one) => one.media.name)).toEqual(["image", "reference"]);
+  });
+
   it("tells a song from a vocal, which one mode takes side by side", () => {
     const wav: MediaParam = { accepts: "audio", containers: ["wav"] };
     const found = mediaRefusals({ song: wav, vocal: wav, melody: wav }, { song: "a", vocal: "a", melody: "a" }, { a: { mimeType: "audio/mp4" } });

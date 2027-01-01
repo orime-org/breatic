@@ -296,11 +296,13 @@ function audioSpecOf(sent: unknown): ProbeRequest["modelAudio"] {
 async function makeModelAudio(request: ProbeRequest, report: ProbeReport, signal: AbortSignal): Promise<Uint8Array | null> {
   const spec = request.modelAudio;
   if (spec === undefined || !hasSound(report)) return null;
+  // An MP3 whose header states no length is reported at a guess from its bitrate, which would cut sound off.
+  const isMp3 = report.streams.find((stream) => stream.codecType === "audio")?.codecName === "mp3";
   const dir = await mkdtemp(join(tmpdir(), "model-audio-"));
   try {
     const path = join(dir, "made.mp3");
     const made = await readServedObject(request.objectUrl, signal, (local) =>
-      runTool("ffmpeg", modelAudioArgs(local, spec, report.durationSeconds, path), { signal, maxBytes: PROBE_MAX_BYTES, writesFile: true }));
+      runTool("ffmpeg", modelAudioArgs(local, spec, isMp3 ? null : report.durationSeconds, path), { signal, maxBytes: PROBE_MAX_BYTES, writesFile: true }));
     return made === null || (await stat(path)).size > MODEL_AUDIO_MAX_BYTES ? null : new Uint8Array(await readFile(path));
   } finally {
     await rm(dir, { recursive: true, force: true });

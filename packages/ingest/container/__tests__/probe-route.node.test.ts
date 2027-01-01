@@ -150,6 +150,16 @@ describe("/probe", () => {
     expect(Number(duration)).toBeCloseTo(seconds, 3);
   });
 
+  it("keeps the whole sound of an MP3 that states no length and reads as a shorter one", async () => {
+    const source = tone("anoisesrc=d=4:a=0.8:r=44100", "-af", "apad=whole_dur=12", "-c:a", "libmp3lame", "-q:a", "2", "-write_xing", "0", "unstated.mp3");
+    const answer = await readProbeAnswer(await probe(await objectUrl(source), { modelAudio: { version: 1, kbps: 192 } }));
+
+    const path = join(dir, "made.mp3");
+    writeFileSync(path, answer.modelAudio!);
+    expect(answer.report.durationSeconds).toBeLessThan(11);
+    expect(Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }))).toBeCloseTo(12, 1);
+  });
+
   it("makes no MP3 of a file that holds no sound", async () => {
     const answer = await readProbeAnswer(await probe(await objectUrl(film), { modelAudio: { version: 1, kbps: 192 } }));
 
