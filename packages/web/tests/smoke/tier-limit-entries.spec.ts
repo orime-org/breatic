@@ -382,3 +382,60 @@ test('a prompt that comes up while the user types in the canvas or a tab name le
     await deleteSpace(page, spaceId);
   }
 });
+
+test('a prompt that comes up while the user fills in a clip saves nothing half typed', async ({ page }) => {
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'timeline', `clip ${Date.now()}`);
+  const prompt = page.getByTestId('tier-limit-dialog');
+  try {
+    await expect(page.getByTestId('chat-composer-box')).toHaveAttribute('contenteditable', 'true', PAGE_LOAD);
+    const space = visibleSpace(page);
+    await space.getByTestId('timeline-add-text').click(PAGE_LOAD);
+    const words = space.getByTestId('timeline-clip-text-body');
+    await expect(words).toBeFocused();
+    const size = space.getByTestId('timeline-clip-text-size');
+    for (const [box, half, rest, whole] of [[words, 'Act', ' two', 'Act two'], [size, '1', '20', '120']] as const) {
+      await box.fill(half);
+      await pasteIntoFullStorage(page);
+      await prompt.getByRole('button', { name: 'Close' }).first().click();
+      await expect(prompt).toHaveCount(0);
+      await expect(box).toBeFocused();
+      await expect(box).toHaveValue(half);
+      await page.keyboard.type(rest);
+      await expect(box).toHaveValue(whole);
+    }
+  } finally {
+    await deleteSpace(page, spaceId);
+  }
+});
+
+test('a double press on Close of the prompt leaves the form under it open', async ({ page }) => {
+  await openSmokeProject(page);
+  const prompt = page.getByTestId('tier-limit-dialog');
+  /** Presses Close twice in the same place, as a double click does. */
+  const closeTwice = async (): Promise<void> => {
+    const close = (await prompt.getByRole('button', { name: 'Close' }).first().boundingBox())!;
+    await page.mouse.dblclick(close.x + close.width / 2, close.y + close.height / 2, { delay: 40 });
+    await expect(prompt).toHaveCount(0);
+  };
+  await expect(page.getByTestId('chat-composer-box')).toHaveAttribute('contenteditable', 'true', PAGE_LOAD);
+  await page.getByRole('button', { name: 'Invite', exact: true }).click();
+  const invite = page.getByTestId('share-invite-input');
+  await invite.fill('new@exam');
+  await pasteIntoFullStorage(page);
+  await closeTwice();
+  await expect(invite).toHaveValue('new@exam');
+
+  await page.route((url) => url.pathname === '/api/v1/projects', (route) => route.request().method() !== 'POST' ? route.fallback() : route.fulfill({
+    status: 409,
+    json: { error: { code: 'CONFLICT', message: 'Full', reason: 'tier_limit_reached', limit: 'projects', max: 3, remedy: 'upgrade' } },
+  }));
+  await page.goto('/studio');
+  await page.getByTestId('rail-create-project').click(PAGE_LOAD);
+  const dialog = page.getByTestId('new-project-dialog');
+  await page.locator('#new-project-name').fill('My film');
+  await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(prompt).toBeVisible();
+  await closeTwice();
+  await expect(page.locator('#new-project-name')).toHaveValue('My film');
+});
