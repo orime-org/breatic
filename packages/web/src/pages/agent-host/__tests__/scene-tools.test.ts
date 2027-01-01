@@ -12,7 +12,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import * as Y from 'yjs';
-import { newId, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
+import { newId, SCENE_FORMAT_VERSION, SPACE_TASKS_KEY, SPACE_TASKS_VERSION, type SceneObject } from '@breatic/shared';
 
 vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
   const actual = (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal<typeof import('@web/data/yjs/collab-socket')>());
@@ -319,8 +319,8 @@ describe('import_model', () => {
     prepareSceneModel.mockReset().mockImplementation(async ([{ file }]: { file: File }[]) => ({ file, bounds: { center: [0, 0.5, 0], min: [-0.25, 0, -0.25] }, warnings: [], dispose }));
     runMediaUpload.mockReset().mockImplementation(async (_file: File, _where: unknown, sinks: MediaUploadDeps) => {
       sinks.onAnswered?.('t1');
+      // The server finishes the file by itself: the call ends before the row holds the model.
       sinks.onRegistering?.();
-      sinks.onRegistered?.();
     });
     runModelScript.mockReset();
   });
@@ -334,6 +334,32 @@ describe('import_model', () => {
     expect(openScene).toHaveBeenCalledWith(NAME, true);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(document.querySelector('input')).toBeNull();
+  });
+
+  it('waits until the Space\'s list has the model, or says why it will not', async () => {
+    const row = { id: 't1', label: 'Chair', startedByUserId: 'u-9', startedAt: '', deadlineAt: null, assetId: null, modelFile: null };
+    for (const [ending, answer] of [
+      [{ status: 'done', modelFile: CHAIR }, { text: expect.stringContaining(CHAIR.url) as string }],
+      [{ status: 'failed', errorMessage: 'over_cap' }, { error: true, text: expect.stringMatching(/^chair\.glb is not in the Space: ./) as string }],
+    ] as const) {
+      const list = vi.spyOn(sceneApi, 'listSpaceTasks').mockResolvedValue({ serverNow: '', tasks: [{ ...row, status: 'running' }] });
+      const reads = list.mock.calls.length;
+      const answered = call(holding(new File(['glb'], 'chair.glb')), 'import_model', { path: 'chair.glb' });
+      await vi.waitFor(() => expect(list.mock.calls.length).toBe(reads + 1));
+      list.mockResolvedValue({ serverNow: '', tasks: [{ ...row, ...ending }] });
+      getDoc(NAME).getMap(SPACE_TASKS_KEY).set(SPACE_TASKS_VERSION, newId());
+      expect(await answered).toMatchObject(answer);
+    }
+  });
+
+  it('stops waiting for the list when the run is stopped', async () => {
+    const list = vi.spyOn(sceneApi, 'listSpaceTasks').mockResolvedValue({ serverNow: '', tasks: [{ id: 't1', status: 'running' } as never] });
+    const reads = list.mock.calls.length;
+    const stop = new AbortController();
+    const answered = callAgentTool(holding(new File(['glb'], 'chair.glb')), 'import_model', { space_id: SCENE, path: 'chair.glb' }, stop.signal);
+    await vi.waitFor(() => expect(list.mock.calls.length).toBe(reads + 1));
+    stop.abort(new Error('stopped'));
+    await expect(answered).rejects.toThrow('stopped');
   });
 
   it('runs a script for the model it makes, named after the script unless told a name', async () => {

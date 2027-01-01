@@ -3,7 +3,7 @@
 
 /** The tools a local Agent builds 3D scenes with (inner#2488). */
 
-import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, newId, SCENE_OBJECT_NAME_MAX, SCENE_POSE_HIPS_KEY, SceneVectorSchema, t, type SceneGenerationBody, type SceneGenerationProposal, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
+import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, newId, SCENE_OBJECT_NAME_MAX, SCENE_POSE_HIPS_KEY, SceneVectorSchema, SPACE_TASKS_KEY, t, type SceneGenerationBody, type SceneGenerationProposal, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
 import { z } from 'zod';
 
 import { assetsApi } from '@web/data/api/assets';
@@ -158,8 +158,44 @@ function modelFault(fault: ModelImportError): string {
 }
 
 /**
+ * A row of a 3D Space's task list, once it has ended. The server writes a
+ * change version into the Space's document after each change of a row, as
+ * SpaceTasksWatcher reads it.
+ * @param projectId - The Project.
+ * @param spaceId - The Space.
+ * @param doc - The Space's document.
+ * @param taskId - The row.
+ * @param signal - Stops waiting.
+ * @returns The row, or undefined when the list does not have it.
+ */
+async function endedRow(projectId: string, spaceId: string, doc: HeldDoc['doc'], taskId: string | undefined, signal: AbortSignal): Promise<SpaceTask | undefined> {
+  const versions = doc.getMap(SPACE_TASKS_KEY);
+  for (;;) {
+    const change = Promise.withResolvers<void>();
+    change.promise.catch(() => undefined);
+    const done = new AbortController();
+    /**
+     * Read the list again.
+     * @returns Nothing.
+     */
+    const again = (): void => change.resolve();
+    versions.observe(again);
+    signal.addEventListener('abort', () => change.reject(signal.reason), { signal: done.signal });
+    try {
+      const row = (await listSpaceTasks(projectId, spaceId, signal)).tasks.find(({ id }) => id === taskId);
+      if (row?.status !== 'running') return row;
+      await change.promise;
+    } finally {
+      versions.unobserve(again);
+      done.abort();
+    }
+  }
+}
+
+/**
  * Put a model among the models of a 3D Space.
  * @param deps - What the run works with.
+ * @param held - The Space's document.
  * @param spaceId - The Space.
  * @param file - The checked model file.
  * @param label - Its name there.
@@ -167,7 +203,7 @@ function modelFault(fault: ModelImportError): string {
  * @returns The address it is stored under.
  * @throws {ToolRefusal} When it did not go up; says why.
  */
-async function sendModel(deps: PageToolDeps, spaceId: string, file: File, label: string, signal: AbortSignal): Promise<string> {
+async function sendModel(deps: PageToolDeps, held: HeldDoc, spaceId: string, file: File, label: string, signal: AbortSignal): Promise<string> {
   const { projectId } = deps;
   let taskId: string | undefined;
   let sending = true;
@@ -200,8 +236,10 @@ async function sendModel(deps: PageToolDeps, spaceId: string, file: File, label:
     if (plan.kind === 'reportToServer') endRow(plan.taskId);
     throw uploadRefusal(failure, file.name);
   }
-  const { tasks } = await listSpaceTasks(projectId, spaceId, signal);
-  const url = tasks.find(({ id }) => id === taskId)?.modelFile?.url;
+  // The bytes are there; the server checks them and files them by itself.
+  const row = await endedRow(projectId, spaceId, held.doc, taskId, signal);
+  const url = row?.modelFile?.url;
+  if (row?.status === 'failed') throw new ToolRefusal(`${file.name} is not in the Space: ${failureSentence(row.errorMessage ?? 'internal', t)}`);
   if (url === undefined) throw new ToolRefusal(`${file.name} went up, and its model cannot be found in the Space. Somebody may have removed it.`);
   return url;
 }
@@ -298,7 +336,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
     z.object({ ...space, path: z.string().min(1), name: z.string().trim().min(1).max(SCENE_OBJECT_NAME_MAX).optional() }).strict(),
     (deps, { space_id: spaceId, path, name }, signal) => hearingUploads(deps, async () => {
       const { projectId } = deps;
-      await openScene(deps, spaceId, true);
+      const { held } = await openScene(deps, spaceId, true);
       const source = await folderFile(deps, path);
       const [, stem, kind] = /^(.*)\.(glb|gltf|zip|js)$/iu.exec(source.name) ?? [];
       if (stem === undefined || kind === undefined) throw new ToolRefusal(`${path} is not a model: bring in a .glb, .gltf or .zip file, or a .js file that makes one.`);
@@ -311,7 +349,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       const label = name ?? (stem.slice(0, SCENE_OBJECT_NAME_MAX) || path);
       const { center, min } = ready.bounds;
       try {
-        const model = await sendModel(deps, spaceId, ready.file, label, signal);
+        const model = await sendModel(deps, held, spaceId, ready.file, label, signal);
         const box = { min: min.map(short), max: center.map((middle, axis) => short(2 * middle - min[axis]!)) };
         return changed(JSON.stringify({ model, name: label, box, ...(ready.warnings?.length && { not_shown: ready.warnings }) }), { spaceId, file: label });
       } finally {

@@ -152,10 +152,6 @@ export default defineConfig(({ command, mode }) => {
         '@three-build': path.resolve(__dirname, 'node_modules/three/build'),
       },
     },
-    // No optimizeDeps.exclude: the only entry here was @ffmpeg/ffmpeg and
-    // @ffmpeg/util, and neither is a dependency of this package nor imported
-    // anywhere under src — excluding them from pre-bundling asked Vite to make
-    // an exception for something it never sees.
     optimizeDeps: {
       // `hash-wasm` is reached only from `data/upload/hash-worker.ts`, which
       // the app loads as a Worker entry of its own. The startup scan crawls
@@ -166,6 +162,9 @@ export default defineConfig(({ command, mode }) => {
       // while that very upload is in flight and asks the user whether to
       // leave. Naming it here has it pre-bundled at server start instead.
       include: ['hash-wasm'],
+      // Read as text (`?raw`): pre-bundling an aliased address with a query
+      // answers 504 for it, and the import fails.
+      exclude: ['@three-build'],
     },
     worker: {
       format: 'es', // ES module type
