@@ -112,10 +112,12 @@ export async function understandMedia(request: UnderstandRequest): Promise<Under
     // The account's own key failed: the user is told about that key, never that the deployment refused.
     if (accountKeyFailureIn(err) !== undefined) throw err;
     if (err instanceof UpstreamRequestRejected && err.status !== undefined) {
-      throw new UnderstandRefused(err.status, err.message, refusalKind({ code: err.status, transport }), err.reason === "content_blocked", err);
+      // The same 403 is a key, a budget or a content block, and only the upstream's own word tells them apart.
+      const kind = err.reason === "content_blocked" ? "content-filter" : refusalKind({ code: err.status, transport });
+      throw new UnderstandRefused(err.status, err.message, kind, err);
     }
     if (err instanceof UpstreamRequestRejected || err instanceof NoUpstreamAvailable) {
-      throw new UnderstandRefused(0, err.message, "deployment", false, err);
+      throw new UnderstandRefused(0, err.message, "deployment", err);
     }
     // An image an upstream needed the bytes of, and could not have.
     if (err instanceof UnderstandInterrupted && err.cause instanceof MediaUnavailable) throw err.cause;

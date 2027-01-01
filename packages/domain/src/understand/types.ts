@@ -194,7 +194,7 @@ export type RefusalKind =
   | "deployment"
   /** About the moment: a second attempt could answer differently. */
   | "transient"
-  /** About the question: the model declined it, and rewording can clear it. */
+  /** About the content: the model or the service's filter declined it, and asking differently can clear it. */
   | "content-filter";
 
 /** How a batch travels, without attributing an inline failure to an image URL; `none` is a request of words alone. */
@@ -233,28 +233,20 @@ export class UnderstandRefused extends Error {
   readonly detail: string;
   /** What the refusal is about. */
   readonly kind: RefusalKind;
-  /**
-   * Whether the upstream said it blocked the content. The same 403 is a key,
-   * a budget or a content block, and only the upstream's own word tells them
-   * apart; provider reads it in each upstream's adapter.
-   */
-  readonly blocked: boolean;
 
   /**
    * Build one.
    * @param status - The status this refusal was judged by.
    * @param detail - The words it is stated in, the service's or ours.
    * @param kind - What the refusal is about.
-   * @param blocked - Whether the upstream said it blocked the content.
    * @param cause - The provider's error it was read from.
    */
-  constructor(status: number, detail: string, kind: RefusalKind, blocked = false, cause?: unknown) {
+  constructor(status: number, detail: string, kind: RefusalKind, cause?: unknown) {
     super(`understand refused (${status}, ${kind}): ${detail}`, cause === undefined ? undefined : { cause });
     this.name = "UnderstandRefused";
     this.status = status;
     this.detail = detail;
     this.kind = kind;
-    this.blocked = blocked;
   }
 }
 

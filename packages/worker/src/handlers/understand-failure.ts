@@ -182,8 +182,7 @@ export function understandFailureCode(err: unknown): TaskFailureReason {
   const keyFailure = accountKeyFailureIn(err);
   if (keyFailure !== undefined) return keyFailure.kind;
   if (err instanceof MediaUnavailable) return UNAVAILABLE_AS[err.kind];
-  // A content block can come as a 403, the status of a refused key too; only the upstream's own word tells them apart.
-  if (err instanceof UnderstandRefused) return err.blocked ? "declined" : REFUSAL_AS[err.kind];
+  if (err instanceof UnderstandRefused) return REFUSAL_AS[err.kind];
   if (err instanceof AnsweredNothing) return "no_result";
   if (err instanceof ModelStopped) return stoppedAs(err.finishReason);
   // A part of a long file fails for the reason its call did. The parts' addresses are ours, so one that could not be
