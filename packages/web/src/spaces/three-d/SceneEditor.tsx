@@ -360,7 +360,8 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       if (event.defaultPrevented || !ownsKeyboard(event.target) || event.isComposing || event.keyCode === 229) return;
       if (session.getSnapshot().status !== 'ready') return;
       const modifier = event.metaKey || event.ctrlKey;
-      const key = event.key.toLowerCase();
+      // A keydown the browser sends when it fills a field names no key.
+      const key = event.key?.toLowerCase();
       if (event.key === 'Escape') {
         if (event.repeat) return;
         event.preventDefault();
