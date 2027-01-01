@@ -3,6 +3,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { z } from "zod";
+import { toolFailureOf } from "@breatic/shared";
 import { braveJson } from "@domain/agent/tools/brave.js";
 import { imageSearch, makeImageSearchTool, renderImagesForModel } from "@domain/agent/tools/image-search.js";
 import type { ImageSearchAnswer } from "@domain/agent/tools/image-search.js";
@@ -116,7 +117,29 @@ describe("search_images prepares pictures once during execute", () => {
 
   it("propagates preparation infrastructure errors as tool failures", async () => {
     preparePictures.mockRejectedValueOnce(new Error("ingest unavailable"));
-    await expect(run(true)).rejects.toThrow();
+    const thrown = await run(true).catch((err: unknown) => err);
+    expect(thrown).toMatchObject({ message: "ingest unavailable" });
+    expect(toolFailureOf(thrown)).toBeUndefined();
     expect(preparePictures).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends as stopped when the turn stops while the pictures are prepared", async () => {
+    const turn = new AbortController();
+    preparePictures.mockImplementationOnce(async (_sources, signal) => {
+      turn.abort();
+      throw signal?.reason;
+    });
+    const thrown = await run(true, 2, turn.signal).catch((err: unknown) => err);
+    expect(toolFailureOf(thrown)?.kind).toBe("user_aborted");
+  });
+
+  it("ends as stopped when the turn stops just after the pictures are prepared", async () => {
+    const turn = new AbortController();
+    preparePictures.mockImplementationOnce(async () => {
+      turn.abort();
+      return [];
+    });
+    const thrown = await run(true, 2, turn.signal).catch((err: unknown) => err);
+    expect(toolFailureOf(thrown)?.kind).toBe("user_aborted");
   });
 });

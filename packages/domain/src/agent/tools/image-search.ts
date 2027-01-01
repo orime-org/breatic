@@ -31,6 +31,7 @@ import {
   toolFailed,
 } from "@domain/agent/tools/failure.js";
 import type { FailureVoice } from "@domain/agent/tools/failure.js";
+import { picturesForTool } from "@domain/agent/tools/pictures-for-tool.js";
 import type { ToolPictureContext } from "@domain/agent/prepare-agent-pictures.js";
 import type { AgentPictureOutput } from "@domain/agent/project-agent-request.js";
 
@@ -360,11 +361,10 @@ export function makeImageSearchTool(pictures: ToolPictureContext = {}): Tool<z.i
       // results, although the SDK's general Tool type permits generators.
       const answer = await imageSearch.execute(input, options) as ImageSearchAnswer;
       if (!pictures.seesPictures || pictures.preparePictures === undefined || answer.images.length === 0) return answer;
-      const prepared = await pictures.preparePictures(answer.images.map((image, index) => ({
+      const prepared = await picturesForTool(pictures.preparePictures, answer.images.map((image, index) => ({
         label: `Search result ${String(index + 1)}: ${clip(onOneLine(image.title), TITLE_CHARS)}`,
         sourceUrl: image.thumbnailUrl,
       })), options.abortSignal);
-      options.abortSignal?.throwIfAborted();
       const text = renderImagesForModel(answer).replace(
         "You have not seen these pictures -- you have their titles and addresses and nothing else -- so do not describe, rank or compare what is in them.",
         "Prepared pictures accompany the available results. Only those pictures are visible; unavailable results remain identified by their titles and addresses.",
