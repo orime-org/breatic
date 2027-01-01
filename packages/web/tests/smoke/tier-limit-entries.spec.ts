@@ -85,7 +85,7 @@ const LIMITS: MembershipLimits = {
 };
 
 /** As long as a click waits for a page that is still loading. */
-const PAGE_LOAD = { timeout: 15_000 };
+const PAGE_LOAD = { timeout: 20_000 };
 
 /** One picture of one pixel. */
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

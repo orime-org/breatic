@@ -30,7 +30,7 @@ vi.mock("ai", async (importOriginal) => ({
 }));
 
 import postgres from "postgres";
-import { ConflictError, ForbiddenError, getLimitsForStudio, initCore, loadLocales } from "@breatic/core";
+import { ConflictError, ForbiddenError, getLimitsForStudio, getMembershipConfig, initCore, loadLocales } from "@breatic/core";
 import { t } from "@breatic/shared";
 
 initCore(process.env);
@@ -299,6 +299,12 @@ describe("archive", () => {
 });
 
 describe("restore", () => {
+  // The shipped ceiling takes thousands of rows to fill; a small one is enforced the same way.
+  const base = getMembershipConfig().tiers.base as { projects_per_studio: number };
+  const shipped = base.projects_per_studio;
+  beforeAll(() => { base.projects_per_studio = 10; });
+  afterAll(() => { base.projects_per_studio = shipped; });
+
   it("clears the stamp and queues a project:restored command", async () => {
     const { adminId, projectId } = await seedScene();
     await projectService.archive(projectId, adminId);
