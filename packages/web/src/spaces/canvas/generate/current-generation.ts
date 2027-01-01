@@ -65,7 +65,7 @@ const MODE_OPTIONS: Readonly<Record<GenerationNodeType, readonly { value: string
  * @param firstVoiceOf - The first voice of a model's list, which the audio
  *   panel sends when nobody picked one; undefined when it is not known.
  * @param keyPlan - Whose key the Project's runs use: a draft is one on our gateway alone (inner#2410). Undefined when
- *   it was not read, and a draft is then off, as on the panels.
+ *   it was not read: a draft is then off, and relaxed moderation as the node holds it, as on the panels.
  * @returns The generation in effect, or null when the catalog is missing or
  *   serves nothing for this type.
  */
