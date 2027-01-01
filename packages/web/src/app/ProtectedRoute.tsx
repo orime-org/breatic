@@ -87,13 +87,12 @@ export default function ProtectedRoute({
   const bootFailed = useCurrentUserStore((s) => s.bootFailed);
   const retryBoot = useCurrentUserStore((s) => s.retryBoot);
   const location = useLocation();
-  const signedIn = user !== null;
-  // Neither the plan prompt nor the membership panel outlives the page it stands over: another address, or a sign-out
-  // from another tab. Cleared here, as `TierLimitHost` arrives later and shows what was asked for meanwhile.
+  // Neither the plan prompt nor the membership panel outlives the page it stands over; signing out leads to another
+  // address too. Cleared here, as `TierLimitHost` arrives later and shows what was asked for meanwhile.
   React.useEffect(() => () => {
     useTierLimitPrompt.setState({ prompt: null });
     useMembershipPanel.setState({ open: false });
-  }, [location.pathname, signedIn]);
+  }, [location.pathname]);
 
   if (!bootstrapped) {
     return <LoadingScreen />;
