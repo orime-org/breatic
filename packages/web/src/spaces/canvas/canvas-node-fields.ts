@@ -16,8 +16,8 @@ import type { PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { DRAFT } from '@web/spaces/canvas/generate/gateway-params';
 import { slotsFor } from '@web/spaces/canvas/generate/proposal-fills';
 
-/** A node's fields, without whose key its runs use and how the read handed them to the model. */
-export type NodeFields = Omit<ReadCanvasNode, 'draftOff' | 'partial' | 'cut'>;
+/** A node's fields, without whose key its runs use, whether they are relaxed and how the read handed them to the model. */
+export type NodeFields = Omit<ReadCanvasNode, 'draftOff' | 'relaxed' | 'partial' | 'cut'>;
 
 /**
  * A value as a record, or an empty one.
@@ -179,6 +179,7 @@ export function readCanvasOf(
     nodes: nodes.map((entry) => ({
       ...nodeFieldsOf(entry),
       ...(recordOf(recordOf(entry.current).forced)[DRAFT] === false && { draftOff: true as const }),
+      ...(recordOf(entry.current).relaxed === true && { relaxed: true as const }),
       ...fitOf(entry.id),
     })),
     edges: links.flatMap(({ source, target }) => (read.has(target) ? [{ source, target }] : [])),

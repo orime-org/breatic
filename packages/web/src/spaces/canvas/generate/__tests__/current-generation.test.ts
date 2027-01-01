@@ -191,6 +191,23 @@ describe('what a node would run right now', () => {
     expect(Object.hasOwn(now?.params ?? {}, RELAXED_MODERATION)).toBe(false);
   });
 
+  it('says a run goes out with relaxed moderation only where its payer and its model may have it (inner#2512)', () => {
+    const params = { [RELAXED_MODERATION]: { description: '', default: false, values: [true, false], fill: 'panel' as const } };
+    const now = (held: boolean, over: Partial<KeyPlan> = {}, exclusive: string | undefined = 'orime'): ReturnType<typeof currentGeneration> => currentGeneration(
+      'video',
+      { handling: false, mode: 't2v', model: 'switched', paramsByModel: { switched: { [RELAXED_MODERATION]: held } } },
+      { ...catalog, video: [{ ...video('switched', ['t2v'], params), availability: { upstreams: [], ...(exclusive && { exclusive }) } }] },
+      noVoice,
+      { payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: true, inMainlandChina: false, models: {}, upstreamNames: {}, ...over } as unknown as KeyPlan,
+    );
+    expect(now(true)).toMatchObject({ relaxed: true });
+    expect(now(true)).not.toHaveProperty('forced');
+    expect(now(false)).not.toHaveProperty('relaxed');
+    expect(now(true, { relaxedModeration: false })).not.toHaveProperty('relaxed');
+    expect(now(true, { models: { switched: { upstream: 'wavespeed' } } } as unknown as Partial<KeyPlan>)).not.toHaveProperty('relaxed');
+    expect(now(true, {}, '')).not.toHaveProperty('relaxed');
+  });
+
   it('says beside what the user chose the values the model forces over it, which is what runs (inner#2496)', () => {
     const forcing: ModelEntry = {
       ...video('forcing', ['t2v'], {

@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadLocales } from "@breatic/core";
 import { GENERATION_NODE_MODES, isGenerationNodeType, outputCountsFor, paramsForMode, setLocale, storyboardSpec, wireParams, type ProposalAnswer, type ReadCanvas, type ReadGeneration } from "@breatic/shared";
 
-import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
+import { restoreProcessEnv, useEnvWithKeys, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { listVoices } from "@domain/model-catalog/voice-catalog.js";
@@ -215,5 +215,49 @@ describe("a MAGI-2 node holding 540p in the mode that ends on a frame, with none
     } finally {
       asked.mockRestore();
     }
+  });
+});
+
+// inner#2512: a proposal is judged and priced with the relaxed moderation its node runs with, which no read names.
+describe("a node that runs with relaxed moderation", () => {
+  const long = "A quiet street at night. ".repeat(380);
+  const on = async (model: string, mode: string, relaxed: boolean, fields: Record<string, unknown>, held: Record<string, string> = {}): Promise<ProposalAnswer> => {
+    const { relaxed_moderation: _switch, ...own } = await paramsRead(model, mode);
+    const canvas = await canvasOf({ type: "video", mode, model }, { params: { ...own, ...held } });
+    if (relaxed) canvas.nodes[0]!.relaxed = true;
+    const execute = makeProposeCanvasAction().execute as unknown as (input: unknown, options: unknown) => Promise<ProposalAnswer>;
+    const sent = { space_id: "c1", nodes: [{ role: "generate", type: "video", existing: "n-1", ...fields }], edges: [], rationale: "r" };
+    return execute(inputSchema.parse(sent), { toolCallId: "t", messages: [], context: { studioId: "s1", readCanvases: [canvas] } });
+  };
+  beforeAll(() => { useEnvWithKeys(["ORIME_API_KEY"]); });
+  afterAll(() => { useFullCatalog(); });
+
+  it.each([
+    ["magi-2-text-to-video", "t2v"],
+    ["magi-2-image-to-video", "i2v"],
+    ["magi-2-image-to-video", "first_last"],
+    ["magi-2-reference-to-video", "ref"],
+  ])("takes at most 8,000 characters on %s in %s, where the same words pass without it", async (model, mode) => {
+    const fields = { prompt: [{ text: long }] };
+    expect(await on(model, mode, false, fields)).toMatchObject({ placed: true });
+    const refused = await on(model, mode, true, fields);
+    expect(refused).toMatchObject({ placed: false, reason: expect.stringContaining("8000 characters") });
+    expect(refused).toMatchObject({ reason: expect.stringContaining("relaxed moderation") });
+  });
+
+  it("takes no 4K on Kling, where the same resolution passes without it", async () => {
+    const fields = { params: { resolution: "4k" } };
+    expect(await on("kling-v4.0-text-to-video", "t2v", false, fields)).toMatchObject({ placed: true });
+    expect(await on("kling-v4.0-text-to-video", "t2v", true, fields)).toMatchObject({ placed: false, reason: expect.stringContaining("relaxed moderation") });
+  });
+
+  it("leaves the switch out of what the proposal changes", async () => {
+    const answer = await on("magi-2-text-to-video", "t2v", true, { params: { duration: 6 } });
+    expect(answer).toMatchObject({ placed: true });
+    expect(JSON.stringify(answer)).not.toContain("relaxed_moderation");
+  });
+
+  it("is judged without it on another model, whose run does not carry the switch", async () => {
+    expect(await on("magi-2-text-to-video", "t2v", true, { model: "magi-2.5-text-to-video", params: {}, prompt: [{ text: long }] })).toMatchObject({ placed: true });
   });
 });
