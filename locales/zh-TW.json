@@ -4523,6 +4523,7 @@
     "loading": "載入中…",
     "clipboardError": "複製失敗",
     "nextPageError": "下一頁沒能載入。",
+    "partUnavailable": "這部分沒有載入，請重新整理頁面後再試。",
     "pageUnavailable": {
       "message": "這個頁面未能載入。",
       "action": "重新整理"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "存在相同路徑的檔案，請重新選擇沒有衝突的檔案集合。",
         "errorUpload": "模型上傳失敗，請重試。",
         "errorLoad": "模型載入失敗，請重試。",
+        "unavailable": "匯入功能沒有載入，請重新整理頁面後再試。",
         "limit": {
           "input": "所選檔案共 {actual} MiB，上限 {allowed} MiB。",
           "files": "共 {actual} 個檔案，上限 {allowed} 個。",

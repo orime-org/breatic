@@ -4523,6 +4523,7 @@
     "loading": "Wird geladen…",
     "clipboardError": "Kopieren nicht möglich",
     "nextPageError": "Die nächste Seite konnte nicht geladen werden.",
+    "partUnavailable": "Dieser Bereich wurde nicht geladen. Lade die Seite neu und versuche es erneut.",
     "pageUnavailable": {
       "message": "Diese Seite wurde nicht geladen.",
       "action": "Neu laden"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "Einige Dateien haben denselben Pfad. Wähle eine Zusammenstellung ohne Konflikte.",
         "errorUpload": "Das Modell konnte nicht hochgeladen werden. Versuche es erneut.",
         "errorLoad": "Das Modell konnte nicht geladen werden. Versuche es erneut.",
+        "unavailable": "Der Import wurde nicht geladen. Lade die Seite neu und versuche es erneut.",
         "limit": {
           "input": "Die ausgewählten Dateien haben zusammen {actual} MiB; das Limit liegt bei {allowed} MiB.",
           "files": "{actual} Dateien; das Limit liegt bei {allowed}.",

@@ -4523,6 +4523,7 @@
     "loading": "Chargement…",
     "clipboardError": "Impossible de copier",
     "nextPageError": "Impossible de charger la page suivante.",
+    "partUnavailable": "Cette partie n’a pas pu être chargée. Actualisez la page et réessayez.",
     "pageUnavailable": {
       "message": "Cette page n’a pas pu être chargée.",
       "action": "Actualiser"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "Certains fichiers ont le même chemin. Choisissez un ensemble sans conflit.",
         "errorUpload": "Le modèle n’a pas pu être importé. Réessayez.",
         "errorLoad": "Le modèle n’a pas pu être chargé. Réessayez.",
+        "unavailable": "L’importation n’a pas pu être chargée. Actualisez la page et réessayez.",
         "limit": {
           "input": "Les fichiers choisis pèsent {actual} MiB au total ; la limite est de {allowed} MiB.",
           "files": "{actual} fichiers ; la limite est de {allowed}.",

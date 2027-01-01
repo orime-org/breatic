@@ -4523,6 +4523,7 @@
     "loading": "加载中…",
     "clipboardError": "复制失败",
     "nextPageError": "下一页没能加载。",
+    "partUnavailable": "这部分没有加载出来，请刷新页面后再试。",
     "pageUnavailable": {
       "message": "这个页面没能加载。",
       "action": "刷新"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "存在相同路径的文件，请重新选择无冲突的文件集合。",
         "errorUpload": "模型上传失败，请重试。",
         "errorLoad": "模型加载失败，请重试。",
+        "unavailable": "导入功能没有加载出来，请刷新页面后再试。",
         "limit": {
           "input": "所选文件共 {actual} MiB，上限 {allowed} MiB。",
           "files": "共 {actual} 个文件，上限 {allowed} 个。",

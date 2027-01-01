@@ -4523,6 +4523,7 @@
     "loading": "Yükleniyor…",
     "clipboardError": "Kopyalanamadı",
     "nextPageError": "Sonraki sayfa yüklenemedi.",
+    "partUnavailable": "Bu bölüm açılamadı. Sayfayı yenileyip yeniden deneyin.",
     "pageUnavailable": {
       "message": "Bu sayfa açılamadı.",
       "action": "Yenile"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "Bazı dosyaların yolu aynı. Çakışma içermeyen dosyalar seçin.",
         "errorUpload": "Model yüklenemedi. Yeniden deneyin.",
         "errorLoad": "Model açılamadı. Yeniden deneyin.",
+        "unavailable": "İçe aktarma aracı açılamadı. Sayfayı yenileyip yeniden deneyin.",
         "limit": {
           "input": "Seçilen dosyaların toplamı {actual} MiB; limit {allowed} MiB.",
           "files": "{actual} dosya var; limit {allowed}.",

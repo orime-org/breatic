@@ -4523,6 +4523,7 @@
     "loading": "Loading...",
     "clipboardError": "Could not copy",
     "nextPageError": "The next page did not load.",
+    "partUnavailable": "This part didn't load. Refresh the page and try again.",
     "pageUnavailable": {
       "message": "This page didn't load.",
       "action": "Refresh"
@@ -5198,6 +5199,7 @@
         "errorDuplicate": "Some files have the same path. Choose a collection without conflicts.",
         "errorUpload": "The model could not be uploaded. Try again.",
         "errorLoad": "The model could not be loaded. Try again.",
+        "unavailable": "Import didn't load. Refresh the page and try again.",
         "limit": {
           "input": "Selected files total {actual} MiB; the limit is {allowed} MiB.",
           "files": "{actual} files; the limit is {allowed}.",

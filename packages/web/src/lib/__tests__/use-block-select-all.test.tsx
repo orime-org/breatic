@@ -78,6 +78,16 @@ describe('useBlockSelectAll', () => {
     document.body.replaceChildren();
   });
 
+  // The browser sends one when it fills a saved value into a field (inner#2213).
+  it('takes a keydown that names no key without failing', () => {
+    renderHook(() => useBlockSelectAll());
+    const failed = vi.fn((event: ErrorEvent) => event.preventDefault());
+    window.addEventListener('error', failed);
+    page.input.dispatchEvent(new Event('keydown', { bubbles: true }));
+    window.removeEventListener('error', failed);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
   describe('blocks select-all where a caret cannot land', () => {
     // An empty `code` is what a synthetic press, an on-screen keyboard and
     // several automation drivers report, so the letter is all there is to

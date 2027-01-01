@@ -666,16 +666,22 @@ Sentry 分四个项目:web · 后端(server / worker / collab 共用一个,事�
 
 | 端 | DSN | release 从哪来 | 报什么 |
 |---|---|---|---|
-| web | `VITE_SENTRY_DSN` | `VITE_APP_VERSION` | 未捕获异常 + `ErrorBoundary` + `RouterProvider.onError` + `lazyRoute` 下载失败 + 主动 `captureMessage` |
+| web | `VITE_SENTRY_DSN` | `VITE_APP_VERSION` | 未捕获异常 + `ErrorBoundary` + `RouterProvider.onError` + `lazyRoute` / `lazyPart` 下载失败 + 小工具在浏览器里导出或画预览失败 + 主动 `captureMessage` |
 | 后端三服务 | `SENTRY_DSN`(core env schema) | 镜像里 `/app/build-info.json` 的 `revision` | pino `error` / `fatal` 日志(`pinoIntegration`)+ 未捕获异常;server / worker 遇未处理的 Promise 拒绝先上报再退出(`strict`;SDK 写死忽略 `AbortError` / `AI_NoOutputGeneratedError`,这两类既不上报也不退出),collab 有自己的处理器(`none`) |
 | 桌面客户端外壳 | 打包时的 `BREATIC_DESKTOP_SENTRY_DSN`(写进包里;发布打包为空或不合法时打包失败) | 打包时的 `GITHUB_SHA` | 主进程未处理的异常和 Promise 拒绝、主进程与网页进程的原生崩溃、主进程 `logger.error`(pino 集成)、每次启动一条会话记录;网络和证书类加载失败、更新源连不上只记 `warn`。窗口里的网页照旧由 web 自己上报 |
 | ingest | `wrangler.toml` 的 `SENTRY_DSN` | 部署时 `--var SENTRY_RELEASE:<commit>` | `src/error-monitoring.ts` 的 `noteFailure` 一个出口,用户自己的输入造成的失败只写日志 |
+
+**积分不足只记 `warn`**:扣费没收够时,日志的级别和文字由 domain 的 `shortfallLine` 定:差额已经记成 Studio 的欠账是正常业务,记 `warn`;查不到 Studio(运行中 Project 被删),没有人欠这笔账,要人对账,记 `error`。
 
 **模型调用失败只有我们要修的才进 Sentry**:server 和 worker 记模型调用失败时,级别由 domain 的 `gradeFailure` 定。它沿错误的 `cause` 链读原因(provider 的 `failureCauseOf`):我们的请求被拒(`request_rejected`)、我们的 key 被拒(`key_refused`)、部署没配 key(`not_configured`)和认不出的原因记 `error`;内容没过审(`content_blocked`:请求被拒,或回答以 `finishReason` 为 `content-filter` 结束)、用户的输入或 key、上游没做成或连不上、上游或模型下架、截止时间到了都记 `warn`。日志带 `cause`、`model`、`upstream`。同一次失败只记一次 `error`:被包一层再抛、或同步子任务已经记过的(`markTold`),再分级都是 `warn`。生成被拒收内容时任务存 `content_blocked`(带模型原话),上游没做成存 `generation_failed`(带模型名,上游给了原话时也带上),这两种代码都不出现上游名;没配 key、输入不合、上游或模型下架、账号自己的 key 失败仍存各自原来的代码,理解和转写被拦存 `declined`。Text mini-tool 的回答没以 `stop` 结束就算失败,被过滤的告诉用户内容没过审,用量照实际花费扣。
 
 web 的 `AppRouter` 经 `RouterProvider.onError` 将路由捕获的异常交给 `captureException`，包括组件渲染以及未在加载函数中处理的懒加载异常。React Router 内层边界会先接住这些异常并显示错误页，外层 `Sentry.ErrorBoundary` 收不到；外层边界继续负责路由之外的组件异常。回调只传原异常，不额外附带 location、路由参数或 loader 数据，仍走现有 SDK 初始化与隐私过滤。没有配置 DSN 时不发送事件。路由最外层的 `RouteErrorPage` 显示当前语言的恢复页，提供整页重新加载和返回首页；它只显示与当前原异常匹配的事件编号，不再次捕获。应用外层 `AppErrorBoundary` 复用同一恢复页。事件用 `error_boundary` 标签区分 `route` / `application`，不附加表单或凭据。没有配置 SDK 时隐藏事件编号。边界处理的是渲染/Effect 故障，不能修复任意事件回调、异步任务或尚未加载的 JavaScript 模块。
 
 `lazyRoute` 自己捕获的页面模块下载失败不会交给 `RouterProvider.onError`，由捕获点主动上报原始异常。每个页面在当前 document 生命周期内只上报首次失败，预加载和渲染共用去重标记；不同页面独立计数。`error_boundary=route-chunk`、`chunk_stage=preload/render`、`chunk_surface=editing/ordinary` 标明捕获来源，不附加路由参数、表单或 URL 查询信息。带此来源标签的 Firefox `NetworkError when attempting to fetch resource` 不再作为泛化网络噪声过滤，仍经过请求地址和面包屑隐私处理；其他浏览器噪声过滤不变。只增加可观测性：编辑页面仍显示原来的下载失败提示，非编辑页面仍保留加载画面，不自动刷新；没有配置 DSN 时不发送事件。
+
+页面里按需下载的一块（3D 的属性面板和导入对话框、Timeline 预览的调整手柄、用量图表、文档快照、镜头角度球）用 `lib/lazy-part.ts` 的 `lazyPart`：下载失败时只有这一块换成「没有加载出来」的提示，页面其余部分照常可用，并上报一次原始异常（`error_boundary=part-chunk`、`part`）。裸的 `React.lazy` 下载失败会抛到最近的错误边界，把整个 Space 一起带走。
+
+小工具在浏览器里导出文件失败、调色和转场的预览画不出来，由 `spaces/canvas/mini-tool/report-failure.ts` 上报原始异常（`area=mini_tool`、`tool`、`step=export/preview`），预览在一次打开里只报一次；图片太大、还没画东西这两种已经告诉用户怎么办的不报。
 
 协作连接的失败经 `data/yjs/collab-failure-report.ts` 的 `reportCollabFailure` 上报（`console.error` 加 `captureMessage`，标签 `area=collab`、`kind`）。**断线按连接报，不按文档报**：一个标签页的所有文档共用一条 WebSocket，`collab-socket.tsx` 在这条共享连接上监听 `close`，连上过之后断开才报一条（重连期间失败的连接尝试不报），带关闭码、服务端给的 reason（例如 Hocuspocus 超时断开时的 `Connection Timeout`）和当时挂着的文档数，level 是 warning；各文档的 `useSocket` 收到同一个 close 只更新自己的状态。**认证失败按文档报**（level error），带文档名和 reason。
 

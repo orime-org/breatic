@@ -21,6 +21,7 @@ import { FAILURE_LINES, formatCredits, isMemberLeave, type MessagePart, type Nod
 import { pageLinksIn } from "@domain/agent/page-links.js";
 import { cutMarker, keptText, messageText } from "@domain/agent/tools/conversation-text.js";
 import { clip, isStop, onOneLine, stoppedByUser, toolFailed, turnedAway } from "@domain/agent/tools/failure.js";
+import { picturesForTool } from "@domain/agent/tools/pictures-for-tool.js";
 import {
   MAX_TURN_INDEX,
   RecordsRefused,
@@ -688,8 +689,7 @@ export function makeReadNodeHistoryTool(pictures: ToolPictureContext = {}): Tool
           : [];
       });
       if (sources.length === 0) return text;
-      const prepared = await pictures.preparePictures(sources, abortSignal);
-      abortSignal?.throwIfAborted();
+      const prepared = await picturesForTool(pictures.preparePictures, sources, abortSignal);
       const unavailable = prepared.flatMap((picture) => picture.status === "unavailable"
         ? [`${picture.label}; source: ${picture.sourceUrl}; picture unavailable: ${picture.reason}.`]
         : []);
