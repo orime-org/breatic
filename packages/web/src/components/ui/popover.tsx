@@ -3,7 +3,7 @@ import { useDirection } from '@radix-ui/react-direction';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { interrupted, useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { ignorePressOnClosing, interrupted, useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
@@ -58,6 +58,10 @@ const PopoverContent = React.forwardRef<
         onFocusOutside?.(event);
         // What is being typed in it stays under a dialog that came up by itself.
         if (interrupted()) event.preventDefault();
+      }}
+      onPointerDownOutside={(event) => {
+        props.onPointerDownOutside?.(event);
+        ignorePressOnClosing(event);
       }}
     />
   </PopoverPrimitive.Portal>

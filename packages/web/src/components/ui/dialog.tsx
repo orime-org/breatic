@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { RememberUnderModal, leaveTextUnderModal, useModalCloseFocus } from '@web/lib/overlay-focus';
+import { BACKDROP, ignorePressOnClosing, leaveTextUnderModal, RememberUnderModal, useModalCloseFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -63,6 +63,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(OVERLAY_CLASS, className)}
+    {...BACKDROP}
     {...props}
   />
 ));
@@ -175,6 +176,7 @@ const DialogContent = React.forwardRef<
         // displace it, and called from here so it still runs.
         onPointerDownOutside={(e) => {
           props.onPointerDownOutside?.(e);
+          ignorePressOnClosing(e);
           const target = e.detail.originalEvent.target;
           if (
             target instanceof Element &&

@@ -136,6 +136,23 @@ export function interrupted(): boolean {
 /** An overlay on screen that holds focus of its own. */
 const OPEN_OVERLAY = ':is([role="dialog"], [role="alertdialog"])[data-state="open"]';
 
+/** Put on a modal's backdrop, which goes on covering the page while the modal fades out. */
+export const BACKDROP = { 'data-backdrop': '' } as const;
+
+/** An overlay on its way out, its backdrop included. */
+const CLOSING_OVERLAY = ':is([data-backdrop], [role="dialog"], [role="alertdialog"])[data-state="closed"]';
+
+/**
+ * Keeps an overlay open when the press Radix reports as outside it landed on another one that is fading out over it:
+ * the second press of a double click on that one's button or backdrop. That one has stopped taking presses by then, so
+ * Radix hands the press to the overlay under it.
+ * @param event - What Radix passes to `onPointerDownOutside`.
+ */
+export function ignorePressOnClosing(event: CustomEvent<{ originalEvent: PointerEvent }>): void {
+  const { target } = event.detail.originalEvent;
+  if (target instanceof Element && target.closest(CLOSING_OVERLAY) !== null) event.preventDefault();
+}
+
 /** Where focus was in the overlay a modal opens over, and that overlay; nulls when it opens over the page alone. */
 type UnderModal = readonly [opener: HTMLElement | null, overlay: HTMLElement | null];
 

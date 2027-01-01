@@ -10,7 +10,7 @@ import {
   OVERLAY_CONTENT_CLASS,
 } from '@web/components/ui/dialog';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { RememberUnderModal, leaveTextUnderModal, useModalCloseFocus } from '@web/lib/overlay-focus';
+import { BACKDROP, leaveTextUnderModal, RememberUnderModal, useModalCloseFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -35,6 +35,7 @@ const AlertDialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Overlay
     className={cn(OVERLAY_CLASS, className)}
+    {...BACKDROP}
     {...props}
     ref={ref}
   />
