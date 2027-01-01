@@ -9,9 +9,12 @@
  */
 
 import * as Y from 'yjs';
+import { serializeCanonicalJson } from '@breatic/shared/mini-tools';
 
 import { readNodes } from '@web/data/yjs/canvas-space';
 import { itemNow, itemsIn, madeNow, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
+import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
+import { MENTION_LABEL_ATTR, MENTION_THUMBNAIL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import { lockedNodeIds } from '@web/spaces/canvas/group-membership';
 import { blocksOf, boxIdOf, boxOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 
@@ -27,10 +30,10 @@ export interface StepPlaces {
   locked: Set<string>;
   /** The blocks and tables of a document's body. */
   boxes: LeftBox[];
-  /** The entries it made: nodes, edges, objects, and settings of a scene. */
-  made: Set<string>;
   /** The canvas nodes it placed, moved, sized or removed, and the groups it took them into or out of: what a group's lock holds as well. */
   placed: Set<string>;
+  /** The groups of a canvas before the step. */
+  groups: Record<string, NodeEntry>;
 }
 
 /**
@@ -66,6 +69,21 @@ function pathTo(doc: Y.Doc, item: Y.Item): string[] {
 }
 
 /**
+ * What a value holds, without the name and the picture a mention shows: the
+ * prompt editor keeps those in step with the node it names, and nobody wrote them.
+ * @param held - The value.
+ * @returns It as plain data.
+ */
+function plain(held: unknown): unknown {
+  if (held instanceof Y.Map) return Object.fromEntries([...held].map(([key, one]) => [key, plain(one)]));
+  if (!(held instanceof Y.XmlFragment)) return held instanceof Y.AbstractType ? held.toJSON() as unknown : held;
+  const within = held.toArray().map(plain);
+  if (!(held instanceof Y.XmlElement)) return within;
+  const attributes = Object.entries(held.getAttributes()).filter(([key]) => held.nodeName !== REFERENCE_MENTION_NODE || (key !== MENTION_LABEL_ATTR && key !== MENTION_THUMBNAIL_ATTR));
+  return [held.nodeName, Object.fromEntries(attributes), within];
+}
+
+/**
  * Read a field as it is now.
  * @param doc - The document.
  * @param field - The field.
@@ -79,7 +97,7 @@ function read(doc: Y.Doc, field: string): string | undefined {
   // All of an object in a 3D scene but where it stands, a pose or a look somebody gave it since included; a lock is asked about apart.
   if (held instanceof Y.Map && root === 'objects') return JSON.stringify([...held].filter(([key]) => key !== 'locked' && !placesNode([root, id, key])).sort());
   if (held instanceof Y.Map) return 'a map';
-  return JSON.stringify(held instanceof Y.AbstractType ? held.toJSON() : held) ?? 'nothing';
+  return JSON.stringify(plain(held)) ?? 'nothing';
 }
 
 /**
@@ -93,6 +111,9 @@ function placesNode(path: string[]): boolean {
   return field === 'data' ? key === 'width' || key === 'height' : field !== undefined;
 }
 
+/** A canvas node, as its map holds it. */
+type NodeEntry = { type?: string; parentId?: string } & Partial<Record<'position' | 'data', Record<string, unknown>>>;
+
 /** What the maps of a document hold, by root, entry and field. */
 type Entries = Record<string, Record<string, unknown>>;
 
@@ -102,7 +123,28 @@ type Entries = Record<string, Record<string, unknown>>;
  * @returns A copy of it.
  */
 export function entriesOf(doc: Y.Doc): Entries {
-  return Object.fromEntries([...doc.share].flatMap(([root, type]) => (type instanceof Y.Map ? [[root, type.toJSON() as Record<string, unknown>]] : [])));
+  return Object.fromEntries([...doc.share].flatMap(([root, type]) => (type instanceof Y.Map ? [[root, plain(type) as Record<string, unknown>]] : [])));
+}
+
+/**
+ * The nodes of a canvas.
+ * @param entries - What the maps hold.
+ * @returns The nodes by id; none in another Space.
+ */
+function nodesIn(entries: Entries): Record<string, NodeEntry> {
+  return (entries['nodesMap'] ?? {}) as Record<string, NodeEntry>;
+}
+
+/**
+ * Whether two nodes hold the same in a field.
+ * @param one - A node.
+ * @param other - The other.
+ * @param field - The field.
+ * @param keys - What to compare of it.
+ * @returns Whether they do.
+ */
+function same(one: NodeEntry, other: NodeEntry, field: 'position' | 'data', ...keys: string[]): boolean {
+  return keys.every((key) => one[field]?.[key] === other[field]?.[key]);
 }
 
 /**
@@ -113,7 +155,7 @@ export function entriesOf(doc: Y.Doc): Entries {
  */
 function valueAt(entries: Entries, path: string[]): string | undefined {
   const held = path.reduce<unknown>((within, key) => (within as Record<string, unknown> | undefined)?.[key], entries);
-  return JSON.stringify(held, (_key, one: unknown) => (one !== null && typeof one === 'object' && !Array.isArray(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one));
+  return held === undefined ? undefined : serializeCanonicalJson(held as never);
 }
 
 /**
@@ -145,6 +187,8 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
   const boxes = new Set<Y.Item>();
   const made = new Set<string>();
   const placed = new Set<string>();
+  const touched = new Set<string>();
+  const now = entriesOf(doc);
   for (const changed of [step.insertions, step.deletions]) {
     for (const item of itemsIn(doc, changed)) {
       const box = boxAround(item);
@@ -153,9 +197,13 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
         continue;
       }
       const path = pathTo(doc, item);
-      if (path.length === 0) continue;
-      paths.push(path);
+      // What it wrote again as it was it did not change.
+      if (path.length === 0 || valueAt(before, path) === valueAt(now, path)) continue;
       const [root, id] = path as [string, string];
+      touched.add(id);
+      paths.push(path);
+      // A place is counted from the group it is in.
+      if (path[2] === 'position') paths.push([root, id, 'parentId']);
       if (changed === step.insertions && path.length === 2) made.add(id);
       if (root !== 'nodesMap' || !placesNode(path)) continue;
       placed.add(id);
@@ -164,15 +212,14 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
   }
   // A node it placed may be moved, and generated on, and is taken back all the same.
   const fields = paths.filter((path) => path.at(-1) !== 'locked' && !(made.has(path[1]!) && placesNode(path))).map((path) => JSON.stringify(path));
-  const touched = new Set(paths.map(([, id]) => id!));
   return {
     fields: new Map(fields.map((field) => [field, read(doc, field)])),
     before: new Map(fields.map((field) => [field, valueAt(before, JSON.parse(field) as string[])])),
     touched,
     locked: lockedOf(doc, touched, placed),
     boxes: [...boxes].map((box) => leaveBox(box, boxOf(box)!, Y.isDeleted(step.insertions, box.id))),
-    made,
     placed,
+    groups: Object.fromEntries(Object.entries(nodesIn(before)).filter(([, { type }]) => type === 'group')),
   };
 }
 
@@ -193,9 +240,7 @@ export function changedSince(doc: Y.Doc, step: UndoStep, places: StepPlaces): st
   }).map(([field]) => (JSON.parse(field) as string[])[1]!);
   const ids = new Set(blocksOf(doc).map(boxIdOf));
   const boxes = places.boxes.filter((left) => changedBox(doc, left, made) !== null || (itemNow(doc, Y.getItem(doc.store, left.at)) === null && ids.has(left.id))).map(({ id }) => id);
-  // Without its group a node would stand elsewhere.
-  const groups = [...doc.getMap<Y.Map<unknown>>('nodesMap')].filter(([id]) => !places.made.has(id)).map(([, node]) => node.get('parentId') as string).filter((group) => places.made.has(group));
-  return [...new Set([...changed, ...boxes, ...groups])];
+  return [...new Set([...changed, ...boxes])];
 }
 
 /**
@@ -218,14 +263,16 @@ export function lockedSince(doc: Y.Doc, places: StepPlaces): string[] {
  */
 export function notAsBefore(doc: Y.Doc, undone: Y.Doc, places: StepPlaces): string[] {
   const entries = entriesOf(undone);
-  const nodes = entries['nodesMap'] as Record<string, { parentId?: string }> | undefined ?? {};
+  const nodes = nodesIn(entries);
   const amiss = [...places.before].filter(([field, before]) => {
     const path = JSON.parse(field) as string[];
     const gone = places.fields.get(field) !== undefined && read(doc, field) === undefined;
-    // The copy has the maps the history watches, and undoing writes in no other.
-    return path[0]! in entries && !gone && valueAt(entries, path) !== before;
+    return !gone && valueAt(entries, path) !== before;
   }).map(([field]) => (JSON.parse(field) as string[])[1]!);
-  // A node is counted from its group, which somebody may have taken away.
-  const groups = [...places.placed].flatMap((id) => nodes[id]?.parentId ?? []).filter((group) => nodes[group] === undefined);
+  // A node is counted from its group's corner. Somebody may have taken the group away, or made it larger over that corner.
+  const groups = [...places.placed].flatMap((id) => nodes[id]?.parentId ?? []).filter((id) => {
+    const [is, was] = [nodes[id], places.groups[id]];
+    return is === undefined || (was !== undefined && !same(is, was, 'position', 'x', 'y') && !same(is, was, 'data', 'width', 'height'));
+  });
   return [...new Set([...amiss, ...groups])];
 }

@@ -1933,6 +1933,24 @@ export function setNodeParent(
 }
 
 /**
+ * Write a Group's place and size, each only where it changed: one written again
+ * as it was would keep whoever had set it from undoing that.
+ * @param group - The Group.
+ * @param data - Its data.
+ * @param position - Its top-left.
+ * @param position.x - The x coordinate.
+ * @param position.y - The y coordinate.
+ * @param width - Its width.
+ * @param height - Its height.
+ */
+function writeFrame(group: Y.Map<unknown>, data: Y.Map<unknown>, position: { x: number; y: number }, width: number, height: number): void {
+  const at = group.get('position') as { x: number; y: number } | undefined;
+  if (at?.x !== position.x || at.y !== position.y) group.set('position', position);
+  if (data.get('width') !== width) data.set('width', width);
+  if (data.get('height') !== height) data.set('height', height);
+}
+
+/**
  * Resize a Group — frontend-owned (group redesign). Writes the Group's new
  * top-left position and authoritative `data.width`/`data.height` in one
  * transaction. Where its members end up is the caller's to write: only the
@@ -1966,9 +1984,7 @@ export function resizeGroup(
   const { name, options } = canvasWrite(projectId, spaceId, 'edit');
   return writeSpaceDoc(name, options, () => {
     doc.transact(() => {
-      group.set('position', position);
-      data.set('width', width);
-      data.set('height', height);
+      writeFrame(group, data, position, width, height);
     }, CANVAS_UNDO);
   }).ok;
 }
@@ -2008,9 +2024,7 @@ export function expandGroup(
   const dy = oldPos ? oldPos.y - position.y : 0;
   const { name, options } = canvasWrite(projectId, spaceId, 'edit');
   writeSpaceDoc(name, options, () => doc.transact(() => {
-    group.set('position', position);
-    data.set('width', width);
-    data.set('height', height);
+    writeFrame(group, data, position, width, height);
     if (dx !== 0 || dy !== 0) {
       nodesMap.forEach((node) => {
         if (!(node instanceof Y.Map) || node.get('parentId') !== groupId) return;
