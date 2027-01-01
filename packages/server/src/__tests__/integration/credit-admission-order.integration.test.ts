@@ -390,7 +390,7 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
       params: { prompt: "a cat", image: url },
     });
     expect(res.status).toBe(422);
-    expect((await refusal(res)).message).toMatch(/300 pixels.*240 × 320/);
+    expect((await refusal(res)).message).toMatch(/300 pixels.*240\s×\s320/);
     await expectNothingLeft(a);
   });
 
