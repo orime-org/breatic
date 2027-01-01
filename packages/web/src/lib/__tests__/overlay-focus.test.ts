@@ -118,6 +118,18 @@ describe('useReturnFocus', () => {
     expect(document.activeElement).toBe(under.querySelector('#back') ?? under);
   });
 
+  it('goes back to another overlay itself when the box in it was there already, so its keys go on working', () => {
+    const under = document.body.appendChild(document.createElement('div'));
+    under.setAttribute('role', 'dialog');
+    under.tabIndex = -1;
+    under.innerHTML = '<input>';
+    under.focus();
+    const { result } = renderHook(() => useReturnFocus(true));
+    under.blur();
+    result.current(new Event('focusScope.autoFocusOnUnmount', { cancelable: true }));
+    expect(document.activeElement).toBe(under);
+  });
+
   it('leaves focus where another overlay moved it', () => {
     const { elsewhere } = closeWith((target) => target.focus());
     expect(document.activeElement).toBe(elsewhere);

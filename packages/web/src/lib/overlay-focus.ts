@@ -54,14 +54,16 @@ const TEXT_BOX = ':read-write';
  *
  * An opener that sat in another overlay may be gone by then (a plan change swaps the Upgrade button for the form it
  * opens the way to). Focus then goes to that overlay's text box, or to the overlay itself, so the keys stay in it
- * instead of reaching the page under it. The same holds when focus was on that overlay itself rather than on a control
- * in it: Safari leaves it there when a button is pressed, and it is there while the overlay's form is still to come.
+ * instead of reaching the page under it. The same holds when focus was on that overlay itself and it had no text box
+ * yet: Safari leaves it there when a button such as Upgrade is pressed, and it is there while the form is still to
+ * come. An overlay that had its box already gets focus back on itself, so the keys it listens to go on working.
  * @param open - Whether the overlay is showing.
  * @returns The handler to pass as the content's `onCloseAutoFocus`.
  */
 export function useReturnFocus(open: boolean): (event: Event) => void {
   const opener = React.useRef<HTMLElement | null>(null);
   const around = React.useRef<HTMLElement | null>(null);
+  const formToCome = React.useRef(false);
   const showing = React.useRef(open);
   showing.current = open;
   // Focus went elsewhere as the last one closed. The opener is still held for one that is closing after it.
@@ -71,6 +73,7 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
     const active = document.activeElement;
     opener.current = active instanceof HTMLElement ? active : null;
     around.current = opener.current?.closest<HTMLElement>('[role="dialog"]') ?? null;
+    formToCome.current = opener.current === around.current && around.current?.querySelector(TEXT_BOX) === null;
     leftElsewhere.current = false;
   }
 
@@ -89,7 +92,7 @@ export function useReturnFocus(open: boolean): (event: Event) => void {
     around.current = null;
     // Gone from the document if the row it sat in re-rendered while the
     // overlay was up; on the page itself the body is then where focus was headed anyway.
-    if (target !== overlay && target?.isConnected) target.focus();
+    if (!formToCome.current && target?.isConnected) target.focus();
     else if (overlay?.isConnected) (overlay.querySelector<HTMLElement>(TEXT_BOX) ?? overlay).focus();
   }, []);
 }
