@@ -12,7 +12,7 @@ import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
 import { useMembershipCheckoutReturn } from '@web/features/membership/use-membership-checkout-return';
 import { useTranslation } from '@web/i18n/use-translation';
-import { INTERRUPTS, useReturnFocus } from '@web/lib/overlay-focus';
+import { INTERRUPTS, keepTypingUnderInterruption, useReturnFocus } from '@web/lib/overlay-focus';
 import { useMembershipPanel } from '@web/stores/membership-panel';
 
 /** Close the prompt. */
@@ -43,6 +43,7 @@ export default function TierLimitHost(): React.JSX.Element {
   const panelOpen = useMembershipPanel((s) => s.open);
   const [params, setParams] = useSearchParams();
   useMembershipCheckoutReturn();
+  React.useEffect(keepTypingUnderInterruption, []);
   // The prompt can come up while the user types, and the panel after it: the caret goes back to where it was. One that
   // comes up over the open panel, for a file refused only now, leaves it to the dialog, which goes back to the panel.
   const returnFocus = useReturnFocus(prompt !== null || panelOpen);

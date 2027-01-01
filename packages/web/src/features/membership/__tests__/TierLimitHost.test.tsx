@@ -114,6 +114,34 @@ describe('what can be done about it', () => {
 });
 
 describe('typing that the prompt interrupted', () => {
+  it('does not end for the box being typed in, and does for a control that is not typed in', async () => {
+    const left = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <input aria-label='frame' onBlur={() => left('frame')} />
+          <div role='textbox' aria-label='note' tabIndex={0} contentEditable suppressContentEditableWarning onBlur={() => left('note')} />
+          <div role='slider' aria-label='angle' aria-valuenow={0} tabIndex={0} onBlur={() => left('angle')} />
+          <button type='button'>elsewhere</button>
+          <TierLimitHost />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    for (const [box, calls] of [['frame', []], ['note', []], ['angle', [['angle']]]] as const) {
+      act(() => screen.getByLabelText(box).focus());
+      left.mockClear();
+      reach({ limit: 'projects', max: 20, remedy: 'none' });
+      expect(await screen.findByTestId('tier-limit-dialog')).toHaveFocus();
+      expect(left.mock.calls).toEqual(calls);
+      act(() => useTierLimitPrompt.setState({ prompt: null }));
+      await waitFor(() => expect(screen.getByLabelText(box)).toHaveFocus());
+    }
+    act(() => screen.getByLabelText('frame').focus());
+    left.mockClear();
+    act(() => screen.getByText('elsewhere').focus());
+    expect(left.mock.calls).toEqual([['frame']]);
+  });
+
   it('goes on where it was once the prompt closes', async () => {
     const user = userEvent.setup();
     draw();

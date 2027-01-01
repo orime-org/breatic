@@ -124,13 +124,34 @@ export function modalOpen(): boolean {
 export const INTERRUPTS = { 'data-interrupts': '' } as const;
 
 /**
- * Whether such a dialog is on screen. It took the focus and brings it back, so whatever reads focus leaving as the user
- * leaving (a box that ends on blur, a popover that closes on focus outside) stays as it is meanwhile. A menu, or a
- * dialog the user opened, is the user leaving.
+ * Whether such a dialog is on screen. It took the focus and brings it back, so whatever closes on focus or a press
+ * landing outside it (a popover, a floating panel) stays as it is meanwhile. A menu, or a dialog the user opened, is
+ * the user leaving. A box that ends on `onBlur` needs no check: `keepTypingUnderInterruption`.
  * @returns True until the dialog is gone from the page.
  */
 export function interrupted(): boolean {
   return document.querySelector('[data-interrupts]') !== null;
+}
+
+/**
+ * Keeps the box being typed in from hearing that focus left it for such a dialog: what ends, saves or tidies a box on
+ * blur, React's `onBlur` included, then runs only when the user leaves. Said once here, ahead of every listener on the
+ * page, so a new box needs nothing of its own. Controls that are not typed in do hear it: a slider or a colour area
+ * ends a held arrow key there, since the key's release goes to the dialog. So does an editor, which listens to `blur`
+ * itself and redraws its caret from it as the focus comes back: one that ends there asks `whenBlurLeaves`.
+ * @returns Stops keeping it.
+ */
+export function keepTypingUnderInterruption(): () => void {
+  /**
+   * Stops a text box's `focusout` while such a dialog is up, one in the dialog itself aside.
+   * @param event - The focusout.
+   */
+  const onFocusOut = (event: FocusEvent): void => {
+    const box = event.target;
+    if (box instanceof Element && box.matches(TEXT_BOX) && interrupted() && box.closest('[data-interrupts]') === null) event.stopImmediatePropagation();
+  };
+  window.addEventListener('focusout', onFocusOut, true);
+  return () => window.removeEventListener('focusout', onFocusOut, true);
 }
 
 /** An overlay on screen that holds focus of its own. */

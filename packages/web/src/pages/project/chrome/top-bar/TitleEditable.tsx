@@ -4,7 +4,6 @@
 import * as React from 'react';
 
 import { useInlineEditExit } from '@web/lib/inline-edit-exit';
-import { interrupted } from '@web/lib/overlay-focus';
 import { useHeldName } from '@web/lib/use-held-name';
 
 interface TitleEditableProps {
@@ -174,7 +173,7 @@ export function TitleEditable({
         maxLength={maxLength}
         spellCheck={false}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => { if (!interrupted()) commit(); }}
+        onBlur={commit}
         onKeyDown={exit.onKeyDown}
         onCompositionEnd={exit.onCompositionEnd}
         // `field-sizing: content` (2024 CSS spec, Chrome 123+ / FF 137+ /

@@ -59,6 +59,7 @@ vi.mock('sonner', () => ({
 }));
 import { toast } from 'sonner';
 import { canvasSessions } from '@web/stores/canvas-session';
+import { interrupt } from '@web/test-utils/interrupt';
 
 const PID = 'p1';
 const SID = 's1';
@@ -517,6 +518,21 @@ describe('TextNode', () => {
       await Promise.resolve();
 
       expect(canvasSessions.of(SID).getState().editingTextNode).toBe(NODE);
+    });
+
+    it('stays open under a dialog that came up by itself', async () => {
+      seedNode('x');
+      renderNode();
+      enterByDoubleClick();
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      act(() => (editor() as HTMLElement).focus());
+
+      const over = interrupt();
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+      expect(editor()).not.toBeNull();
+      over();
+      hasFocus.mockRestore();
     });
 
     it('stays open when focus moves inside the editor itself', () => {

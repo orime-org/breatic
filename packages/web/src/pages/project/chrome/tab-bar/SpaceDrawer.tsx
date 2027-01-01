@@ -40,7 +40,6 @@ import { relativeTime } from '@web/pages/project/chrome/tab-bar/relative-time';
 import { SPACE_TYPE_ICON } from '@web/spaces/space-type-icon';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useInlineEditExit } from '@web/lib/inline-edit-exit';
-import { interrupted } from '@web/lib/overlay-focus';
 import { useHeldName } from '@web/lib/use-held-name';
 
 interface SpaceDrawerProps {
@@ -388,7 +387,7 @@ function SpaceDrawerRow({
               data-renaming
               onKeyDown={exit.onKeyDown}
               onCompositionEnd={exit.onCompositionEnd}
-              onBlur={(e) => { if (!interrupted()) commit(e.currentTarget.value); }}
+              onBlur={(e) => commit(e.currentTarget.value)}
             />
           ) : (
             // A long mark beside the name can cut it; the tooltip has it whole.

@@ -34,7 +34,7 @@ describe('Popover', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it('stays under a dialog that came up by itself, and closes when focus goes elsewhere', async () => {
+  it.each(['Box', 'Row'])('stays under a dialog that came up by itself, and closes when focus goes elsewhere, from the %s in it', async (from) => {
     const onOpenChange = vi.fn();
     render(
       <>
@@ -42,17 +42,19 @@ describe('Popover', () => {
           <PopoverTrigger asChild>
             <button type='button'>Open</button>
           </PopoverTrigger>
-          <PopoverContent><input aria-label='Box' /></PopoverContent>
+          <PopoverContent><input aria-label='Box' /><button type='button' aria-label='Row' /></PopoverContent>
         </Popover>
         <button type='button'>Elsewhere</button>
       </>,
     );
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    act(() => screen.getByLabelText('Box').focus());
+    act(() => screen.getByLabelText(from).focus());
 
     const over = interrupt();
     expect(onOpenChange).not.toHaveBeenCalled();
     over();
+    // The dialog gives the focus back as it goes.
+    act(() => screen.getByLabelText(from).focus());
     act(() => screen.getByText('Elsewhere').focus());
 
     expect(onOpenChange).toHaveBeenCalledWith(false);

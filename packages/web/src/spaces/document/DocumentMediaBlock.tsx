@@ -40,7 +40,6 @@ import { PresentedMediaPlayer } from '@web/spaces/canvas/nodes/_shared/Presented
 import { useDocumentProjectId } from '@web/spaces/document/document-project-context';
 import { DocumentMediaImage } from '@web/spaces/document/DocumentMediaImage';
 import { Popover, PopoverTrigger, PopoverContent } from '@web/components/ui/popover';
-import { interrupted } from '@web/lib/overlay-focus';
 import { MediaControlsPortal, type VideoControlsTarget } from '@web/spaces/canvas/nodes/_shared/media-video-controls';
 import { documentBarsOf, mediaEvent, mediaPanelShown, useDocumentBars } from '@web/spaces/document/document-bars';
 import { captionDraftsFor } from '@web/spaces/document/document-caption-drafts';
@@ -505,7 +504,6 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
      * @param event - The actual focus destination.
      */
     const outsideFocus = (event: FocusEvent): void => {
-      if (interrupted()) return;
       const target = event.target;
       if (target instanceof Node && !host.contains(target) && !panel.current?.contains(target)) mediaEvent(editor, { type: 'outside', host });
     };
@@ -943,7 +941,7 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
               onInteractOutside={(event) => {
                 const target = event.detail.originalEvent.target;
                 if (target instanceof Node && host.contains(target)) event.preventDefault();
-                else if (!interrupted()) mediaEvent(editor, { type: 'outside', host });
+                else mediaEvent(editor, { type: 'outside', host });
               }}
             >
               <div ref={setFloatingActions} data-media-chrome='' />
@@ -981,10 +979,9 @@ export const DocumentMediaBlock = React.memo(function DocumentMediaBlock({
               else drafts.event(blockId, { type: 'cancel', session: captionSession.current, caption: props.caption });
             }}
             onBlur={(event) => {
-              // A key already closed it, or the window went to another app or a
-              // dialog came up by itself, and the field is still the user's to
-              // come back to.
-              if (closedOnKey.current || !event.currentTarget.ownerDocument.hasFocus() || interrupted()) return;
+              // A key already closed it, or the window went to another app and
+              // the field is still the user's to come back to.
+              if (closedOnKey.current || !event.currentTarget.ownerDocument.hasFocus()) return;
               commitCaption(event.currentTarget.value);
             }}
           />

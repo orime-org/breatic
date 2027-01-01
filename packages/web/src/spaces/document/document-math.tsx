@@ -43,7 +43,6 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { MATH_BLOCK_SOURCE_ATTR, MATH_SOURCE_ATTR, formulaSourceHolder } from '@web/lib/formula-source';
 import { DISPLAY_MATH_SCROLLER, KATEX_OPTIONS } from '@web/lib/katex-options';
 import { compositionEnd, keyBelongsToInputMethod, type CompositionEnd } from '@web/lib/composition-end';
-import { interrupted } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 import { BODY_SCROLLER_CLASS } from '@web/spaces/document/document-body-scroller';
 import { DOC_TABLE, cellDepthOf } from '@web/spaces/document/document-table-nodes';
@@ -598,7 +597,7 @@ const MathFace = React.memo(function MathFace({
             actions.focused(true);
           }}
           onBlur={(event) => {
-            if (event.currentTarget.contains(event.relatedTarget as Node | null) || interrupted()) return;
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
             actions.focused(false);
             // A switch to another window lands on the formula, as Escape does,
             // so the keyboard is in the body when the window comes back.
