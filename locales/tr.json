@@ -1445,6 +1445,7 @@
       "force": {
         "draft_480p": "Taslak bunu 480p'ye sabitler",
         "hdr_4k": "HDR bunu 4K'ya sabitler",
+        "last_frame_1080p": "Son kare bunu 1080p'ye sabitler",
         "prime_4k": "4K için Prime gerekir"
       }
     },

@@ -73,8 +73,8 @@ function sentenceOf(limit: InputLimitShape): { key: string; count: number; name:
 
 /**
  * Tell the user, in their language, why a model takes no run as set up (#1521): the limit the run broke when the
- * refusal states a count, the setting relaxed moderation does not take when that is what stopped it, else that the settings do not suit the model. One sentence, the same on the panel, in the
- * server's refusal and on a failed node.
+ * refusal states a count, else the setting relaxed moderation does not take when that is what stopped it, else that the
+ * settings do not suit the model. One sentence, the same on the panel, in the server's refusal and on a failed node.
  * @param refusal - The refusal of the first upstream the run's route would try.
  * @param model - What the user knows the model as.
  * @returns The sentence.
@@ -82,7 +82,7 @@ function sentenceOf(limit: InputLimitShape): { key: string; count: number; name:
  */
 export function inputRefusalText(refusal: InputRefusalShape, model: string): string {
   const { limit, relaxed } = refusalFacts(refusal);
-  if (relaxed !== undefined) {
+  if (relaxed !== undefined && limit === undefined) {
     return t("server.model.input_limit.relaxed_moderation", { model, field: t(RELAXED_FIELDS[relaxed] ?? `canvas.generatePanel.param.${relaxed}`) });
   }
   const sentence = limit === undefined ? undefined : sentenceOf(limit);

@@ -1445,6 +1445,7 @@
       "force": {
         "draft_480p": "El borrador la fija en 480p",
         "hdr_4k": "El HDR la fija en 4K",
+        "last_frame_1080p": "El fotograma final la fija en 1080p",
         "prime_4k": "4K requiere Prime"
       }
     },

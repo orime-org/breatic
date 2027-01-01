@@ -33,7 +33,7 @@ export function gateWords(gate: ParamGate, quoted = true): string {
    */
   const named = (name: string): string => (quoted ? `"${name}"` : name);
   const equals = Object.entries(gate.equals ?? {}).map(([name, value]) => `${named(name)} is ${JSON.stringify(value)}`);
-  return [...(gate.flag_on !== undefined ? [`${named(gate.flag_on)} is on`] : []), ...equals].join(" and ");
+  return [...(gate.flag_on !== undefined ? [`${named(gate.flag_on)} is on`] : []), ...equals, ...(gate.filled !== undefined ? [`${named(gate.filled)} is filled`] : [])].join(" and ");
 }
 
 /**

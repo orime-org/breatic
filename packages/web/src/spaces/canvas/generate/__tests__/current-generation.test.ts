@@ -191,6 +191,23 @@ describe('what a node would run right now', () => {
     expect(Object.hasOwn(now?.params ?? {}, RELAXED_MODERATION)).toBe(false);
   });
 
+  it('says a run goes out with relaxed moderation only where its payer and its model may have it (inner#2512)', () => {
+    const params = { [RELAXED_MODERATION]: { description: '', default: false, values: [true, false], fill: 'panel' as const } };
+    const now = (held: boolean, over: Partial<KeyPlan> = {}, exclusive: string | undefined = 'orime'): ReturnType<typeof currentGeneration> => currentGeneration(
+      'video',
+      { handling: false, mode: 't2v', model: 'switched', paramsByModel: { switched: { [RELAXED_MODERATION]: held } } },
+      { ...catalog, video: [{ ...video('switched', ['t2v'], params), availability: { upstreams: [], ...(exclusive && { exclusive }) } }] },
+      noVoice,
+      { payer: 'self', payerUserId: null, llm: { usesAccountKey: false }, relaxedModeration: true, inMainlandChina: false, models: {}, upstreamNames: {}, ...over } as unknown as KeyPlan,
+    );
+    expect(now(true)).toMatchObject({ relaxed: true });
+    expect(now(true)).not.toHaveProperty('forced');
+    expect(now(false)).not.toHaveProperty('relaxed');
+    expect(now(true, { relaxedModeration: false })).not.toHaveProperty('relaxed');
+    expect(now(true, { models: { switched: { upstream: 'wavespeed' } } } as unknown as Partial<KeyPlan>)).not.toHaveProperty('relaxed');
+    expect(now(true, {}, '')).not.toHaveProperty('relaxed');
+  });
+
   it('says beside what the user chose the values the model forces over it, which is what runs (inner#2496)', () => {
     const forcing: ModelEntry = {
       ...video('forcing', ['t2v'], {
@@ -214,6 +231,24 @@ describe('what a node would run right now', () => {
     expect(hdr?.forced).toEqual({ resolution: '4k', prime: true });
     expect(now({ resolution: '4k', prime: true })).not.toHaveProperty('forced');
     expect(now({})).not.toHaveProperty('forced');
+  });
+
+  it('says the resolution a mode with a last frame holds, before the frame is picked (inner#2512)', () => {
+    const framed: ModelEntry = {
+      ...video('framed', ['i2v', 'first_last'], {
+        resolution: { description: '', default: '1080p', values: ['540p', '1080p'], fill: 'panel' },
+        end_image: { description: '', default: null, accepts: 'image', modes: ['first_last'], fill: 'canvas' },
+      }),
+      forces: [{ id: 'last_frame_1080p', when: { filled: 'end_image' }, set: { resolution: '1080p' }, lock: true }],
+    };
+    const now = (mode: string): ReturnType<typeof currentGeneration> => currentGeneration(
+      'video',
+      { handling: false, mode, model: 'framed', paramsByModel: { framed: { resolution: '540p' } } },
+      { ...catalog, video: [framed] },
+      noVoice,
+    );
+    expect(now('first_last')?.forced).toEqual({ resolution: '1080p' });
+    expect(now('i2v')).not.toHaveProperty('forced');
   });
 
   // The panel turns a draft off where the run does not go to our gateway, before it applies the forced values.

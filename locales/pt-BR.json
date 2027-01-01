@@ -1445,6 +1445,7 @@
       "force": {
         "draft_480p": "O rascunho é sempre em 480p",
         "hdr_4k": "O HDR é sempre em 4K",
+        "last_frame_1080p": "Com frame final, é sempre em 1080p",
         "prime_4k": "4K precisa do Prime"
       }
     },

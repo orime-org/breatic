@@ -40,6 +40,7 @@ import { tool, type Tool } from "ai";
 import { z } from "zod";
 
 import {
+  applyForcesInMode,
   canConnect,
   keyStanding,
   formatCredits,
@@ -511,7 +512,7 @@ async function pricesOf(answer: Extract<ProposalAnswer, { placed: true }>, judge
       .filter(({ model }) => !onPayerKey.has(model))
       .map(async ({ node, index, model }): Promise<ProposalPrice> => {
         const held = existing.kept.get(index)?.sources ?? [];
-        const estimate = await estimateModelCredits(model, { params: wiredParams(judged, node, index, held), prompt: wordsOf(node), outputCount: node.outputCount });
+        const estimate = await estimateModelCredits(model, { params: inMode(node, wiredParams(judged, node, index, held)), prompt: wordsOf(node), outputCount: node.outputCount });
         if (estimate === undefined) return { index };
         // What a node's own words @ is counted when it runs.
         const floor = estimate.bound === "exact" && held.some(({ into }) => into === "pool");
@@ -775,7 +776,18 @@ export function sentParams(proposal: CanvasProposal, node: ProposalNode, index: 
   // Only what the wiring adds: the run already shaped the node's own params (a single voice drops its speakers).
   const own = node.params ?? {};
   const wired = Object.entries(wiredParams(proposal, node, index, held)).filter(([name]) => !(name in own));
-  return { ...runParams, ...Object.fromEntries(wired) };
+  return inMode(node, { ...runParams, ...Object.fromEntries(wired) });
+}
+
+/**
+ * A generation's params with the values its mode holds, its sources not picked yet included, as the panel shows them.
+ * @param node - The generation.
+ * @param params - Its params.
+ * @returns The params it runs with.
+ */
+function inMode(node: ProposalNode, params: Record<string, unknown>): Record<string, unknown> {
+  const chosen = chosenModelOf(node);
+  return applyForcesInMode(chosen?.forces ?? [], params, chosen?.needs ?? []).params;
 }
 
 /**

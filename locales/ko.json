@@ -1421,6 +1421,7 @@
       "force": {
         "draft_480p": "초안은 480p로 고정",
         "hdr_4k": "HDR은 4K로 고정",
+        "last_frame_1080p": "마지막 프레임은 1080p로 고정",
         "prime_4k": "4K에는 Prime이 필요함"
       }
     },

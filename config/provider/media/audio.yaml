@@ -403,11 +403,11 @@ models:
         fixed:
           response_format: mp3
         # OpenRouter's price per second of output audio with a video reference (its TTS guide, the endpoint's video rate),
-        # estimated on the seconds of the sources, the video's above all.
+        # which is as long as the video; `video` is our param's name, as the voice samples share its field.
         pricing:
           kind: formula
           base_price: 15000
-          formula: '{"total_price": base_price * get_duration(input_references)}'
+          formula: '{"total_price": base_price * get_duration(video)}'
           discount_rate: 100
   vocal-remover:
     upstreams:

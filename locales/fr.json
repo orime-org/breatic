@@ -1445,6 +1445,7 @@
       "force": {
         "draft_480p": "Une ébauche est toujours en 480p",
         "hdr_4k": "Le HDR est toujours en 4K",
+        "last_frame_1080p": "Une image de fin impose le 1080p",
         "prime_4k": "La 4K nécessite Prime"
       }
     },

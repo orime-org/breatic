@@ -1445,6 +1445,7 @@
       "force": {
         "draft_480p": "Draft fixes it at 480p",
         "hdr_4k": "HDR is made at 4K",
+        "last_frame_1080p": "An end frame needs 1080p",
         "prime_4k": "4K needs Prime"
       }
     },
