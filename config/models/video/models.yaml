@@ -1000,7 +1000,7 @@ models:
         max_bytes: 10000000
         max_side: 4096
         max_ratio: 4
-        limits_source: ["https://docs.platform.pixverse.ai/upload-image-13016631e0.md"]
+        limits_source: ["https://docs.platform.pixverse.ai/upload-image-13016631e0.md", "https://docs.toapis.com/docs/en/api-reference/videos/pixverse-v7/generation.md"]
         optional: true
         fill: "pool"
         mention: "@image{n}"
@@ -1152,7 +1152,7 @@ models:
         max_items: 3
         accepts: "audio"
         containers: ["mp3", "wav"]
-        limits_source: ["https://kling.ai/document-api/api/video/4-0/video-omni.md"]
+        limits_source: ["https://kling.ai/document-api/api/video/4-0/voice-customization.md"]
         optional: true
         fill: "pool"
         mention: "@Audio{n}"
@@ -3384,7 +3384,7 @@ models:
         max_bytes: 10000000
         max_side: 4096
         max_ratio: 4
-        limits_source: ["https://docs.platform.pixverse.ai/upload-image-13016631e0.md"]
+        limits_source: ["https://docs.platform.pixverse.ai/upload-image-13016631e0.md", "https://docs.toapis.com/docs/en/api-reference/videos/pixverse-v7/generation.md"]
         fill: "canvas"
       shots:
         description: "Shots, each with its own prompt, written into the prompt in order"

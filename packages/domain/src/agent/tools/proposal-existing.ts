@@ -270,6 +270,17 @@ function sings(sent: Sent, index: number): boolean {
 }
 
 /**
+ * The address a slot holds its pick by: the pick itself, or its `url` in a slot that keeps its cover too.
+ * @param held - What the slot stores.
+ * @returns The address, or undefined when it holds none.
+ * @throws {never} Never.
+ */
+function addressIn(held: unknown): string | undefined {
+  const url = typeof held === "object" && held !== null && "url" in held ? held.url : held;
+  return typeof url === "string" ? url : undefined;
+}
+
+/**
  * The material a generation on the canvas holds beside what the proposal
  * brings it: what its slots hold, and the nodes its own words still @.
  * @param sent - What the model sent.
@@ -289,7 +300,7 @@ function heldSources(sent: Sent, index: number, read: ReadCanvasNode, mentioned:
   const slots = Object.entries(generation.slots?.[node.mode ?? generation.mode] ?? {}).flatMap(([into, value]): HeldSource[] =>
     node.fills?.[into] !== undefined || brought.some((edge) => edge.into === into)
       ? []
-      : (Array.isArray(value) ? value : [value]).map((url) => ({ into, kind: undefined, url: typeof url === "string" ? url : undefined })));
+      : (Array.isArray(value) ? value : [value]).map((held) => ({ into, kind: undefined, url: addressIn(held) })));
   // The read names what any of its boxes @; which box it runs is known only when it holds one.
   const oneBox = (node.mode ?? generation.mode) === generation.mode && Object.keys(generation.promptsByMode ?? {}).length <= 1 && generation.heldShots === undefined;
   const wired = new Set(brought.map((edge) => sent.nodes[edge.fromIndex]?.existing));

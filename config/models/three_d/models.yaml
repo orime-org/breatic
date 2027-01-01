@@ -284,7 +284,7 @@ models:
         max_items: 4
         accepts: "image"
         max_bytes: 20000000
-        limits_source: ["https://developers.tripo3d.ai/en/docs/generation-multiview-to-model/standard.md"]
+        limits_source: ["https://developers.tripo3d.ai/en/docs/generation-multiview-to-model/standard.md", "https://developers.tripo3d.ai/en/docs/files.md"]
         fill: "canvas"
       texture: *tripo_texture
       pbr: *tripo_pbr

@@ -330,7 +330,7 @@
         "media_side_min": "{field}: الحد الأدنى لكل من العرض والارتفاع في {model} هو {min, number} بكسل. أبعاد هذا الملف: {actual}.",
         "media_pixels_max": "{field}: الحد الأقصى لإجمالي البكسلات (العرض × الارتفاع) في {model} هو {max, number}. أبعاد هذا الملف: {actual}.",
         "media_pixels_min": "{field}: الحد الأدنى لإجمالي البكسلات (العرض × الارتفاع) في {model} هو {min, number}. أبعاد هذا الملف: {actual}.",
-        "media_ratio_max": "{field}: لا يقبل {model} ضلعًا طويلًا يتجاوز {max, number} ضعف الضلع القصير. أبعاد هذا الملف: {actual}.",
+        "media_ratio_max": "{field}: لا يقبل {model} ضلعًا طويلًا يتجاوز {max, plural, zero {# ضعف} one {ضعف} two {ضعفي} few {# أضعاف} many {# ضعف} other {# ضعف}} الضلع القصير. أبعاد هذا الملف: {actual}.",
         "media_sizes": "{field}: لا يقبل {model} إلا هذه الأبعاد: {sizes}. أبعاد هذا الملف: {actual}.",
         "unsupported": "لا يمكن لـ {model} إجراء عملية التنفيذ هذه بالإعدادات الحالية. يرجى تغيير الإعدادات أو اختيار نموذج آخر.",
         "relaxed_moderation": "عند تفعيل الإشراف المخفف، لا يدعم {model} الإعداد الحالي لـ «{field}». يرجى تغييره أو إيقاف الإشراف المخفف."

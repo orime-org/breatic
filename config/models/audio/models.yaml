@@ -281,7 +281,7 @@ models:
     guide: "Starts from an existing recording: keeps its melody and re-renders it in a new style instead of composing a new piece."
     usage:
       strengths: "Makes a new rendition of an existing song in a different style. MiniMax says Cover pulls out the melodic skeleton, so the melody stays while the genre or arrangement changes, such as folk to metal or a symphony to synths. Lyrics are extracted from the source automatically by speech recognition."
-      limits: "Prompt required, 10-300 characters. Source audio 6 seconds to 6 minutes, at most 50 MB, in common audio formats such as mp3, wav and flac."
+      limits: "Prompt required, 10-300 characters. Source audio 6 seconds to 6 minutes, as an MP3 of at most 50 MB; any other audio is made into one before it is sent."
       inputs:
         audio: "The song to cover: its melody is kept and its lyrics are extracted by speech recognition, while the new style comes from the prompt."
       prompt: "Describes the target cover style in 10-300 characters: genre, instruments, tempo and mood (MiniMax's example: Jazz, smooth, late night lounge, saxophone)."
@@ -299,7 +299,7 @@ models:
         accepts: "audio"
         containers: ["mp3"]
         max_bytes: 50000000
-        limits_source: ["https://platform.minimax.io/docs/api-reference/music-generation.md"]
+        limits_source: ["https://platform.minimax.io/docs/api-reference/music-generation.md", "https://wavespeed.ai/docs/docs-api/minimax/minimax-music-cover"]
         fill: "canvas"
 
   - name: "suno-cover"

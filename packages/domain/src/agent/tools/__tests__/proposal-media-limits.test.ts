@@ -56,6 +56,7 @@ const CANVAS: ReadCanvas = {
     { id: "n-fits", type: "video", name: "Fits", locked: false, content: FITS, partial: false, cut: [] },
     { id: "n-made", type: "video", name: "Made", locked: false, content: WIDE, generation: { mode: "t2v", model: "kling-v4.0-text-to-video", params: { duration: 5 }, prompt: "A hall.", promptsByMode: { t2v: "A hall." } }, partial: false, cut: [] },
     { id: "n-clip", type: "video", name: "Clip", locked: false, generation: { mode: "ref", model: MODEL, params: { duration: 5 }, prompt: "Like @Wide.", promptsByMode: { ref: "Like @Wide." } }, mentions: { "n-wide": "Wide" }, partial: false, cut: [] },
+    { id: "n-lips", type: "video", name: "Lips", locked: false, generation: { mode: "talking_head", model: "infinitetalk-video-to-video", params: {}, slots: { talking_head: { video: { url: WIDE, cover: "https://resource.example/cover.png" }, audio: { url: "https://resource.example/line.mp3" } } } }, partial: false, cut: [] },
     { id: "n-other", type: "video", name: "Other", locked: false, generation: { mode: "ref", model: MODEL, params: { duration: 5 }, prompt: "A hall.", promptsByMode: { ref: "A hall." } }, partial: false, cut: [] },
   ],
   edges: [{ source: "n-wide", target: "n-clip" }],
@@ -95,6 +96,11 @@ describe("a file the generation's model does not take", () => {
     const other = { role: "generate", type: "video", existing: "n-other", prompt: NEW_CLIP.prompt };
     expect(await propose([{ role: "source", type: "video", existing: "n-wide" }, other])).toMatchObject(REFUSED);
     expect(await propose([{ role: "source", type: "video", existing: "n-fits" }, other])).toMatchObject({ placed: true });
+  });
+
+  it("is refused when a slot the generation keeps holds it with its cover, under the model the proposal switches to", async () => {
+    const swapped = { role: "generate", type: "video", existing: "n-lips", model: "sync-lipsync-3" };
+    expect(await propose([swapped], false)).toMatchObject({ placed: false, reason: expect.stringMatching(/8000x4000/) });
   });
 
   it("is left to the run where the generation holds it as it stands", async () => {

@@ -928,7 +928,7 @@ models:
         accepts: "image"
         max_bytes: 50000000
         max_side: 4096
-        limits_source: ["https://dev.meta.ai/docs/api-reference/images/schemas.md"]
+        limits_source: ["https://dev.meta.ai/docs/api-reference/images/schemas.md", "https://wavespeed.ai/docs/docs-api/meta/meta-muse-image-2-edit"]
         fill: "pool"
         mention: "@Image{n}"
       style_images:
