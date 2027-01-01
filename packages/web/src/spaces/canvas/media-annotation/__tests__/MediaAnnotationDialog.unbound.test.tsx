@@ -6,7 +6,7 @@
  * over, and the playhead lands on the note's frame once the picture binds.
  */
 import * as React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -16,7 +16,7 @@ import type { MediaPlayerVideoSnapshot } from '@web/spaces/canvas/nodes/_shared/
 import { frameSeek } from '@web/spaces/canvas/media-annotation/media-annotation-list';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { MediaAnnotationDialog } from '@web/spaces/canvas/media-annotation/MediaAnnotationDialog';
-import { fillMentionBox } from '@web/test-utils/mention-box';
+import { fillMentionBox, mentionBoxText } from '@web/test-utils/mention-box';
 
 const GRID = { fps: { numerator: 30000, denominator: 1001 }, frameCount: 300 };
 const { FRAME, SRC } = vi.hoisted(() => ({ FRAME: 120 * 1001 / 30000, SRC: 'https://assets.example.test/clip.mp4' }));
@@ -136,6 +136,43 @@ describe('MediaAnnotationDialog on a node that gets locked', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onClose).toHaveBeenCalledTimes(closes ? 1 : 0);
   });
+});
+
+// inner#1040: what closes over the text being written hands the caret back to it.
+describe('MediaAnnotationDialog asking whether to discard the words being written', () => {
+  it.each([
+    ['Escape in the box', (): void => { fireEvent.keyDown(screen.getByTestId('doc-comment-media-annotation-input'), { key: 'Escape' }); }],
+    ['the close button', (): void => { const close = within(screen.getByTestId('media-annotation-dialog')).getByRole('button', { name: 'Close' }); close.focus(); fireEvent.click(close); }],
+  ])('puts the user back in the box on Keep writing, asked by %s', async (_name, ask) => {
+    write('too dark');
+    ask();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep writing' }));
+    const box = screen.getByTestId('doc-comment-media-annotation-input');
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(mentionBoxText(box)).toBe('too dark');
+  });
+
+  it('leaves the box alone once the words are discarded', async () => {
+    write('too dark');
+    fireEvent.keyDown(screen.getByTestId('doc-comment-media-annotation-input'), { key: 'Escape' });
+    fireEvent.click(screen.getByTestId('media-annotation-discard'));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(screen.getByTestId('doc-comment-media-annotation-input')).not.toHaveFocus();
+  });
+
+  /**
+   * Opens the dialog and writes a note in it.
+   * @param words - The note.
+   */
+  function write(words: string): void {
+    stub.handle = { read: vi.fn(() => ({ time: 0, playing: false, muted: false, volume: 1 })), play: vi.fn(), pause: vi.fn(), seek: vi.fn(), setVolume: vi.fn(), apply: vi.fn() };
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { enabled: false } } })}><TooltipProvider><MediaAnnotationDialog projectId='p1' spaceId='s1' node={node} myRole='editor' viewerId='u1' readOnly={false} onClose={() => undefined} /></TooltipProvider></QueryClientProvider>);
+    fireEvent.keyDown(screen.getByTestId('media-annotation-dialog'), { key: 'i' });
+    const box = screen.getByTestId('doc-comment-media-annotation-input');
+    fillMentionBox(box, words);
+    act(() => box.focus());
+  }
 });
 
 // inner#2342: opened from a bell notice on a thread the list does not hold.

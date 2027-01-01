@@ -127,6 +127,8 @@ interface MediaAnnotationListProps {
   draft: { anchor: DraftAnchor; text: string } | null;
   /** The playhead, which a whole-media note goes back to when its time is put back. */
   playhead: number;
+  /** The side's writing part, which the dialog hands the caret back to. */
+  writeBox: React.RefObject<HTMLDivElement | null>;
   onStart: () => void;
   onType: (text: string) => void;
   onSend: () => void;
@@ -223,7 +225,7 @@ export const MediaAnnotationList = React.memo(function MediaAnnotationList(props
       </ScrollArea>
       {canWrite ? (
         // Pressing into the text starts a note; focus alone does not (a window coming back, a press on Cancel or the time).
-        <div data-testid='media-annotation-write' className='shrink-0 border-t border-border p-2'
+        <div ref={props.writeBox} data-testid='media-annotation-write' className='shrink-0 border-t border-border p-2'
           onPointerDown={(event) => { if (textBoxAt(event.target) !== null) props.onStart(); }}>
           {draft !== null && (timed || draft.anchor.pin !== null || draft.anchor.marks.length > 0) ? (
             <div className='mb-1.5 flex flex-wrap gap-1 text-2xs'>

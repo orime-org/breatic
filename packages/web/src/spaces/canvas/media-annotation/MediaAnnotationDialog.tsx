@@ -360,6 +360,17 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
     setDiscardAsked(false);
     if (closeAfterDiscard.current) onClose();
   }, [onClose]);
+  const writeBox = React.useRef<HTMLDivElement>(null);
+  /**
+   * Puts the user back in the box when the discard question closes on Keep writing, whatever asked it.
+   * @param event - The question's close focus.
+   */
+  const backToWriting = React.useCallback((event: Event): void => {
+    const input = writeBox.current?.querySelector<HTMLElement>('[contenteditable="true"]');
+    if (draftRef.current.status !== 'writing' || input == null) return;
+    event.preventDefault();
+    input.focus();
+  }, []);
   // The draft belongs to the picture it was started on, and to someone who may write. It goes without asking (inner#2222 DD §7.1),
   // so a discard question already open ends with it.
   React.useEffect(() => {
@@ -626,6 +637,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
             timed={timed}
             draft={listDraft}
             playhead={transport.playhead}
+            writeBox={writeBox}
             onStart={onStart}
             onType={onType}
             onSend={onSend}
@@ -637,7 +649,7 @@ export function MediaAnnotationDialog({ projectId, spaceId, node, myRole, viewer
           />
         </div>
         <AlertDialog open={discardAsked} onOpenChange={(open) => { if (!open) setDiscardAsked(false); }}>
-          <AlertDialogContent>
+          <AlertDialogContent onCloseAutoFocus={backToWriting}>
             <AlertDialogHeader><AlertDialogTitle>{t('canvas.mediaAnnotation.discardTitle')}</AlertDialogTitle></AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{t('canvas.mediaAnnotation.keepWriting')}</AlertDialogCancel>
