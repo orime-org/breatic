@@ -18,7 +18,7 @@ import { Button } from '@web/components/ui/button';
 import { miniToolAnalysesApi, miniToolAnalysisQuery, latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { nodeDataMap, readEdges, runCanvasUndoBatch, type CanvasNodeView, type CanvasUndoStep } from '@web/data/yjs/canvas-space';
-import { commitVideoSceneAnalysis, commitVideoToolAnalysisRef, commitVideoToolDraft, clearVideoToolDraft, readVideoToolDraft, rebindVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
+import { commitVideoSceneAnalysis, commitVideoToolAnalysisRef, commitVideoToolDraft, clearVideoToolDraft, isOpeningDraft, readVideoToolDraft, rebindVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
 import { useVideoToolDraft } from '@web/data/yjs/use-video-tool-draft';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
@@ -28,7 +28,7 @@ import { MiniToolPanel } from '@web/spaces/canvas/mini-tool/MiniToolPanel';
 import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { useCanvasContext, useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import { evaluateNodeGate } from '@web/spaces/canvas/node-gate';
-import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, isOpeningDraft, overPeopleLimit, resetDialoguePeople, transitionHostInputId, videoToolSourceOf } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
+import { createVideoToolDraft, currentPeopleResult, eraseTrackingStatus, fitToGrids, overPeopleLimit, resetDialoguePeople, transitionHostInputId, videoToolSourceOf } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { expandDrop, isExpanded, type PixelSize } from '@web/spaces/canvas/mini-tool/expand-frame';
 import { VideoResultPreviewDialog } from '@web/spaces/canvas/mini-tool/video/VideoResultPreviewDialog';
 import type { CanvasEraseLimits, CanvasExpandLimits, CanvasLipSyncLimits, CanvasRetakeLimits } from '@web/data/api/canvas';
@@ -536,7 +536,8 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     const latest = readVideoToolDraft(doc, nodeId, toolId);
     if (latest.state === 'supported') { if (next.draftId !== latest.draft.draftId || next.revision !== latest.draft.revision) return false; }
     else if (latest.state !== 'absent' || initial?.presentationRef === undefined || next.draftId !== initial.draftId || next.revision !== initial.revision) return false;
-    const draft = { ...next, revision: undo === false && isOpeningDraft(next) ? next.revision : newId() };
+    // A draft nobody has changed stays one when the panel writes by itself.
+    const draft = { ...next, revision: undo === false ? next.revision : newId() };
     if (typeof undo !== 'symbol') return commitVideoToolDraft(doc, nodeId, toolId, draft, undo);
     const held = typing.current;
     let written = false;
@@ -726,7 +727,8 @@ export function VideoToolPanelContainer(props: VideoToolPanelContainerProps): Re
     // Current keeps its rule: it waits for a frame actually shown.
     if (frameRequest === 'current' && (time === null || grid === null)) return;
     const draft = current as VideoToolDraftById['video.extract-frames'];
-    change({ ...draft, params: { ...draft.params, mode: frameRequest, ...(frameRequest === 'current' && time !== null && grid !== null ? { frameIndex: frameIndexOfMediaTime(time, grid) } : {}) } });
+    // In a draft nobody has changed the mode is part of how the tool opened.
+    change({ ...draft, params: { ...draft.params, mode: frameRequest, ...(frameRequest === 'current' && time !== null && grid !== null ? { frameIndex: frameIndexOfMediaTime(time, grid) } : {}) } }, !isOpeningDraft(draft));
   }, [frameRequest, current, presentation, grid, change, store]);
   const spec = miniToolById(toolId);
   // The strip reads the actual presented frame itself while the source plays; the panel keeps its pause-and-seek cadence.

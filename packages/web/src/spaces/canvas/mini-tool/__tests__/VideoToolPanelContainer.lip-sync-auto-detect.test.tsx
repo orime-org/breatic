@@ -24,10 +24,10 @@ vi.mock('@web/lib/toast', () => ({ toast: { error: vi.fn(), warning: vi.fn(), su
 
 import { toast } from '@web/lib/toast';
 import { VideoToolPanelContainer } from '../video/VideoToolPanelContainer';
-import { createVideoToolDraft, isOpeningDraft } from '../video/video-tool-edit';
+import { createVideoToolDraft } from '../video/video-tool-edit';
 import { CanvasContext } from '../../canvas-context';
 import { addNode, nodeDataMap, type CanvasNodeView } from '@web/data/yjs/canvas-space';
-import { commitVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
+import { commitVideoToolDraft, isOpeningDraft } from '@web/data/yjs/video-tool-drafts';
 import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
 import { miniToolAnalysesApi } from '@web/data/api/mini-tool-analyses';
 import { canvasSessions } from '@web/stores/canvas-session';

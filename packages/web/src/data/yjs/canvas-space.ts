@@ -86,8 +86,8 @@ export type CanvasNodeView = TypedNodeView & {
  * `source → target` means `source` is a reference input for `target`'s
  * generation. (The former `kind: 'primary' | 'reference'` discriminant was
  * removed — every connection is a reference; there is no other edge kind.)
- * `toolId` is optional lineage metadata stamped by a mini-tool that created
- * the target node.
+ * `toolId` says what put the target node there from the source (a mini-tool, a
+ * reading, results placed beside it); a connection somebody drew has none.
  */
 export interface CanvasEdge {
   id: string;

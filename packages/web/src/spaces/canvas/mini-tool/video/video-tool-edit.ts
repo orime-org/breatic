@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { newId } from '@breatic/shared';
-import { fitTransitions, videoToolSourceRefSchema, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolPresentationRef, type VideoClipRates, type VideoPlanGrid, type VideoToolDialogueRow, type VideoToolDraft, type VideoToolDraftById, type VideoToolId, type VideoToolSourceRef, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
+import { fitTransitions, videoToolSourceRefSchema, type MiniToolAnalysisRecord, type MiniToolAnalysisResult, type MiniToolPresentationRef, type VideoClipRates, type VideoPlanGrid, type VideoToolDialogueRow, type VideoToolDraftById, type VideoToolId, type VideoToolSourceRef, type VideoToolTimelineClip } from '@breatic/shared/mini-tools';
 import { latestMiniToolAnalysis } from '@web/data/api/mini-tool-analyses';
 import type { MiniToolDraft } from '@web/stores/canvas-session';
 import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
@@ -41,16 +41,6 @@ export function createVideoToolDraft<K extends VideoToolId>(toolId: K, source: V
     'video.split': { ...common, params: { cuts: [] } },
   };
   return drafts[toolId];
-}
-
-/**
- * Whether a draft is as its tool opened it. Its revision is its own id until the user changes something in it.
- * @param draft - The draft.
- * @returns True while the user has changed nothing.
- * @throws {never} Never.
- */
-export function isOpeningDraft(draft: VideoToolDraft): boolean {
-  return draft.revision === draft.draftId;
 }
 
 /**

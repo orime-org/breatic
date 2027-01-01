@@ -41,6 +41,7 @@ import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
 import { createVideoToolDraft } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import { placeBesideNode } from '@web/spaces/canvas/place-beside-node';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import * as documentMedia from '@web/spaces/document/document-external-media';
 import * as documentEditors from '@web/spaces/document/document-editor-cache';
@@ -738,6 +739,14 @@ describe('undo_last_step', () => {
     if (toolId === undefined) expect(undone).toEqual(changedSince(id));
     else expect(undone.error).toBeUndefined();
     expect(nodesNow()).toHaveLength(toolId === undefined ? 2 : 1);
+  });
+
+  it('takes back a node whose results somebody put in nodes of their own since', async () => {
+    const one = agent();
+    await propose(one, [added]);
+    placeBesideNode(PID, CANVAS, nodesNow()[0]!.id, 'u-1', { type: 'image', prefix: 'VIEW', cols: 1, tiles: [{ size: undefined, data: {} }] });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.name)).toEqual(['VIEW-Sky']);
   });
 
   it('takes back a name it gave a node that somebody has connected since', async () => {

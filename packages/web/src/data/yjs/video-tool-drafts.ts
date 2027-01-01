@@ -83,10 +83,21 @@ export function readVideoToolDraft<K extends VideoToolId>(
 }
 
 /**
- * Binds the stored draft to the selected version as a new draft (frames-split §7.13 Rebind): a new draftId and revision
- * under the selected presentationRef, and the analysis references of the old draft dropped, as one undo step. The caller
- * has checked the values against the selected grid; values the selected grids change (a transition that no longer fits
- * becomes a Cut) come in `params` and are written in the same step, so one undo restores both.
+ * Whether a draft is as its tool opened it. Its revision is its own id until the user changes something in it.
+ * @param draft - The draft.
+ * @returns True while the user has changed nothing.
+ * @throws {never} Never.
+ */
+export function isOpeningDraft(draft: VideoToolDraft): boolean {
+  return draft.revision === draft.draftId;
+}
+
+/**
+ * Binds the stored draft to the selected version as a new draft (frames-split §7.13 Rebind): a new draftId and revision,
+ * the same one while the user has changed nothing, under the selected presentationRef, and the analysis references of the
+ * old draft dropped, as one undo step. The caller has checked the values against the selected grid; values the selected
+ * grids change (a transition that no longer fits becomes a Cut) come in `params` and are written in the same step, so one
+ * undo restores both.
  * @param doc - The live canvas document.
  * @param nodeId - The host node.
  * @param toolId - The tool being rebound.
@@ -100,7 +111,8 @@ export function rebindVideoToolDraft(doc: Y.Doc, nodeId: string, toolId: VideoTo
   const data = nodeDataMap(doc, nodeId);
   const reading = readVideoToolDraft(doc, nodeId, toolId);
   if (data === null || reading.state !== 'supported' || reading.draft.revision !== revision) return false;
-  const next = videoToolDraftSchema(toolId).parse({ ...reading.draft, draftId: newId(), revision: newId(), presentationRef: structuredClone(presentationRef), ...(params === undefined ? {} : { params }) });
+  const draftId = newId();
+  const next = videoToolDraftSchema(toolId).parse({ ...reading.draft, draftId, revision: isOpeningDraft(reading.draft) ? draftId : newId(), presentationRef: structuredClone(presentationRef), ...(params === undefined ? {} : { params }) });
   const references = videoToolAnalysisRefs(Object.fromEntries(data.entries()))
     .filter((reference) => reference.draftId === reading.draft.draftId && reference.toolId === toolId);
   const name = docNameOf(doc);

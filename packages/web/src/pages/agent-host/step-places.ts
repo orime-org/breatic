@@ -14,10 +14,10 @@ import { serializeCanonicalJson, type VideoToolDraft } from '@breatic/shared/min
 
 import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { itemNow, itemsIn, madeNow, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
+import { isOpeningDraft } from '@web/data/yjs/video-tool-drafts';
 import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR, MENTION_THUMBNAIL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import { lockedNodeIds } from '@web/spaces/canvas/group-membership';
-import { isOpeningDraft } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { NOT_COPIED } from '@web/spaces/canvas/node-clipboard';
 import { blocksOf, boxIdOf, boxOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 
