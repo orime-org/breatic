@@ -17,6 +17,10 @@ vi.mock('@breatic/shared', async (importOriginal) => ({
   httpRequest,
 }));
 
+/** The player's measured size; null until it is laid out, as under jsdom. */
+const box = vi.hoisted(() => ({ size: null as { width: number; height: number } | null }));
+vi.mock('@web/lib/use-box-size', () => ({ useBoxSize: () => box.size }));
+
 const { Waveform } = await import('@web/spaces/canvas/nodes/_shared/Waveform');
 const { barsFromPeaks, FIXED_WAVEFORM_BARS } = await import('@web/spaces/canvas/nodes/_shared/waveform-bars');
 const { announceAudioPeaksReady } = await import('@web/spaces/canvas/mini-tool/audio-peaks-ready');
@@ -72,6 +76,7 @@ async function settle(): Promise<void> {
 }
 
 beforeEach(() => {
+  box.size = null;
   httpRequest.mockReset();
 });
 
@@ -183,3 +188,27 @@ describe('Waveform', () => {
     expect(wave.className).not.toContain('nodrag');
   });
 });
+
+describe('Waveform bar count (inner#2060 visual review, item 2)', () => {
+  it('draws one 3px bar with a 1px gap per 4px of the measured width', () => {
+    box.size = { width: 264, height: 48 };
+    render(<Waveform src='/a.mp3' progress={0} />);
+    expect(screen.getAllByTestId('waveform-bar')).toHaveLength(66);
+  });
+
+  it('draws the peaks over as many bars as the width holds', async () => {
+    box.size = { width: 751, height: 48 };
+    serve({ [AUDIO]: PEAKS });
+    render(<Waveform src={AUDIO} progress={0} />);
+    await waitFor(() => expect(heights()).toEqual(drawn(barsFromPeaks(PEAKS, 188))));
+    expect(heights()).toHaveLength(188);
+  });
+
+  it('fills whole bars up to the progress over the measured count', () => {
+    box.size = { width: 264, height: 48 };
+    render(<Waveform src='/a.mp3' progress={0.5} />);
+    const filled = screen.getAllByTestId('waveform-bar').filter((bar) => !bar.className.includes('/30'));
+    expect(filled).toHaveLength(33);
+  });
+});
+

@@ -12,7 +12,9 @@ import { describe, expect, it } from 'vitest';
 import {
   barsFromPeaks,
   FIXED_WAVEFORM_BARS,
+  fixedWaveformBars,
   WAVEFORM_BAR_COUNT,
+  waveformBarCount,
 } from '@web/spaces/canvas/nodes/_shared/waveform-bars';
 
 /**
@@ -91,3 +93,40 @@ describe('barsFromPeaks', () => {
     expect(Math.max(...bars)).toBe(1);
   });
 });
+
+describe('waveformBarCount', () => {
+  it('fits one 3px bar and its 1px gap per 4px of width', () => {
+    expect(waveformBarCount(264)).toBe(66);
+    expect(waveformBarCount(751)).toBe(188);
+    expect(waveformBarCount(191)).toBe(48);
+  });
+
+  it('draws at least one bar on a width too narrow for one', () => {
+    expect(waveformBarCount(0)).toBe(1);
+  });
+});
+
+describe('barsFromPeaks over a given count', () => {
+  it('spreads three peaks over 66 bars, 22 each', () => {
+    expect(barsFromPeaks([0, 255, 51], 66)).toEqual([...run(22, 0), ...run(22, 1), ...run(22, 0.2)]);
+  });
+
+  it('keeps the loudest peak of each stretch when the bars are fewer than the peaks', () => {
+    const peaks = [...run(500, 10), ...run(500, 100)];
+    expect(barsFromPeaks(peaks, 2)).toEqual([0.1, 1]);
+  });
+});
+
+describe('fixedWaveformBars', () => {
+  it('is the 48-bar fixed shape at 48 bars', () => {
+    expect(fixedWaveformBars(48)).toEqual(FIXED_WAVEFORM_BARS);
+  });
+
+  it('keeps the same pattern over any count, each bar at least a quarter high', () => {
+    const bars = fixedWaveformBars(188);
+    expect(bars).toHaveLength(188);
+    expect(bars.slice(0, 48)).toEqual(FIXED_WAVEFORM_BARS);
+    expect(Math.min(...bars)).toBeGreaterThanOrEqual(0.25);
+  });
+});
+
