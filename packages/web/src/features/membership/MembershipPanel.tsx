@@ -19,6 +19,7 @@ import {
   MembershipLoading,
 } from '@web/features/membership/MembershipContent';
 import { useTranslation } from '@web/i18n/use-translation';
+import { INTERRUPTS } from '@web/lib/overlay-focus';
 import { toast } from '@web/lib/toast';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
@@ -84,6 +85,7 @@ export function MembershipPanel({
           content, and the panel clips instead of scrolling. Grid tracks are
           definite either way (`MembersModal` measured the same trap). */}
       <DialogContent
+        {...INTERRUPTS}
         className='grid max-h-[calc(100vh-80px)] w-[min(880px,calc(100vw-80px))] max-w-none grid-rows-[auto_minmax(0,1fr)] bg-background p-0'
         onCloseAutoFocus={onCloseAutoFocus}
       >

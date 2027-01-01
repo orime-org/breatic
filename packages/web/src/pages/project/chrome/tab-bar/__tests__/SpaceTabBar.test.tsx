@@ -20,6 +20,7 @@ import { useUIStore } from '@web/stores';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
 import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 import { RightToLeftRoot, turnPageRightToLeft } from '@web/test-utils/right-to-left';
+import { interrupt } from '@web/test-utils/interrupt';
 
 vi.mock('@breatic/shared', async (importOriginal) =>
   (await import('@web/test-utils/right-to-left')).withPageDirection(await importOriginal()));
@@ -859,6 +860,20 @@ describe('ending a tab rename', () => {
     expect(screen.queryByTestId('space-tab-name-input-s2')).toBeNull();
     expect(document.activeElement).toBe(renamed);
     expect(document.activeElement).not.toBe(other);
+  });
+
+  it('keeps the field and what was typed under a dialog that came up by itself', async () => {
+    const user = userEvent.setup();
+    const onRenameSpace = vi.fn();
+    setup({ onRenameSpace });
+    await user.dblClick(screen.getByTestId('space-tab-name-s1'));
+    const field = screen.getByTestId('space-tab-name-input-s1');
+    await user.clear(field);
+    await user.type(field, 'Half');
+    const over = interrupt();
+    expect(screen.getByTestId('space-tab-name-input-s1')).toHaveValue('Half');
+    expect(onRenameSpace).not.toHaveBeenCalled();
+    over();
   });
 
   it.each([

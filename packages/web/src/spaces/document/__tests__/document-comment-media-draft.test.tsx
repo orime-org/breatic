@@ -13,7 +13,7 @@
  * dropped, as a draft on words does (A22).
  */
 
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
@@ -35,6 +35,7 @@ import { postComment } from '@web/spaces/document/__tests__/post-comment';
 import { domElementOf } from '@web/spaces/document/document-editor-view';
 import { useCommentAnchors } from '@web/spaces/document/use-comment-anchors';
 import { newSpaceDoc } from '@web/data/yjs/__tests__/helpers/fake-collab';
+import { interrupt } from '@web/test-utils/interrupt';
 
 // Collab writes every annotation (inner#2291); this stands in for it.
 vi.mock('@web/data/yjs/collab-socket', async (importOriginal) =>
@@ -189,6 +190,18 @@ describe('the draft card of a media draft', () => {
     render(<DocumentCommentDraftCard editor={editor as never} draft={draftOf(editor)!} myRole='editor' reading={false} />);
 
     expect(screen.getByTestId('doc-comment-draft-quote').textContent).toBe('a.png');
+  });
+
+  it('keeps an empty draft on a press in a dialog that came up by itself', () => {
+    const { editor } = open([PICTURE]);
+    openMediaCommentDraft(editor, 'pic');
+    render(<DocumentCommentDraftCard editor={editor as never} draft={draftOf(editor)!} myRole='editor' reading={false} />);
+    const over = interrupt();
+    fireEvent.pointerDown(document.activeElement!);
+    expect(draftOf(editor)).not.toBeNull();
+    over();
+    fireEvent.pointerDown(document.body);
+    expect(draftOf(editor)).toBeNull();
   });
 
   it('says the media was deleted once the picture is gone', () => {

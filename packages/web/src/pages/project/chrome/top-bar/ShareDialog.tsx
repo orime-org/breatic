@@ -35,9 +35,9 @@ import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { readTierLimits } from '@web/data/tier-limit/tier-room';
 import { refetchProjectRoster } from '@web/data/use-project-members';
 import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
-import { planDialogOpen, stayUnderPlanDialogs } from '@web/stores/membership-panel';
 import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
+import { interrupted } from '@web/lib/overlay-focus';
 import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole, type TierLimitReached } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
 import { renderSlottedText, slotMarker, withNames } from '@web/lib/slotted-text';
@@ -273,7 +273,6 @@ export function ShareDialog({
         collisionPadding={8}
         className='grid max-h-[var(--radix-popover-content-available-height)] w-max min-w-80 max-w-[calc(100vw-1rem)] grid-rows-[auto_minmax(0,1fr)] p-1'
         onOpenAutoFocus={focusPopover}
-        onInteractOutside={stayUnderPlanDialogs}
         data-testid='share-popover'
       >
         <div>
@@ -286,7 +285,7 @@ export function ShareDialog({
                   type='text'
                   autoComplete='off'
                   // eslint-disable-next-line jsx-a11y/no-autofocus -- the popover hands focus out as it opens, before the form is there; the user opened it to type an address. Under a plan dialog the keyboard is that dialog's, which hands it here as it closes.
-                  autoFocus={!planDialogOpen()}
+                  autoFocus={!interrupted()}
                   value={invite}
                   onChange={(e) => {
                     setInvite(e.target.value);

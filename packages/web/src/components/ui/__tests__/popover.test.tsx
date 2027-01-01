@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
+import { interrupt } from '@web/test-utils/interrupt';
 
 function setup(open: boolean) {
   return render(
@@ -29,6 +30,30 @@ describe('Popover', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     fireEvent.pointerDown(document.body, { button: 0 });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('stays under a dialog that came up by itself, and closes when focus goes elsewhere', async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <>
+        <Popover open onOpenChange={onOpenChange}>
+          <PopoverTrigger asChild>
+            <button type='button'>Open</button>
+          </PopoverTrigger>
+          <PopoverContent><input aria-label='Box' /></PopoverContent>
+        </Popover>
+        <button type='button'>Elsewhere</button>
+      </>,
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    act(() => screen.getByLabelText('Box').focus());
+
+    const over = interrupt();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    over();
+    act(() => screen.getByText('Elsewhere').focus());
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });

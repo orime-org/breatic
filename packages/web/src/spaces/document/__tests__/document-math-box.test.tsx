@@ -20,6 +20,7 @@ import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { t } from '@breatic/shared';
 
 import { open, unmountAll, type Editor } from '@web/spaces/document/__tests__/paste-harness';
+import { interrupt } from '@web/test-utils/interrupt';
 
 afterEach(() => {
   unmountAll();
@@ -202,6 +203,15 @@ describe('closing a block formula’s box (§8.2)', () => {
 
     expect(closed()).toBe(true);
     expect(sourceIn(editor, 'mathBlock')).toBe('x+3');
+  });
+
+  it('stays open under a dialog that came up by itself', async () => {
+    open(BLOCK);
+    const text = await openBy('.katex-display');
+    act(() => text.focus());
+    const over = interrupt();
+    expect(closed()).toBe(false);
+    over();
   });
 
   it('selects the formula and hands the keyboard to the body when the whole window loses focus (§8.2)', async () => {

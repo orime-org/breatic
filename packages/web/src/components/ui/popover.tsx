@@ -3,7 +3,7 @@ import { useDirection } from '@radix-ui/react-direction';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { interrupted, useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { useReadingSide } from '@web/lib/reading-direction';
 import { cn } from '@web/lib/utils';
 
@@ -20,7 +20,8 @@ import { cn } from '@web/lib/utils';
  * Differences vs `Tooltip`:
  *   - Click (not hover) to open
  *   - Larger surface, intended for rich content / forms / lists
- *   - Manages focus inside; closes on outside click / Escape
+ *   - Manages focus inside; closes on outside click / Escape / focus
+ *     going elsewhere, and stays under a dialog that came up by itself
  *
  * Renders content in a portal. Default `align="center"`, `sideOffset={8}`.
  */
@@ -37,7 +38,7 @@ const PopoverContent = React.forwardRef<
     /** Where to portal to; the body when left out. */
     container?: React.ComponentProps<typeof PopoverPrimitive.Portal>['container'];
   }
->(({ className, side, align = 'center', sideOffset = 8, container, onCloseAutoFocus, ...props }, ref) => (
+>(({ className, side, align = 'center', sideOffset = 8, container, onCloseAutoFocus, onFocusOutside, ...props }, ref) => (
   <PopoverPrimitive.Portal container={container}>
     <PopoverPrimitive.Content
       dir={useDirection()}
@@ -53,6 +54,11 @@ const PopoverContent = React.forwardRef<
       )}
       {...props}
       onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
+      onFocusOutside={(event) => {
+        onFocusOutside?.(event);
+        // What is being typed in it stays under a dialog that came up by itself.
+        if (interrupted()) event.preventDefault();
+      }}
     />
   </PopoverPrimitive.Portal>
 ));

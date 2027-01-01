@@ -3,14 +3,14 @@
 
 import * as React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { t } from '@breatic/shared';
 import { Button } from '@web/components/ui/button';
 import { TooltipProvider } from '@web/components/ui/tooltip';
-import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { SceneRightPanel } from '@web/spaces/three-d/SceneRightPanel';
 import { useUIStore } from '@web/stores/ui';
+import { interrupt } from '@web/test-utils/interrupt';
 
 function PanelExample(): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
@@ -48,10 +48,9 @@ describe('scene panel focus handoff (inner#1705)', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 }); render(<PanelExample />);
     await user.click(screen.getByRole('button', { name: 'Open inspector' }));
     await screen.findByTestId('scene-right-panel');
-    act(() => useTierLimitPrompt.setState({ prompt: { reached: { limit: 'storage', max: 1, remedy: 'upgrade' }, doing: 'upload', everyStudio: false } }));
-    await user.click(screen.getByTestId('outside-surface'));
+    const over = interrupt();
     expect(screen.getByTestId('scene-right-panel')).toBeInTheDocument();
-    act(() => useTierLimitPrompt.setState({ prompt: null }));
+    over();
     await user.click(screen.getByTestId('outside-surface'));
     await waitFor(() => expect(screen.queryByTestId('scene-right-panel')).toBeNull());
   });

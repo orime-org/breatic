@@ -20,6 +20,7 @@ import { rereadMembership } from '@web/features/membership/membership-query';
 import { ShareDialog } from '@web/pages/project/chrome/top-bar/ShareDialog';
 import { useMembershipPanel } from '@web/stores/membership-panel';
 import { useUIStore } from '@web/stores';
+import { interrupt } from '@web/test-utils/interrupt';
 
 const PENDING = {
   invitationId: 'i1', invitedUserId: 'u1', name: 'Recipient', email: 'pending@example.test', avatarUrl: null, role: 'viewer',
@@ -113,9 +114,11 @@ describe('ShareDialog and the collaborator ceiling', () => {
     vi.mocked(readTierLimits).mockResolvedValue([FULL]);
     const client = setup();
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Upgrade' }));
+    const over = interrupt();
     vi.mocked(readTierLimits).mockResolvedValue([]);
     await act(() => rereadMembership(client, 'u1'));
     expect(await screen.findByTestId('share-invite-input')).not.toHaveFocus();
+    over();
   });
 
   it('leaves a form being filled in place while a plan change has the seats read again', async () => {
@@ -183,10 +186,9 @@ describe('ShareDialog and the collaborator ceiling', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     setup();
     await screen.findByText(PENDING.email);
-    act(() => useTierLimitPrompt.setState({ prompt: { reached: FULL, doing: 'upload', everyStudio: false } }));
-    await user.click(screen.getByText('elsewhere'));
+    const over = interrupt();
     expect(screen.getByTestId('share-popover')).toBeInTheDocument();
-    act(() => useTierLimitPrompt.setState({ prompt: null }));
+    over();
     await user.click(screen.getByText('elsewhere'));
     await waitFor(() => expect(screen.queryByTestId('share-popover')).toBeNull());
   });

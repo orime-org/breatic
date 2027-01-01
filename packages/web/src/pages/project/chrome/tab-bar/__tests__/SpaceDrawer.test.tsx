@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as React from 'react';
 
@@ -23,6 +23,7 @@ import {
   expectStandaloneRow,
 } from '@web/test-utils/list-rows';
 import { ownDirection } from '@web/test-utils/own-direction';
+import { interrupt } from '@web/test-utils/interrupt';
 
 
 /**
@@ -477,6 +478,21 @@ describe('SpaceDrawer', () => {
     // Selected from the end back, so a long name shows its start.
     expect(box.selectionDirection).toBe('backward');
     expect(box.maxLength).toBe(SPACE_NAME_MAX_LEN);
+  });
+
+  it('keeps the box and what was typed when a dialog that came up by itself takes the focus', async () => {
+    const user = userEvent.setup();
+    const onRenameSpace = vi.fn();
+    setup({ onRenameSpace });
+    const box = await startRename(user, 'sp-1');
+    await user.clear(box);
+    await user.type(box, 'Half');
+    const over = interrupt();
+    // The open drawer traps the focus here; the blur is the one a dialog standing over it causes.
+    fireEvent.blur(box);
+    expect(screen.getByTestId('space-drawer-rename-input-sp-1')).toHaveValue('Half');
+    expect(onRenameSpace).not.toHaveBeenCalled();
+    over();
   });
 
   it('carries an empty placeholder, so CSS can tell when the box is empty (inner#2466)', async () => {

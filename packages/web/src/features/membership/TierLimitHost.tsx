@@ -12,7 +12,7 @@ import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
 import { useMembershipCheckoutReturn } from '@web/features/membership/use-membership-checkout-return';
 import { useTranslation } from '@web/i18n/use-translation';
-import { useReturnFocus } from '@web/lib/overlay-focus';
+import { INTERRUPTS, useReturnFocus } from '@web/lib/overlay-focus';
 import { useMembershipPanel } from '@web/stores/membership-panel';
 
 /** Close the prompt. */
@@ -68,7 +68,7 @@ export default function TierLimitHost(): React.JSX.Element {
   return (
     <>
       <Dialog open={prompt !== null} onOpenChange={onOpenChange}>
-        <DialogContent className='max-w-[420px]' data-testid='tier-limit-dialog' onCloseAutoFocus={panelOpen ? undefined : returnFocus}>
+        <DialogContent {...INTERRUPTS} className='max-w-[420px]' data-testid='tier-limit-dialog' onCloseAutoFocus={panelOpen ? undefined : returnFocus}>
           <DialogHeader>
             <DialogTitle>{words?.title}</DialogTitle>
           </DialogHeader>

@@ -36,6 +36,7 @@ import {
   type HarnessEditor,
 } from './bubble-bar-harness';
 import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
+import { interrupt } from '@web/test-utils/interrupt';
 
 const HREF = 'https://a.example/docs';
 
@@ -505,6 +506,24 @@ describe('putting the panel away', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('doc-link-popover')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps the address being typed under a dialog that came up by itself, a press in that dialog included', async () => {
+    const editor = mount('<p>plain text here</p>');
+    await openPopoverOver(editor, 0, 5);
+    const user = userEvent.setup();
+    await user.type(screen.getByTestId('doc-link-input'), 'a.exam');
+
+    const over = interrupt();
+    fireEvent.pointerDown(document.activeElement!);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByTestId('doc-link-input')).toHaveValue('a.exam');
+
+    over();
+    act(() => screen.getByTestId('doc-link-input').focus());
+    await user.keyboard('ple');
+    expect(screen.getByTestId('doc-link-input')).toHaveValue('a.example');
   });
 
   it('leaves focus where the user put it when they closed it by clicking elsewhere', async () => {

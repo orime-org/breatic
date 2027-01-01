@@ -7,7 +7,6 @@ import { Popover, PopoverAnchor, PopoverContent } from '@web/components/ui/popov
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { isEditableTarget } from '@web/lib/is-editable-target';
 import { useTranslation } from '@web/i18n/use-translation';
-import { stayUnderPlanDialogs } from '@web/stores/membership-panel';
 import { useUIStore } from '@web/stores/ui';
 import { SceneIconButton } from '@web/spaces/three-d/SceneIconButton';
 
@@ -77,7 +76,6 @@ export const SceneRightPanel = React.memo(function SceneRightPanel({ open, onOpe
         else stage.current?.querySelector<HTMLElement>('canvas')?.focus();
       }}
       onInteractOutside={(event) => {
-        stayUnderPlanDialogs(event);
         if (event.target instanceof Node && stage.current?.contains(event.target)) event.preventDefault();
         keepOnSpaceTab(event);
         if (!event.defaultPrevented) interactedOutside.current = true;

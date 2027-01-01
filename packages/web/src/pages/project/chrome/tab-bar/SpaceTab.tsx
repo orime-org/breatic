@@ -18,6 +18,7 @@ import { useHeldName } from '@web/lib/use-held-name';
 import { spaceFocusRoot } from '@web/lib/space-focus-root';
 import { cn } from '@web/lib/utils';
 import { useTranslation } from '@web/i18n/use-translation';
+import { interrupted } from '@web/lib/overlay-focus';
 import type { SpaceType } from '@breatic/shared';
 import { useUIStore } from '@web/stores/ui';
 import { SPACE_TYPE_ICON } from '@web/spaces/space-type-icon';
@@ -273,7 +274,7 @@ export function SpaceTab({
           value={draft}
           maxLength={SPACE_NAME_MAX_LEN}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
+          onBlur={() => { if (!interrupted()) commit(); }}
           onKeyDown={exit.onKeyDown}
           onCompositionEnd={exit.onCompositionEnd}
           onClick={(e) => e.stopPropagation()}

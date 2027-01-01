@@ -318,3 +318,67 @@ test('Delete after leaving the purchase confirmation takes nothing from the canv
     await deleteSpace(page, spaceId);
   }
 });
+
+test('a prompt that comes up while the user types in the canvas or a tab name leaves every box as it was', async ({ page }) => {
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'canvas', `typing ${Date.now()}`);
+  const prompt = page.getByTestId('tier-limit-dialog');
+  /** Brings the prompt up over what is being typed, and closes it. */
+  const interrupt = async (): Promise<void> => {
+    await pasteIntoFullStorage(page);
+    await prompt.getByRole('button', { name: 'Close' }).first().click();
+    await expect(prompt).toHaveCount(0);
+  };
+  try {
+    await expect(page.getByTestId('chat-composer-box')).toHaveAttribute('contenteditable', 'true', PAGE_LOAD);
+    await seedNode(page, { projectId: smokeProjectId(), spaceId }, 'typing-node', 'text', 0);
+    const node = visibleSpace(page).locator('.react-flow__node[data-id="typing-node"]');
+
+    // The words of a node: Backspace takes a letter, and the node stays.
+    await node.dblclick();
+    await expect(page.getByTestId('text-node-body')).toBeFocused();
+    await page.keyboard.type('dawnx');
+    await interrupt();
+    await expect(page.getByTestId('text-node-body')).toBeFocused();
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type(' light');
+    await expect(node).toContainText('dawn light');
+    await page.keyboard.press('Escape');
+
+    // The name of a node.
+    await node.getByTestId('node-header-name').dblclick();
+    await page.keyboard.type('Scenex');
+    await interrupt();
+    await expect(page.getByTestId('node-header-input')).toBeFocused();
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type(' one');
+    await page.keyboard.press('Enter');
+    await expect(node.getByTestId('node-header-name')).toHaveText('Scene one');
+
+    // A note not placed yet.
+    await page.getByTestId('tool-comment').click();
+    const pane = (await visibleSpace(page).locator('.react-flow__pane').boundingBox())!;
+    await page.mouse.click(pane.x + pane.width * 0.4, pane.y + pane.height * 0.75);
+    const note = page.getByTestId('annotation-composer-input');
+    await expect(note).toBeFocused();
+    await page.keyboard.type('cooler');
+    await interrupt();
+    await expect(note).toBeFocused();
+    await page.keyboard.type(' shot');
+    await expect(note).toHaveText('cooler shot');
+    await page.keyboard.press('Escape');
+
+    // The name of a Space.
+    await page.getByTestId(`space-tab-name-${spaceId}`).dblclick();
+    const name = page.getByTestId(`space-tab-name-input-${spaceId}`);
+    await expect(name).toBeFocused();
+    await page.keyboard.type('Act');
+    await interrupt();
+    await expect(name).toBeFocused();
+    await page.keyboard.type(' two');
+    await expect(name).toHaveValue('Act two');
+    await page.keyboard.press('Escape');
+  } finally {
+    await deleteSpace(page, spaceId);
+  }
+});

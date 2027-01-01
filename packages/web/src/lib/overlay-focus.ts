@@ -117,6 +117,22 @@ export function modalOpen(): boolean {
   return document.body.style.pointerEvents === 'none';
 }
 
+/**
+ * Put on the content of a dialog that can come up by itself while the user is at work elsewhere on the page, and gives
+ * the focus back to where it was (`useReturnFocus`).
+ */
+export const INTERRUPTS = { 'data-interrupts': '' } as const;
+
+/**
+ * Whether such a dialog is on screen. It took the focus and brings it back, so whatever reads focus leaving as the user
+ * leaving (a box that ends on blur, a popover that closes on focus outside) stays as it is meanwhile. A menu, or a
+ * dialog the user opened, is the user leaving.
+ * @returns True until the dialog is gone from the page.
+ */
+export function interrupted(): boolean {
+  return document.querySelector('[data-interrupts]') !== null;
+}
+
 /** An overlay on screen that holds focus of its own. */
 const OPEN_OVERLAY = ':is([role="dialog"], [role="alertdialog"])[data-state="open"]';
 

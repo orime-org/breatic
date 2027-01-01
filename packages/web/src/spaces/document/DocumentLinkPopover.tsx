@@ -35,6 +35,7 @@ import {
 
 import { useTranslation } from '@web/i18n/use-translation';
 import { Button } from '@web/components/ui/button';
+import { interrupted } from '@web/lib/overlay-focus';
 import {
   domElementOf,
   type ViewedEditor,
@@ -252,7 +253,8 @@ export function DocumentLinkPopover({
   const { refs, floatingStyles, context, isPositioned } = useFloating({
     open: mode !== 'closed',
     onOpenChange: (open) => {
-      if (!open) close();
+      // A dialog that came up by itself takes focus and presses; the address being typed waits under it.
+      if (!open && !interrupted()) close();
     },
     strategy: 'absolute',
     placement: 'bottom-start',
