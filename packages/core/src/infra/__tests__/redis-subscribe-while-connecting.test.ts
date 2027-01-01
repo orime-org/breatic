@@ -5,12 +5,13 @@
  * A channel asked for while a connection is still opening (inner#1040), against a small Redis that answers in order.
  *
  * ioredis asks a new connection with INFO whether it is ready, and a connection that has already subscribed refuses
- * INFO. `patches/ioredis@5.11.1.patch` keeps a subscription back until the connection is ready, as ioredis 6 does.
+ * INFO. `patches/ioredis@5.11.1.patch` lets only the handshake through until the connection is ready, as ioredis 6
+ * does; every other command waits and goes out in the order it was asked for.
  */
 
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import type { Redis } from "ioredis";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createRedisClient } from "@core/infra/redis.js";
 
@@ -19,6 +20,9 @@ const LOADING = "loading:1\r\nloading_eta_seconds:0.05\r\n";
 
 let server: Server;
 let client: Redis;
+/** What the connection now open is subscribed to, as the server holds it. */
+let held: Set<string>;
+let sockets: Socket[];
 
 /**
  * Start the Redis and a client on it.
@@ -27,9 +31,13 @@ let client: Redis;
  */
 async function open(infos: string[]): Promise<string[][]> {
   const connections: string[][] = [];
+  sockets = [];
   server = createServer((socket: Socket) => {
     const seen: string[] = [];
     connections.push(seen);
+    sockets.push(socket);
+    const channels = new Set<string>();
+    held = channels;
     socket.on("error", () => undefined);
     socket.on("data", (chunk) => {
       // Every argument of these commands is short ASCII, so one chunk holds whole commands.
@@ -39,8 +47,12 @@ async function open(infos: string[]): Promise<string[][]> {
         if (name.toLowerCase() === "info") {
           const info = infos.length > 1 ? infos.shift()! : infos[0]!;
           socket.write(`$${info.length}\r\n${info}\r\n`);
-        } else if (name.toLowerCase() === "subscribe") {
-          socket.write(`*3\r\n$9\r\nsubscribe\r\n$${args[0]!.length}\r\n${args[0]}\r\n:1\r\n`);
+        } else if (name.toLowerCase() === "subscribe" || name.toLowerCase() === "unsubscribe") {
+          for (const channel of args.filter((arg) => arg !== "")) {
+            if (name.toLowerCase() === "subscribe") channels.add(channel);
+            else channels.delete(channel);
+            socket.write(`*3\r\n$${name.length}\r\n${name.toLowerCase()}\r\n$${channel.length}\r\n${channel}\r\n:${channels.size}\r\n`);
+          }
         } else socket.write("+OK\r\n");
       }
     });
@@ -69,5 +81,27 @@ describe("a channel asked for while the connection opens", () => {
     await expect(asked).resolves.toBe(1);
     expect(connections).toHaveLength(1);
     expect(connections[0]!.filter((name) => name === "info" || name === "subscribe")).toEqual([...Array<string>(checks).fill("info"), "subscribe"]);
+  });
+
+  it("is left again when it is closed before the connection is ready", async () => {
+    await open([LOADING, READY]);
+    const done = new Promise((resolve, reject) => {
+      client.once("connect", () => void Promise.all([client.subscribe("documents"), client.unsubscribe("documents")]).then(resolve, reject));
+    });
+    await client.connect();
+    await done;
+    expect([...held]).toEqual([]);
+  });
+
+  it("is left again when it is closed while the connection comes back", async () => {
+    await open([READY, LOADING, READY]);
+    await client.connect();
+    await client.subscribe("documents", "activity");
+    const done = new Promise((resolve, reject) => {
+      client.once("connect", () => void client.unsubscribe("documents").then(resolve, reject));
+    });
+    sockets[0]!.destroy();
+    await done;
+    await vi.waitFor(() => expect([...held]).toEqual(["activity"]));
   });
 });
