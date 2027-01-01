@@ -268,6 +268,12 @@ describe("a model run refused here (#1521)", () => {
     expect(readTaskFailure(JSON.stringify({ reason: "input_refused", relaxed: 3 }))).toEqual({ reason: "input_refused" });
   });
 
+  it("keeps the limit a file broke (inner#2134), and only one that is what it claims to be", () => {
+    const media = { field: "videos", name: "video", item: 2, measure: "side", max: 2160, actual: { size: [3840, 2160] } } as const;
+    expect(readTaskFailure(encodeTaskFailure("input_refused", { model: "M", media }))).toEqual({ reason: "input_refused", model: "M", media });
+    expect(readTaskFailure(JSON.stringify({ reason: "input_refused", media: { ...media, measure: "fps" } }))).toEqual({ reason: "input_refused" });
+  });
+
   it("drops a stored limit or variable list that is not what it claims to be", () => {
     const stored = JSON.stringify({ reason: "input_refused", model: 3, limit: { field: "prompt" }, envVars: ["A", 2] });
     expect(readTaskFailure(stored)).toEqual({ reason: "input_refused" });

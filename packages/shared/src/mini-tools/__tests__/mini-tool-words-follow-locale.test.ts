@@ -54,13 +54,11 @@ describe("mini-tool words in every interface language", () => {
   });
 
   // inner#2496: a limit of one way of a tool is said of that way, since another way may take the file.
-  it.each(LOCALES)("%s says a source limit of the way picked apart from one of the tool", (lang) => {
-    const values = { amount: 60, unit: "seconds", kind: "video", size: "50 MB", width: 2560, height: 1440, formats: "MP4" };
+  it.each(LOCALES)("%s says a length limit of the way picked apart from one of the tool", (lang) => {
+    const values = { amount: 60, unit: "seconds", kind: "video" };
     for (const root of ["canvas.miniTool.panel", "server.mini_tool"]) {
-      for (const name of ["sourceTooLong", "sourceTooLarge", "sourceFrameTooLarge", "sourceFormat"]) {
-        const message = new IntlMessageFormat(leaf(lang, `${root}.${name}`) ?? "", lang);
-        expect(message.format({ ...values, by: "way" }), `${root}.${name}`).not.toBe(message.format({ ...values, by: "tool" }));
-      }
+      const message = new IntlMessageFormat(leaf(lang, `${root}.sourceTooLong`) ?? "", lang);
+      expect(message.format({ ...values, by: "way" }), root).not.toBe(message.format({ ...values, by: "tool" }));
     }
   });
 

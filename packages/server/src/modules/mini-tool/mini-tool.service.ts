@@ -22,8 +22,6 @@ import {
   modelCatalog,
 } from "@breatic/domain";
 import {
-  formatBytes,
-  getActiveLocale,
   paramValueAllowed,
   t,
   type ModelEntry,
@@ -37,9 +35,6 @@ import {
   modelOf,
   promptOf,
   resultWithinCap,
-  containersLabelOf,
-  sourceContainerAllowed,
-  sourceFrameAllowed,
   toolParamKeys,
   sourceLimitBy,
   variantKeyOf,
@@ -125,39 +120,25 @@ function snapshotOf(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry
 }
 
 /**
- * Refuse a source the pinned model takes no longer, larger, of a larger frame
- * or in another container than (inner#1305, inner#2441, inner#2496), or that one
- * of the model's listed factors would enlarge past its pixel cap (past a range's
- * cap the model enlarges by less), measured by what the ledger recorded of the
- * stored file rather than what the request claims. A file the ledger has not measured
- * goes through, and the model answers for it.
+ * Refuse a source the pinned model takes no longer than (inner#1305), or that one of the model's listed factors would
+ * enlarge past its pixel cap (past a range's cap the model enlarges by less), measured by what the ledger recorded of
+ * the stored file rather than what the request claims. A file the ledger has not measured goes through, and the model
+ * answers for it. What else the model sets on the file is held where every run's files are ({@link assertTakesInput}).
  * @param spec - The tool.
  * @param body - The validated request.
  * @param entry - The pinned model's catalog entry.
  * @returns Nothing.
- * @throws {AppError} 400 when the stored file is past a ceiling or in a container the model does not take.
+ * @throws {AppError} 400 when the stored file is past a ceiling.
  */
 async function assertSourceWithinModel(spec: MiniToolSpec, body: MiniToolRequest, entry: ModelEntry): Promise<void> {
-  const declared = entry.params?.[spec.sourceParam];
-  const maxSeconds = declared?.max_total_duration;
-  const maxBytes = declared?.max_bytes;
+  const maxSeconds = entry.params?.[spec.sourceParam]?.max_total_duration;
   const capped = Object.entries(entry.params ?? {}).filter(([, param]) => param.max_result_pixels !== undefined);
-  if (maxSeconds === undefined && maxBytes === undefined && declared?.containers === undefined && declared?.max_frame === undefined && capped.length === 0) return;
+  if (maxSeconds === undefined && capped.length === 0) return;
   const key = (await getStorageAdapter()).keyFromUrl(body.source.url);
   const measured = key === null ? null : await assetRepo.findLiveByStorageKey(key);
   if (measured === null) return;
   if (maxSeconds !== undefined && measured.durationSeconds !== null && measured.durationSeconds > maxSeconds) {
     throw new AppError(400, t("server.mini_tool.sourceTooLong", { by: sourceLimitBy(spec), ...lengthLimitOf(maxSeconds), kind: spec.source }));
-  }
-  if (maxBytes !== undefined && measured.sizeBytes > maxBytes) {
-    throw new AppError(400, t("server.mini_tool.sourceTooLarge", { by: sourceLimitBy(spec), size: formatBytes(maxBytes, getActiveLocale()) }));
-  }
-  if (!sourceContainerAllowed(declared, measured.mimeType)) {
-    throw new AppError(400, t("server.mini_tool.sourceFormat", { by: sourceLimitBy(spec), formats: containersLabelOf(declared) }));
-  }
-  if (declared?.max_frame !== undefined && !sourceFrameAllowed(declared, measured)) {
-    const [width, height] = declared.max_frame;
-    throw new AppError(400, t("server.mini_tool.sourceFrameTooLarge", { by: sourceLimitBy(spec), width, height }));
   }
   for (const [name, param] of capped) {
     if (!resultWithinCap(param, body.params[name] ?? param.default, measured)) {
@@ -192,10 +173,11 @@ async function prepareModelRun(spec: MiniToolSpec, body: MiniToolRequest): Promi
       throw new AppError(400, t("server.mini_tool.invalidParam", { name }));
     }
   }
-  await assertSourceWithinModel(spec, body, entry);
   const snapshot = snapshotOf(spec, body, entry);
   const input = miniToolEstimateInput(spec, snapshot);
+  // First, so a frame the model does not take is said as that rather than as a result it cannot make.
   await assertTakesInput(model, entry.display_name, input, route, { tool: body.tool, projectId: body.project_id }, onAccount);
+  await assertSourceWithinModel(spec, body, entry);
   const params: Record<string, unknown> = { ...input.params };
   // The way the user picked stays on the task: the worker reads the run's model and results from it (inner#2082).
   const variantKey = variantKeyOf(spec);

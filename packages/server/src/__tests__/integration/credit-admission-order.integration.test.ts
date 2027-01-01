@@ -69,7 +69,7 @@ import fc from "fast-check";
 import postgres from "postgres";
 import { Queue } from "bullmq";
 import type { Hono } from "hono";
-import { createQueue, getStreamRedis, initCore, loadLocales, taskEventsStreamKey } from "@breatic/core";
+import { createQueue, getStorageAdapter, getStreamRedis, initCore, loadLocales, taskEventsStreamKey } from "@breatic/core";
 import { formatCredits, t, threeDSpaceDocName } from "@breatic/shared";
 import { listenSpaceTaskSignals, spaceTasksVersion, type SpaceTaskSignals } from "@server/__tests__/integration/helpers/space-task-signals.js";
 import { admitGeneration, tasksQueue } from "@breatic/domain";
@@ -377,6 +377,21 @@ describe("H-38 to H-44 credit admission order (design 3.10 U9)", () => {
       expect(error.message, entry).toBe(t("server.credit.none"));
       await expectNothingLeft(a);
     }
+  });
+
+  it("refuses a generation whose picture the ledger measured under the model's least size, naming both, and leaves nothing (inner#2134)", async () => {
+    const a = await seedAccount(sql, { credits: 10_000 });
+    const key = `image/${crypto.randomUUID()}.png`;
+    const url = (await getStorageAdapter()).publicUrl(key);
+    await sql`insert into studio_assets(studio_id, produced_by_user_id, content_hash, storage_key, file_url, mime_type, kind, source, size_bytes, width, height)
+      values (${a.studioId}, ${a.userId}, ${key}, ${key}, ${url}, 'image/png', 'image', 'upload', 4096, 240, 320)`;
+    const res = await request(app, a.cookie, "POST", "/canvas/tasks", {
+      project_id: a.projectId, space_id: a.spaceId, source: "task", mode: "overwrite", target_node_id: crypto.randomUUID(), task_type: "video", model: "kling-v4.5-preview-image-to-video",
+      params: { prompt: "a cat", image: url },
+    });
+    expect(res.status).toBe(422);
+    expect((await refusal(res)).message).toMatch(/300 pixels.*240 × 320/);
+    await expectNothingLeft(a);
   });
 
   it("H-39 a balance that running work holds refuses each entry with the held sentence, and leaves that hold alone", async () => {

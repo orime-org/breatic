@@ -162,3 +162,37 @@ describe('useRunCheck — the key plan (inner#1953)', () => {
     expect(result.current.refusalText).toBeUndefined();
   });
 });
+
+// inner#2134: what the canvas knows of a file is held to the model's limits before the press sends it.
+describe('useRunCheck — the files on the canvas', () => {
+  const PICKY = {
+    ...MIDJOURNEY,
+    params: {
+      image: { description: '', default: null, accepts: 'image', fill: 'canvas', min_side: 300, max_side: 4096 },
+      videos: { description: '', default: null, accepts: 'video', fill: 'pool', type: 'list', containers: ['mp4'], max_bytes: 50_000_000 },
+    },
+  } as unknown as ModelEntry;
+  const nodes = [
+    { id: 'small', data: { handling: false, content: 'small.png', width: 200, height: 900 } },
+    { id: 'huge', data: { handling: false, content: 'huge.png', width: 9000, height: 9000 } },
+    { id: 'mov', data: { handling: false, content: 'a.mov', mimeType: 'video/quicktime', sizeBytes: 10 } },
+    { id: 'big', data: { handling: false, content: 'big.mp4', mimeType: 'video/mp4', sizeBytes: 60_000_000 } },
+    { id: 'empty', data: { handling: false, content: '' } },
+  ];
+  const said = (params: Record<string, unknown>): string | undefined =>
+    renderHook(() => useRunCheck(PICKY, { params }, 1, undefined, nodes), { wrapper: wrapper() }).result.current.refusalText;
+
+  it('says what a picture too small for the model measures, and lets one too large through to be made smaller', () => {
+    expect(said({ image: 'small.png' })).toMatch(/Midjourney.*300.*200 × 900/);
+    expect(said({ image: 'huge.png' })).toBeUndefined();
+  });
+
+  it('says what a video in another format, or too large, is', () => {
+    expect(said({ videos: ['a.mov'] })).toMatch(/MP4.*MOV/);
+    expect(said({ videos: ['big.mp4'] })).toMatch(/50 MB.*60 MB/);
+  });
+
+  it('leaves a file no node shows to the server', () => {
+    expect(said({ image: 'elsewhere.png' })).toBeUndefined();
+  });
+});

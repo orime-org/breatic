@@ -7,8 +7,7 @@
  */
 
 import { AppError, ValidationError } from "@breatic/core";
-import { inputRefusalText, t } from "@breatic/shared";
-import type { RejectedInput } from "@breatic/provider";
+import { inputRefusalText, t, type InputRefusalShape } from "@breatic/shared";
 import type { Servability } from "@domain/model-catalog/model-catalog.js";
 
 /**
@@ -30,6 +29,6 @@ export function unservableError(served: Exclude<Servability, { servable: true }>
  * @param displayName - What the user knows the model as.
  * @returns The 422.
  */
-export function inputRefusalError(refusal: RejectedInput, displayName: string): ValidationError {
+export function inputRefusalError(refusal: InputRefusalShape, displayName: string): ValidationError {
   return new ValidationError(inputRefusalText(refusal, displayName));
 }

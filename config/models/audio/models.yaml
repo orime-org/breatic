@@ -108,6 +108,9 @@ models:
         description: "Melody to follow"
         default: null
         accepts: "audio"
+        containers: ["mp3", "m4a"]
+        max_bytes: 10000000
+        limits_source: ["https://platform.mureka.ai/docs/api/operations/post-v1-files-upload.html"]
         optional: true
         modes: ["a2m"]
         when: { equals: { compose_from: "melody" } }
@@ -116,6 +119,9 @@ models:
         description: "Reference song"
         default: null
         accepts: "audio"
+        containers: ["mp3", "m4a"]
+        max_bytes: 10000000
+        limits_source: ["https://platform.mureka.ai/docs/api/operations/post-v1-files-upload.html"]
         optional: true
         modes: ["a2m"]
         when: { equals: { compose_from: "references" } }
@@ -124,6 +130,9 @@ models:
         description: "Voice to sing with"
         default: null
         accepts: "audio"
+        containers: ["mp3", "m4a"]
+        max_bytes: 10000000
+        limits_source: ["https://platform.mureka.ai/docs/api/operations/post-v1-files-upload.html"]
         optional: true
         modes: ["a2m"]
         when: { equals: { compose_from: "references" } }
@@ -288,6 +297,9 @@ models:
         description: "Source audio"
         default: null
         accepts: "audio"
+        containers: ["mp3"]
+        max_bytes: 50000000
+        limits_source: ["https://platform.minimax.io/docs/api-reference/music-generation.md"]
         fill: "canvas"
 
   - name: "suno-cover"
@@ -397,6 +409,8 @@ models:
         description: "Source video"
         default: null
         accepts: "video"
+        max_bytes: 300000000
+        limits_source: ["https://platform.sonilo.com/llms.txt"]
         fill: "canvas"
 
   - name: "sfx-1.6-text-to-audio"
@@ -519,6 +533,14 @@ models:
         description: "Source video"
         default: null
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 300
+        max_side: 6000
+        min_pixels: 172800
+        max_pixels: 2086876
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/seed-audio-1-5"]
         fill: "canvas"
       audios:
         description: "Voice samples to speak in"
@@ -526,6 +548,9 @@ models:
         type: "list"
         max_items: 6
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/seed-audio-1-5"]
         optional: true
         fill: "pool"
         mention: "@Audio {n}"
@@ -579,6 +604,9 @@ models:
         description: "Source audio"
         default: null
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 90000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/seed-audio-1-5"]
         fill: "tool"
 
   # Suno's continuation and stem splits (inner#2370) run only inside mini-tools: Extend and Separate.

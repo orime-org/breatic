@@ -25,8 +25,6 @@ import {
   promptOf,
   resultWithinCap,
   sizeTierOptions,
-  sourceContainerAllowed,
-  sourceFrameAllowed,
   tieredParamKeys,
   type MiniToolModelParam,
   type MiniToolSlot,
@@ -97,9 +95,6 @@ export type MiniToolRefusal =
   | 'slotTooLong'
   | 'joinTooMany'
   | 'sourceTooLong'
-  | 'sourceTooLarge'
-  | 'sourceFormat'
-  | 'sourceFrameTooLarge'
   | 'noUsableFactor'
   | 'drawingEmpty'
   | 'adjustNeutral'
@@ -441,10 +436,7 @@ export function miniToolRefusal(input: {
   if (slotLengthCap(spec, entry, slots) !== null) return 'slotTooLong';
   // A selection past the cap opens the panel holding every clip it picked.
   if (isJoinTool(spec) && input.join !== undefined && input.join.clips > input.join.cap) return 'joinTooMany';
-  const limit = sourceLimitOf(spec, entry, source);
-  if (limit !== null) return limit.kind === 'duration' ? 'sourceTooLong' : 'sourceTooLarge';
-  if (isModelTool(spec) && !sourceContainerAllowed(entry?.params[spec.sourceParam], source.mimeType)) return 'sourceFormat';
-  if (isModelTool(spec) && !sourceFrameAllowed(entry?.params[spec.sourceParam], source)) return 'sourceFrameTooLarge';
+  if (sourceLimitOf(spec, entry, source) !== null) return 'sourceTooLong';
   // A factor is held to the model's pixel cap on the source; only a source no factor fits is refused (inner#2441).
   if (isModelTool(spec) && paramsOf(spec, params).some(({ key }) => !resultWithinCap(entry?.params[key], fittingValue(entry?.params[key], params[key] ?? entry?.params[key]?.default, source), source))) {
     return 'noUsableFactor';
@@ -470,30 +462,21 @@ export function miniToolRefusal(input: {
 }
 
 /**
- * The pinned model's ceiling a model tool's source is past (inner#1305 §7.3):
- * the length or the size its source param declares in the catalog. A source
- * whose length or size is not known is not held back; the model answers for it.
+ * The longest the pinned model takes of a model tool's source, when the source runs past it (inner#1305 §7.3): the
+ * length its source param declares in the catalog. A source whose length is not known is not held back; the model
+ * answers for it.
  * @param spec - The tool.
  * @param entry - The pinned model's catalog entry, undefined before the catalog is read.
  * @param source - What the panel knows of the source.
- * @returns Which ceiling is passed and its value, or null when none is.
+ * @returns The seconds, or null when the source is within them.
  */
 export function sourceLimitOf(
   spec: MiniToolSpec,
   entry: ModelEntry | undefined,
   source: MiniToolSourceInfo,
-): { kind: 'duration' | 'bytes'; limit: number } | null {
-  if (!isModelTool(spec)) return null;
-  const declared = entry?.params[spec.sourceParam];
-  const maxSeconds = declared?.max_total_duration;
-  if (maxSeconds !== undefined && source.duration !== undefined && source.duration > maxSeconds) {
-    return { kind: 'duration', limit: maxSeconds };
-  }
-  const maxBytes = declared?.max_bytes;
-  if (maxBytes !== undefined && source.sizeBytes !== undefined && source.sizeBytes > maxBytes) {
-    return { kind: 'bytes', limit: maxBytes };
-  }
-  return null;
+): number | null {
+  const maxSeconds = isModelTool(spec) ? entry?.params[spec.sourceParam]?.max_total_duration : undefined;
+  return maxSeconds !== undefined && source.duration !== undefined && source.duration > maxSeconds ? maxSeconds : null;
 }
 
 /**

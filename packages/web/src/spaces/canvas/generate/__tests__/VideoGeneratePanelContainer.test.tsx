@@ -237,7 +237,7 @@ const TALKING_HEAD: ModelEntry = {
   mode: 'talking_head',
   takes_prompt: false,
   params: {
-    image: PICTURE,
+    image: { ...PICTURE, max_ratio: 2.5 },
     audio: { description: '', default: null, fill: 'canvas', accepts: 'audio' },
   },
 };
@@ -1585,6 +1585,21 @@ describe('VideoGeneratePanelContainer', () => {
         screen.queryByTestId('generate-video-tool-driving-video'),
       ).toBeNull();
       expect(screen.queryByTestId('generate-video-tool-first-frame')).toBeNull();
+    });
+
+    it('says what the model takes, and sends nothing, for a portrait longer than it does (inner#2134)', async () => {
+      const url = 'https://cdn/strip.png';
+      const createTask = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+      await openPanelInMode(
+        'talking_head',
+        'omnihuman-1.5',
+        { characterImageUrl: url, drivingAudio: { url: 'https://cdn/speech.mp3' } },
+        { nodes: [{ id: 'src', type: 'image', data: { handling: false, content: url, width: 3000, height: 1000 } }] },
+      );
+      fireEvent.click(screen.getByTestId('generate-video-execute'));
+
+      expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/OmniHuman 1\.5 takes a long side up to 2\.5 times the short side/), expect.anything());
+      expect(createTask).not.toHaveBeenCalled();
     });
 
     it('lets the talking head execute with no prompt written (#1935)', async () => {

@@ -25,6 +25,11 @@ let shippedConfig: ReturnType<typeof readProviderConfig> | undefined;
 /** A loopback address nothing listens on: the exclusive gateway's prices are read there and never answered. */
 const NO_GATEWAY = "http://127.0.0.1:9/v1";
 
+/** A bucket none of a case's addresses is in: a run's files are asked of it by address, and none is found to be ours. */
+const NO_STORE = {
+  R2_BUCKET: "test", R2_ACCESS_KEY: "test", R2_SECRET_KEY: "test", R2_S3_ENDPOINT: "http://127.0.0.1:9", UPLOAD_BASE_URL: "https://store.invalid",
+};
+
 /**
  * The shipped provider configuration, parsed once per test process: the files do not change during a run, and
  * parsing every yaml again before each case made the catalog suites several times slower. The exclusive gateway in it
@@ -67,7 +72,7 @@ export function directProviderKeyNames(): string[] {
  * @param extra - Other variables this case sets, such as `CREDIT_MULTIPLIER`.
  */
 export function useEnvWithKeys(configured: readonly string[], extra: Readonly<Record<string, string>> = {}): void {
-  const env: Record<string, string | undefined> = { ...process.env, ...extra };
+  const env: Record<string, string | undefined> = { ...process.env, ...NO_STORE, ...extra };
   for (const name of allProviderKeyNames()) {
     env[name] = configured.includes(name) ? "test-key" : "";
   }

@@ -12,7 +12,6 @@ import {
   VIDEO_TOOL_IDS,
   type VideoToolId,
   catalogEntryOf,
-  containersLabelOf,
   defaultParamsOf,
   isModelTool,
   lengthLimitOf,
@@ -34,7 +33,6 @@ import { Button } from '@web/components/ui/button';
 import type { CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { asContentView } from '@web/data/yjs/node-view';
 import { useTranslation } from '@web/i18n/use-translation';
-import { formatBytes } from '@web/lib/format-bytes';
 import { toast } from '@web/lib/toast';
 import { NodePanelMount } from '@web/spaces/canvas/_shared/NodePanelMount';
 import { cropSourceSelector, intrinsicSize, isCropSource } from '@web/spaces/canvas/crop/crop-source';
@@ -179,6 +177,7 @@ export function MiniToolPanelContainer({
       key={`${host}:${spec.id}`}
       nodeId={host}
       node={node}
+      nodes={nodes}
       spec={spec}
       getLastWriteWasLocal={getLastWriteWasLocal}
       onRun={onRun}
@@ -192,6 +191,8 @@ export function MiniToolPanelContainer({
 interface OpenMiniToolPanelProps {
   nodeId: string;
   node: CanvasNodeView;
+  /** The canvas's nodes, whose files the run is checked against. */
+  nodes: readonly CanvasNodeView[];
   spec: MiniToolSpec;
   getLastWriteWasLocal: () => boolean;
   onRun: MiniToolPanelContainerProps['onRun'];
@@ -232,6 +233,7 @@ function useSourceTimeline(presentation: VideoToolPresentation | undefined, bind
  * @param root0 - Component props.
  * @param root0.nodeId - The source node.
  * @param root0.node - Its view.
+ * @param root0.nodes - The canvas's nodes.
  * @param root0.spec - The tool.
  * @param root0.getLastWriteWasLocal - Whether the last document write was this user's.
  * @param root0.onRun - Run the tool on a snapshot.
@@ -243,6 +245,7 @@ function useSourceTimeline(presentation: VideoToolPresentation | undefined, bind
 function OpenMiniToolPanel({
   nodeId,
   node,
+  nodes,
   spec,
   getLastWriteWasLocal,
   onRun,
@@ -489,7 +492,7 @@ function OpenMiniToolPanel({
     [spec, snapshot, sourceWidth, sourceHeight],
   );
   // Priced, and asked why no upstream here takes it (#1521), said by the press.
-  const { creditText: estimate, creditDetail: estimateDetail, refusalText } = useRunCheck(entry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText: estimate, creditDetail: estimateDetail, refusalText } = useRunCheck(entry, estimateInput, catalog?.credit_multiplier ?? 1, projectId, nodes);
   const mode = creditMode(spec);
   const creditText =
     mode === 'free'
@@ -552,16 +555,8 @@ function OpenMiniToolPanel({
       return;
     }
     if (refusal === 'noUsableFactor') {
-      toast.warning(t('canvas.miniTool.panel.noUsableFactor'));
-      return;
-    }
-    if (refusal === 'sourceFormat') {
-      toast.warning(t('canvas.miniTool.panel.sourceFormat', { by: sourceLimitBy(spec), formats: containersLabelOf(entry?.params[spec.sourceParam]) }));
-      return;
-    }
-    if (refusal === 'sourceFrameTooLarge') {
-      const [width, height] = entry?.params[spec.sourceParam]?.max_frame ?? [0, 0];
-      toast.warning(t('canvas.miniTool.panel.sourceFrameTooLarge', { by: sourceLimitBy(spec), width, height }));
+      // A source the model does not take at all is the reason no factor fits it.
+      toast.warning(refusalText ?? t('canvas.miniTool.panel.noUsableFactor'));
       return;
     }
     if (refusal === 'sourceTooLargeToExpand') {
@@ -576,13 +571,8 @@ function OpenMiniToolPanel({
       toast.warning(t('canvas.miniTool.panel.slotTooLong', { limit: slotLengthCap(spec, entry, slots) ?? 0 }));
       return;
     }
-    if (refusal === 'sourceTooLong' || refusal === 'sourceTooLarge') {
-      const limit = sourceLimitOf(spec, entry, source)?.limit ?? 0;
-      toast.warning(
-        refusal === 'sourceTooLong'
-          ? t('canvas.miniTool.panel.sourceTooLong', { by: sourceLimitBy(spec), ...lengthLimitOf(limit), kind: spec.source })
-          : t('canvas.miniTool.panel.sourceTooLarge', { by: sourceLimitBy(spec), size: formatBytes(limit) }),
-      );
+    if (refusal === 'sourceTooLong') {
+      toast.warning(t('canvas.miniTool.panel.sourceTooLong', { by: sourceLimitBy(spec), ...lengthLimitOf(sourceLimitOf(spec, entry, source) ?? 0), kind: spec.source }));
       return;
     }
     if (refusal !== null) return;

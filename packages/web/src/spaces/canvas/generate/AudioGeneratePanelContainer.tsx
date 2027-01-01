@@ -532,7 +532,7 @@ function AudioGeneratePanelBody({
     [vm.pool, references, atMentioned, nodes],
   );
   const estimateInput = audioEstimateInput({ ...vm, params, referenceUrls: mentionedUrls, mentionDurations: mentionedDurations }, slots, vm.promptRequired ? extractPromptText(promptText) : '', lyrics ? lyricsText : undefined);
-  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId, nodes);
   const onExecute = React.useCallback((): void => {
     // Every execute-critical value is read synchronously here, never from a
     // render closure that batching and live collaboration make stale.

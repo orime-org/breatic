@@ -217,6 +217,8 @@ models:
         description: "Picture of the object"
         default: null
         accepts: "image"
+        max_bytes: 20000000
+        limits_source: ["https://developers.tripo3d.ai/en/docs/generation-image-to-model/standard.md"]
         fill: "canvas"
       texture: *tripo_texture
       pbr: *tripo_pbr
@@ -281,6 +283,8 @@ models:
         min_items: 2
         max_items: 4
         accepts: "image"
+        max_bytes: 20000000
+        limits_source: ["https://developers.tripo3d.ai/en/docs/generation-multiview-to-model/standard.md"]
         fill: "canvas"
       texture: *tripo_texture
       pbr: *tripo_pbr

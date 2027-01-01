@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { inputRefusalText } from "@shared/input-refusal.js";
+import type { MediaLimit } from "@shared/media-limits.js";
 import { resetLocales, setLocale, setLocaleMessages } from "@shared/i18n/index.js";
 import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
@@ -149,6 +150,61 @@ describe("inputRefusalText", () => {
         expect(text, `${code}: ${JSON.stringify(refusal)}`).toContain(model);
         expect(text, `${code}: ${JSON.stringify(refusal)}`).not.toMatch(/server\.model/);
       }
+    }
+  });
+});
+
+describe("inputRefusalText for a file the model does not take (inner#2134)", () => {
+  const model = "MiniMax H3";
+  const said = (media: MediaLimit): string => inputRefusalText({ reason: "r", media }, model);
+  const size = [240, 320] as const;
+
+  it("names the file, the model's limit and what the file is", () => {
+    setLocaleMessages("en", catalog("en"));
+    setLocale("en");
+    expect(said({ field: "videos", name: "video", item: 2, measure: "bytes", max: 50_000_000, actual: { bytes: 82_000_000 } }))
+      .toBe("Video 2: MiniMax H3 takes files up to 50 MB. This one is 82 MB.");
+    expect(said({ field: "videos", name: "video", measure: "format", containers: ["mp4", "mov"], actual: { mimeType: "video/webm" } }))
+      .toBe("Video: MiniMax H3 takes only MP4 / MOV files. This one is WebM.");
+    expect(said({ field: "image", name: "first_frame", measure: "side", min: 300, actual: { size } }))
+      .toBe("First frame: MiniMax H3 needs at least 300 pixels on each side. This one is 240 × 320.");
+    expect(said({ field: "end_image", name: "end_frame", measure: "side", max: 100, actual: { size } }))
+      .toBe("End frame: MiniMax H3 takes at most 100 pixels on each side. This one is 240 × 320.");
+    expect(said({ field: "style_images", name: "style", item: 1, measure: "ratio", max: 2.5, actual: { size } }))
+      .toBe("Style 1: MiniMax H3 takes a long side up to 2.5 times the short side. This one is 240 × 320.");
+    expect(said({ field: "images", name: "image", measure: "pixels", min: 262_144, actual: { size } }))
+      .toBe("Image: MiniMax H3 needs at least 262,144 pixels in all (width × height). This one is 240 × 320.");
+    expect(said({ field: "videos", name: "video", measure: "pixels", max: 70_000, actual: { size } }))
+      .toBe("Video: MiniMax H3 takes at most 70,000 pixels in all (width × height). This one is 240 × 320.");
+    expect(said({ field: "videos", name: "video", measure: "sizes", sizes: [[1280, 720], [720, 720]], actual: { size } }))
+      .toBe("Video: MiniMax H3 takes only these sizes: 1280 × 720 / 720 × 720. This one is 240 × 320.");
+  });
+
+  it("never shows a file over the limit as the same size as the limit", () => {
+    setLocaleMessages("en", catalog("en"));
+    setLocale("en");
+    expect(said({ field: "audios", name: "audio", measure: "bytes", max: 15_728_640, actual: { bytes: 15_728_641 } }))
+      .toBe("Audio: MiniMax H3 takes files up to 15.7 MB. This one is 15.8 MB.");
+  });
+
+  it("fills every sentence in every language", () => {
+    const limits: MediaLimit[] = [
+      { field: "a", name: "audio", item: 1, measure: "format", containers: ["mp3"], actual: { mimeType: "audio/mp4" } },
+      { field: "a", name: "audio", measure: "bytes", max: 1e6, actual: { bytes: 2e6 } },
+      ...(["side", "pixels"] as const).flatMap((measure): MediaLimit[] => [
+        { field: "v", name: "video", measure, max: 300, actual: { size } },
+        { field: "v", name: "video", measure, min: 300, actual: { size } },
+      ]),
+      { field: "v", name: "video", measure: "ratio", max: 2.5, actual: { size } },
+      { field: "v", name: "video", measure: "sizes", sizes: [[1, 2]], actual: { size } },
+    ];
+    for (const code of LOCALES) {
+      setLocaleMessages(code, catalog(code));
+      setLocale(code);
+      const sentences = limits.map(said);
+      expect(new Set(sentences).size, code).toBe(limits.length);
+      for (const sentence of sentences) expect(sentence, code).toMatch(/MiniMax H3/);
+      for (const sentence of sentences) expect(sentence, code).not.toMatch(/[{}]|input_limit|undefined|NaN/);
     }
   });
 });

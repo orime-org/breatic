@@ -1218,6 +1218,7 @@ export {
 export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
 export { readTemplateStyle, setTemplateStyle, storedParagraphWords, TEMPLATE_STYLE_ATTR, templateStyleEdited, templateStyleOf, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
+export { limitsOf, mediaLimitSchema, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaLimit, type MediaParam, type MediaRefusal } from "@shared/media-limits.js";
 export { inputRefusalText, refusalFacts, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
 export {
   STAND_IN_ON,
@@ -1418,6 +1419,7 @@ export {
   uploadableFormatList,
   hasCoverFrame,
   extensionOfMediaType,
+  MEDIA_EXTENSIONS,
 } from "@shared/upload/media-type.js";
 // A video tool's work object a model reads is keyed with its extension (inner#2048 §12.4).
 export { modelReadWorkKeyFor, isWorkKeyOf } from "@shared/upload/model-read-work-key.js";
