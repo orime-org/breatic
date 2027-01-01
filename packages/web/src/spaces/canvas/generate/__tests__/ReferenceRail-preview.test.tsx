@@ -21,6 +21,8 @@ import { render, screen } from '@testing-library/react';
 
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { ReferenceRail } from '@web/spaces/canvas/generate/ReferenceRail';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
+import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 
 vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
   HoverPreview: ({
@@ -29,6 +31,7 @@ vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
     poster,
     text,
     emptyHint,
+    note,
     children,
   }: {
     kind: string;
@@ -36,6 +39,7 @@ vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
     poster?: string;
     text?: string;
     emptyHint?: string;
+    note?: string;
     children: React.ReactNode;
   }): React.JSX.Element => (
     <div
@@ -45,6 +49,7 @@ vi.mock('@web/spaces/canvas/nodes/_shared/HoverPreview', () => ({
       data-poster={poster ?? ''}
       data-text={text ?? ''}
       data-empty-hint={emptyHint ?? ''}
+      data-note={note ?? ''}
     >
       {children}
     </div>
@@ -187,5 +192,14 @@ describe('ReferenceRail — the hover preview gets the real modality', () => {
     for (const row of declared()) {
       expect(row.emptyHint).toBe('');
     }
+  });
+});
+
+describe('a pose image in the rail (inner#1827)', () => {
+  it('shows what the model is told of it, and an ordinary picture shows nothing more', () => {
+    const picture = { refId: 'e', sourceNodeId: 'n', sourceNodeType: 'image', sourceNodeName: 'Pose 1', mediaUrl: 'https://cdn/p.png' } as const;
+    const pose = freshScene();
+    render(<ReferenceRail references={[{ ...picture, pose }, { ...picture, refId: 'e2' }]} onRemove={vi.fn()} onInsert={vi.fn()} referenceKinds={['image']} />);
+    expect(screen.getAllByTestId('preview').map((el) => el.getAttribute('data-note'))).toEqual([poseWords(pose, 'Pose 1'), '']);
   });
 });

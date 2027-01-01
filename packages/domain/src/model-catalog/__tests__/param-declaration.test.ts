@@ -743,6 +743,21 @@ describe("the loader refuses what these checks refuse", () => {
     expect(() => mod.getFullModelConfig("video")).toThrow(/flip-flop.*(b_on_with_a|b_off_when_on)/s);
   });
 
+  // inner#2512: a forced value may wait on an input being filled, whose values nobody lists.
+  it("loads a forced value that waits on an input being filled, and refuses that condition anywhere else", async () => {
+    const frame = ["      end_frame:", '        fill: "canvas"', '        accepts: "image"', "        default: null"];
+    const force = ["      - id: b_on_with_frame", "        when: { filled: end_frame }", "        set: { b: true }", "        lock: true"];
+    vi.resetModules();
+    vi.doMock("node:fs", () => fsWith(forcedModel("framed", [...frame, ...switchParam("b", false)], force)));
+    expect((await import("../model-catalog.js")).getFullModelConfig("video").models[0]?.forces).toEqual([
+      { id: "b_on_with_frame", when: { filled: "end_frame" }, set: { b: true }, lock: true },
+    ]);
+    vi.resetModules();
+    vi.doMock("node:fs", () => fsWith(forcedModel("gated", [...frame, ...switchParam("b", false), "        when: { filled: end_frame }"], force)));
+    const mod = await import("../model-catalog.js");
+    expect(() => mod.getFullModelConfig("video")).toThrow(/gated\.b/s);
+  });
+
   it("loads the three forced values Tripo H3.1 declares, in their order", async () => {
     vi.resetModules();
     vi.doMock("node:fs", () =>

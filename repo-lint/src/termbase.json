@@ -25,6 +25,8 @@
       "canvas.miniTool.videoUI.noCuts",
       "canvas.panorama.savedAround",
       "canvas.panorama.savedView",
+      "canvas.pose.addAnimal",
+      "canvas.pose.addPerson",
       "canvas.template.anime-action-climax.input.hero.note",
       "canvas.template.anime-opening-15s.input.lead.note",
       "canvas.template.anime-opening-15s.input.second.note",
@@ -5114,6 +5116,7 @@
       "canvas.generatePanel.relaxedModeration.hint",
       "canvas.generatePanel.voiceModelChanged",
       "canvas.miniTool.videoUI.lipSyncDurationRange",
+      "canvas.pose.note",
       "canvas.task.failure.account_key_failed",
       "canvas.task.failure.content_blocked",
       "canvas.task.failure.declined",
@@ -5608,6 +5611,11 @@
       ]
     },
     "family": "load",
+    "compounds": {
+      "ko": [
+        "가져오기 기능"
+      ]
+    },
     "accepted": {
       "ja": [
         "読み込まれ",
@@ -5680,6 +5688,7 @@
       "chat.agent.roleEditor.loadFailed",
       "chrome.languageLoadFailed",
       "common.pageUnavailable.action",
+      "common.partUnavailable",
       "connection.banner.reload",
       "project.leaveGuard.combinedDescription",
       "project.leaveGuard.unsyncedDescription",
@@ -5698,6 +5707,7 @@
       "spaces.document.schemaOutdated.risksLead",
       "spaces.document.styles.failed",
       "spaces.document.versions.unavailable",
+      "spaces.threeD.importModel.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
       "studio.container.imageError.hash_unavailable",
@@ -7156,6 +7166,11 @@
       "canvas.miniTool.videoUI.expandPrompt",
       "canvas.miniTool.videoUI.trackingPrompt",
       "canvas.miniTool.videoUI.transitionWipeLeft",
+      "canvas.pose.facings.left",
+      "canvas.pose.flip",
+      "canvas.pose.words.facing.left",
+      "canvas.pose.words.facing.lieRight",
+      "canvas.pose.words.image",
       "canvas.task.failure.param_too_short",
       "canvas.template.comic-drama-cast-sheet.input.partner.note",
       "canvas.template.comic-page.description",
@@ -7496,6 +7511,10 @@
       "canvas.miniTool.videoUI.personCapReached",
       "canvas.miniTool.videoUI.personNumber",
       "canvas.miniTool.videoUI.targetPerson",
+      "canvas.pose.addPerson",
+      "canvas.pose.choose",
+      "canvas.pose.empty",
+      "canvas.pose.kinds.person",
       "canvas.task.failure.lipsync_model_failed",
       "canvas.task.failure.lipsync_no_face",
       "canvas.task.failure.lipsync_rejected",
@@ -7569,6 +7588,7 @@
     "family": "person",
     "en": "\\b(person|people)\\b",
     "except": [
+      "canvas.pose.words.image",
       "canvas.task.failure.no_access",
       "canvas.task.waitReasonEach",
       "canvas.task.waitReasonEachLimit",
@@ -8027,6 +8047,8 @@
     "family": "image",
     "except": [
       "canvas.generatePanel.mode.animate",
+      "canvas.nodeMenu.pose",
+      "canvas.pose.title",
       "timeline.sourceExtent"
     ],
     "accepted": {
@@ -8280,6 +8302,7 @@
       "canvas.generatePanel.errorNoEndFrame",
       "canvas.generatePanel.errorNoFirstFrame",
       "canvas.generatePanel.firstFrame",
+      "canvas.generatePanel.force.last_frame_1080p",
       "canvas.generatePanel.mode.first_last",
       "canvas.generatePanel.param.fps",
       "canvas.generatePanel.removeEndFrame",
@@ -8864,9 +8887,11 @@
     "family": "part",
     "en": "\\bparts?\\b",
     "except": [
+      "canvas.pose.words.image",
       "canvas.task.failure.lipsync_no_face",
       "canvas.template.launch-story-3-beat.step.trim",
       "chat.empty.role.character.intro",
+      "common.partUnavailable",
       "membership.confirm.periodNote",
       "studio.container.cover.cropHint",
       "studio.container.dialog.slugHelperProject",
@@ -11955,6 +11980,7 @@
     "except": [
       "canvas.miniTool.image.restyle.prompt",
       "canvas.miniTool.video.restore.promptOldFilm",
+      "canvas.pose.words.image",
       "canvas.template.era-walkthrough-montage.node.widescreen.name",
       "canvas.template.era-walkthrough-montage.prompt#note",
       "canvas.template.variant-carousel-ad.description",
@@ -14252,6 +14278,8 @@
     "en": "(?:\\b(can )?only (be )?view(ed)?\\b)|(?:\\b(grid|list) view\\b|^view$)|(?:\\b(multi-?)?views?\\b)|(?:\\b(this|personal) view\\b)|(?:\\bview(ing)?\\b)",
     "except": [
       "canvas.generatePanel.cameraAngle.loadFailed",
+      "canvas.pose.words.facing.left",
+      "canvas.pose.words.facing.right",
       "canvas.template.beat-synced-music-clip.input.performer.note",
       "canvas.template.carried-object-transition.description",
       "canvas.template.emotional-dialogue-timeline.input.character.note",
@@ -14875,6 +14903,7 @@
       "annotationSend.sending",
       "canvas.generatePanel.editProposalMarks",
       "canvas.generatePanel.optionalParagraphHint",
+      "canvas.pose.note",
       "chat.composer.send",
       "chat.composer.sendUnavailable",
       "chat.composer.sendWhileRunning",
@@ -14956,6 +14985,7 @@
     "family": "send",
     "en": "(?:\\b(re)?(send|sends|sent|sending)\\b)|(?:\\b(send|sends|sent|sending)\\b)",
     "except": [
+      "canvas.pose.backward",
       "canvas.task.failure.source_cut_off",
       "server.credit.refund_already_asked"
     ],
@@ -18059,6 +18089,7 @@
     "keys": [
       "canvas.generatePanel.panoramaPromptPlaceholder",
       "canvas.generatePanel.panoramaTextPromptPlaceholder",
+      "canvas.pose.words.image",
       "canvas.template.anime-scene.name",
       "canvas.template.anime-scene.node.scene.name",
       "canvas.template.anime-scene.prompt#note",
@@ -18899,7 +18930,10 @@
         "الجاري",
         "جارية"
       ]
-    }
+    },
+    "except": [
+      "canvas.pose.words.pose.run"
+    ]
   },
   {
     "id": "email",
@@ -21341,6 +21375,7 @@
     "id": "front",
     "sense": "front: the front view or face of a subject (view slots, front-facing photo)",
     "keys": [
+      "canvas.pose.facings.front",
       "canvas.template.costume-sheet.description",
       "canvas.template.flash-photo-dump-grid.input.person.note",
       "canvas.template.identity-locked-sequence.input.reference.note",
@@ -21431,7 +21466,11 @@
       "ar": [
         "أمام"
       ]
-    }
+    },
+    "except": [
+      "canvas.pose.words.image",
+      "canvas.pose.words.pose.rear"
+    ]
   },
   {
     "id": "front-2",
@@ -22370,6 +22409,7 @@
       "chat.agent.roleEditor.loadFailed",
       "chrome.languageLoadFailed",
       "common.pageUnavailable.message",
+      "common.partUnavailable",
       "credits.buy.confirmTax",
       "credits.buy.taxNotice",
       "credits.checkoutWait.body",
@@ -22386,6 +22426,7 @@
       "spaces.document.schemaOutdated.body",
       "spaces.document.styles.failed",
       "spaces.document.versions.unavailable",
+      "spaces.threeD.importModel.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
       "studio.container.imageError.hash_unavailable",
@@ -24931,6 +24972,8 @@
     "except": [
       "canvas.generatePanel.cameraCommands",
       "canvas.miniTool.videoUI.retakePrompt",
+      "canvas.pose.words.facing.back",
+      "canvas.pose.words.facing.front",
       "canvas.template.bullet-time-mishap.description",
       "canvas.template.character-showcase-orbit.description",
       "canvas.template.mv-chorus-performance.description",
@@ -25863,6 +25906,7 @@
     "en": "\\b(re)?runs?\\b",
     "except": [
       "canvas.miniTool.panel.slotTooLong",
+      "canvas.pose.preset.run",
       "canvas.template.extreme-sports-run.description",
       "canvas.template.extreme-sports-run.name",
       "canvas.template.seamless-bridge.step.join",

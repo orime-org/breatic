@@ -9,7 +9,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { parseCreditDecimal, ASK_AWAITING_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART } from "@breatic/shared";
+import { ASK_AWAITING_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, USER_MESSAGE_DATA_PART } from "@breatic/shared";
 
 import { createUIMessageStream, stepCountIs, wrapLanguageModel } from "ai";
 import { CHARGE_DESCRIPTIONS, gradeFailure, ModelStopped, provider, streamTextRetry } from "@breatic/domain";
@@ -26,6 +26,7 @@ import {
   projectAgentRequest,
   pictureMiddleware,
   PROPOSE_CANVAS_ACTION,
+  shortfallLine,
 } from "@breatic/domain";
 import type { AgentGenerationStep, AgentPicture, PrepareAgentPictures, ResolvedAgentConfig } from "@breatic/domain";
 import { buildSystemPrompt } from "@server/agent/context.js";
@@ -1670,22 +1671,10 @@ export class MainAgent {
                   provider: calls?.served(),
                 },
               );
-              if (outcome && parseCreditDecimal(outcome.shortfall) > 0n) {
-                // The pool ran out mid-turn, or its credits were reassigned
-                // while the model was answering. The reply is already with the
-                // user, so what could not be charged goes to reconciliation.
-                logger.error(
-                  {
-                    userId,
-                    conversationId,
-                    turnIndex,
-                    studioId: outcome.studioId,
-                    charged: outcome.charged,
-                    shortfall: outcome.shortfall,
-                  },
-                  "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
-                );
-              }
+              // The reply is already with the user, so what the pool could not
+              // cover stays owed.
+              const short = shortfallLine(outcome);
+              if (short !== null) logger[short.level]({ userId, conversationId, turnIndex, ...short.fields }, short.message);
             },
           },
         });

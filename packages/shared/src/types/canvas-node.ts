@@ -3,6 +3,7 @@
 
 import type { VideoToolAnalysisRef, VideoToolDraftFields } from '@shared/mini-tools/video-draft.js';
 import type { OutputCount } from '@shared/output-count.js';
+import type { PoseScene } from '@shared/canvas/pose.js';
 
 /**
  * Canvas node types shared between frontend, Collab, and server.
@@ -382,6 +383,8 @@ export interface CanvasNodeFields {
     selectedResult?: number;
     /** The draft the shown result is, written beside its content (inner#2410); absent for any other result. */
     draft?: DraftInfo;
+    /** The figures of a pose image, written beside its content (inner#1827); absent for any other picture. */
+    pose?: PoseScene;
     /** Source node id when this data node was produced by a mini-tool from a parent node. */
     sourceNodeId?: string;
     /** Tool name when produced by mini-tool (e.g., 'image.crop'). */
@@ -674,6 +677,8 @@ export interface NodeTaskResult {
   size: number | null;
   /** Set when the result is a draft a final can be made from (inner#2410, inner#2425). */
   draft?: DraftInfo;
+  /** The figures of a pose image, set on its upload alone (inner#1827). */
+  pose?: PoseScene;
 }
 
 /**

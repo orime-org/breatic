@@ -245,11 +245,9 @@ describe("a turn cut short by the client", () => {
   });
 });
 
-describe("一个回合扣不满时", () => {
-  it("把差额记进对账日志", async () => {
-    // domain 不写日志，短扣以返回值表达，由知道任务和用户的这一层记。worker
-    // 那条路照做了；少了这一处，池子见底那一刻花掉的部分没有任何东西能让人
-    // 事后发现。
+describe("a turn the pool could not cover", () => {
+  it("warns of what the studio now owes", async () => {
+    // domain writes no log, so this layer says what a charge came up short by.
     chargeOnce.mockResolvedValueOnce({
       billed: true,
       charged: "30.000000",
@@ -258,6 +256,7 @@ describe("一个回合扣不满时", () => {
       lotIds: ["l1"],
     });
     mocks.logger.error.mockClear();
+    mocks.logger.warn.mockClear();
 
     const { MainAgent } = await import("@server/agent/main-agent.js");
     const { runWithContext } = await import("@breatic/core");
@@ -273,11 +272,10 @@ describe("一个回合扣不满时", () => {
       },
     );
 
-    const line = mocks.logger.error.mock.calls.find(
-      (call: unknown[]) =>
-        typeof call[1] === "string" && call[1].includes("CREDIT_SHORTFALL"),
-    );
-    expect(line, "短扣没有留下任何对账记录").toBeDefined();
+    const isShortfall = (call: unknown[]): boolean => typeof call[1] === "string" && call[1].includes("CREDIT_SHORTFALL");
+    const line = mocks.logger.warn.mock.calls.find(isShortfall);
+    expect(line, "the shortfall left no line in the log").toBeDefined();
+    expect(mocks.logger.error.mock.calls.some(isShortfall)).toBe(false);
     expect(line?.[0]).toMatchObject({ shortfall: "70.000000", charged: "30.000000" });
   });
 

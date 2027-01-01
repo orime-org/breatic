@@ -12,6 +12,7 @@ import { prepareCropSource } from '@web/spaces/canvas/crop/crop-export';
 import type { CropSourceEl } from '@web/spaces/canvas/crop/crop-source';
 import { cn } from '@web/lib/utils';
 import { drawAdjustedPreview, releasePreviewBackend } from '@web/spaces/canvas/mini-tool/adjust-export';
+import { reportMiniToolFailure } from '@web/spaces/canvas/mini-tool/report-failure';
 import { useComparing, useOpenAdjust } from '@web/spaces/canvas/mini-tool/use-open-adjust';
 
 interface NodeAdjustLayerProps {
@@ -54,16 +55,25 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
   // The source pixels the last draw spans; past the picture's own when the
   // preview is drawn at a power of two that does not divide it.
   const [spans, setSpans] = React.useState<{ width: number; height: number } | null>(null);
+  // Reported once while the panel is open on a picture: every move of a slider fails again.
+  const reported = React.useRef(false);
+  const report = React.useCallback((err: unknown): void => {
+    if (reported.current) return;
+    reported.current = true;
+    reportMiniToolFailure(err, 'image.adjust', 'preview');
+  }, []);
   React.useEffect(() => {
     if (!open || src === null) return undefined;
     let live = true;
+    reported.current = false;
     prepareCropSource({ url: src, timeSeconds: null }).then(
       (loaded) => {
         if (live) setEl(loaded);
       },
-      () => {
+      (err: unknown) => {
         // The layer stays invisible, so the node keeps showing its picture;
         // the export loads it again and says so if it fails.
+        if (live) report(err);
       },
     );
     return () => {
@@ -71,7 +81,7 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
       setEl(undefined);
       setDrawn(false);
     };
-  }, [open, src]);
+  }, [open, src, report]);
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
   // Asked at the pixels the node takes on screen, never past the source's own;
   // previewFrame draws the source shrunk by the largest power of two that
@@ -96,7 +106,10 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
       // draw leave the layer hidden over the node's own picture, and Run says
       // what went wrong.
       void drawAdjustedPreview(next.el, next.size, next.value, target)
-        .catch(() => null)
+        .catch((err: unknown) => {
+          report(err);
+          return null;
+        })
         .then((drew) => {
           // Closed or hidden while drawing: the preview backend held now, which
           // this draw may have made after the cleanup ran, is let go; the next
@@ -113,7 +126,7 @@ export function NodeAdjustLayer({ nodeId, wrapper }: NodeAdjustLayerProps): Reac
           setDrawn(true);
         });
     });
-  }, [el, width, height, value]);
+  }, [el, width, height, value, report]);
 
   // Runs when this node's picture adjust closes, its Space tab is hidden
   // (React.Activity runs effect cleanups) or the node goes. The preview's

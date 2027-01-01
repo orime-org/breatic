@@ -460,7 +460,7 @@ describe("scene model upload provenance", () => {
       taskType: "file", ext: filename.slice(filename.lastIndexOf(".")), expiresAt: expect.any(Date),
       context: {
         nodeId: null, spaceId: SCENE_SPACE, source: null, toolName: null,
-        derived: true, filename, assetSource: null, sceneLook: null,
+        derived: true, filename, assetSource: null, sceneLook: null, pose: null,
       },
     }, { budgetMs: 7200000, action: "scene_import", label: "Lamp" }, SCOPE.accountIdentity, true);
     expect(openSignedUpload.mock.calls[0]?.[0]).toMatchObject({

@@ -956,6 +956,7 @@
       "lock": "Lock node",
       "unlock": "Unlock node",
       "resetEmpty": "Reset to empty image",
+      "pose": "Make pose image",
       "history": "History",
       "annotate": "Annotations",
       "snapshot": "Save snapshot",
@@ -1444,6 +1445,7 @@
       "force": {
         "draft_480p": "Draft fixes it at 480p",
         "hdr_4k": "HDR is made at 4K",
+        "last_frame_1080p": "An end frame needs 1080p",
         "prime_4k": "4K needs Prime"
       }
     },
@@ -1505,6 +1507,101 @@
         "ratio": "Ratio",
         "resolution": "Resolution",
         "color": "Color"
+      }
+    },
+    "pose": {
+      "title": "Pose image",
+      "addPerson": "Add person",
+      "addAnimal": "Add animal",
+      "forward": "Bring forward",
+      "backward": "Send backward",
+      "empty": "No people or animals yet",
+      "choose": "Click a person or animal to adjust it",
+      "full": "One picture holds at most {max}",
+      "pose": "Pose",
+      "facing": "Facing",
+      "flip": "Flip left to right",
+      "gender": "Gender",
+      "female": "Female",
+      "male": "Male",
+      "age": "Age",
+      "height": "Height",
+      "build": "Build",
+      "preset": {
+        "run": "Run",
+        "squat": "Squat",
+        "kneel": "Kneel",
+        "rear": "Rear up",
+        "lieAnimal": "Lie down"
+      },
+      "facings": {
+        "front": "Front",
+        "back": "Back",
+        "left": "Left",
+        "right": "Right"
+      },
+      "ages": {
+        "child": "Child",
+        "teen": "Teen",
+        "adult": "Adult",
+        "elder": "Elder"
+      },
+      "builds": {
+        "slim": "Slim",
+        "ordinary": "Ordinary",
+        "sturdy": "Sturdy",
+        "heavy": "Heavy"
+      },
+      "kinds": {
+        "person": "Person",
+        "dog": "Dog",
+        "cat": "Cat",
+        "horse": "Horse"
+      },
+      "note": "Sent to the model with the picture",
+      "words": {
+        "image": "{image} is a pose diagram, there only to show the composition and the poses. {people, select, yes {Each colored human figure in it stands for one real person. The colors only tell body parts apart (gray torso, blue right arm, red left arm, green right leg, purple left leg{animals, select, yes {; on an animal, the front legs take the arm colors} other {}}) and have nothing to do with skin or clothes, and the white is not the background either; choose the clothes and their colors anew from the prompt and the scene, both sleeves in the same color and both trouser legs in the same color.} other {The colors only tell body parts apart (gray torso, blue right front leg, red left front leg, green right hind leg, purple left hind leg) and have nothing to do with the coat, and the white is not the background either.}} {several, select, yes {From left to right there are {count}: {figures}} other {It shows {figures}}}. Follow the picture for positions, poses, facing, heights and builds.{people, select, yes { Where the prompt says who the people are, how old they are or what they wear, follow the prompt.} other {}}",
+        "person": "{who}, about {height} tall{build, select, slim {, slim build} sturdy {, sturdy build} heavy {, heavy build} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, slim build} sturdy {, sturdy build} heavy {, heavy build} other {}}, {pose}, {facing}",
+        "nth": "number {n}, {figure}",
+        "between": "; ",
+        "placed": "{pose}, with the hands and feet exactly where the picture puts them",
+        "placedAnimal": "{pose}, with the legs exactly where the picture puts them",
+        "drawn": "in the pose the picture shows",
+        "who": {
+          "femaleChild": "a little girl",
+          "femaleTeen": "a teenage girl",
+          "femaleAdult": "an adult woman",
+          "femaleElder": "an elderly woman",
+          "maleChild": "a little boy",
+          "maleTeen": "a teenage boy",
+          "maleAdult": "an adult man",
+          "maleElder": "an elderly man",
+          "dog": "a dog",
+          "cat": "a cat",
+          "horse": "a horse"
+        },
+        "pose": {
+          "stand": "standing",
+          "sit": "sitting on a chair or stool",
+          "walk": "walking",
+          "run": "running",
+          "squat": "squatting",
+          "kneel": "kneeling",
+          "lie": "lying down",
+          "wave": "waving",
+          "sitAnimal": "sitting",
+          "lieAnimal": "lying down",
+          "rear": "rearing up with the front legs in the air"
+        },
+        "facing": {
+          "front": "facing the camera",
+          "back": "with the back to the camera, face not visible",
+          "left": "side view, facing left",
+          "right": "side view, facing right",
+          "lieLeft": "seen from the side, face up, head on the right of the picture",
+          "lieRight": "seen from the side, face up, head on the left of the picture"
+        }
       }
     },
     "history": {
@@ -4427,6 +4524,7 @@
     "loading": "Loading...",
     "clipboardError": "Could not copy",
     "nextPageError": "The next page did not load.",
+    "partUnavailable": "This part didn't load. Refresh the page and try again.",
     "pageUnavailable": {
       "message": "This page didn't load.",
       "action": "Refresh"
@@ -5102,6 +5200,7 @@
         "errorDuplicate": "Some files have the same path. Choose a collection without conflicts.",
         "errorUpload": "The model could not be uploaded. Try again.",
         "errorLoad": "The model could not be loaded. Try again.",
+        "unavailable": "Import didn't load. Refresh the page and try again.",
         "limit": {
           "input": "Selected files total {actual} MiB; the limit is {allowed} MiB.",
           "files": "{actual} files; the limit is {allowed}.",

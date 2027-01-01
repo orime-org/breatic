@@ -42,7 +42,7 @@ import { readSpaces, type ProjectSpace } from '@web/data/yjs/project-meta';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { asAgentStep, undoAgentStep } from '@web/pages/agent-host/agent-steps';
 import { landInDocument } from '@web/pages/agent-host/land-in-document';
-import { landOnCanvas, type AgentHand } from '@web/pages/agent-host/land-on-canvas';
+import { keyPlanOf, landOnCanvas, type AgentHand } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
 import { WATCH_TOOL, type LandedStep } from '@web/pages/project/chat/local-steps';
@@ -211,7 +211,8 @@ const point = z.object({ x: z.number().finite(), y: z.number().finite() }).stric
 const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
   [REQUEST_SPACE_TOOL]: pageTool(SPACE_READ_DESCRIPTION, spaceRequestInputSchema, async (deps, asked, signal) => {
     const { projectId, queryClient, url, limits, conversationId } = deps;
-    const { spaces } = await spacesNow(deps);
+    // A canvas is read on the key plan in the cache, which nothing else on this page keeps there.
+    const [{ spaces }] = await Promise.all([spacesNow(deps), keyPlanOf(deps)]);
     const read = await readRequestedSpaces({ projectId, spaces, requested: asked.spaces, queryClient, url, limits, signal });
     const reads = readsBy(conversationId);
     reads.canvases = withCanvasReads(reads.canvases, canvasesRead(read));

@@ -82,6 +82,8 @@ export interface ParamGate {
   flag_on?: string;
   /** Each named param has to hold the given value. */
   equals?: Readonly<Record<string, ParamScalar>>;
+  /** That input has to hold something (inner#2512). Read by forced values alone. */
+  filled?: string;
 }
 
 /**
@@ -542,6 +544,7 @@ const paramScalarSchema = z.union([z.string(), z.number(), z.boolean()]);
 const paramGateSchema = z.object({
   flag_on: z.string().optional(),
   equals: z.record(z.string(), paramScalarSchema).optional(),
+  filled: z.string().optional(),
 });
 
 const paramBoundSchema = z.object({

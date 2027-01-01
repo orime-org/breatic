@@ -1421,6 +1421,7 @@
       "force": {
         "draft_480p": "초안은 480p로 고정",
         "hdr_4k": "HDR은 4K로 고정",
+        "last_frame_1080p": "마지막 프레임은 1080p로 고정",
         "prime_4k": "4K에는 Prime이 필요함"
       }
     },
@@ -1433,6 +1434,7 @@
       "lock": "노드 잠금",
       "unlock": "노드 잠금 해제",
       "resetEmpty": "빈 이미지로 초기화",
+      "pose": "포즈 이미지 만들기",
       "history": "기록",
       "annotate": "주석",
       "snapshot": "스냅샷 저장",
@@ -1505,6 +1507,101 @@
         "ratio": "비율",
         "resolution": "해상도",
         "color": "색상"
+      }
+    },
+    "pose": {
+      "title": "포즈 이미지",
+      "addPerson": "인물 추가",
+      "addAnimal": "동물 추가",
+      "forward": "앞으로 이동",
+      "backward": "뒤로 이동",
+      "empty": "아직 인물이나 동물이 없습니다",
+      "choose": "인물이나 동물을 클릭해 조정하세요",
+      "full": "이미지 한 장에 최대 {max}개까지",
+      "pose": "포즈",
+      "facing": "방향",
+      "flip": "좌우 반전",
+      "gender": "성별",
+      "female": "여성",
+      "male": "남성",
+      "age": "나이",
+      "height": "키",
+      "build": "체형",
+      "preset": {
+        "run": "달리기",
+        "squat": "쪼그려 앉기",
+        "kneel": "무릎 꿇기",
+        "rear": "앞발 들기",
+        "lieAnimal": "엎드리기"
+      },
+      "facings": {
+        "front": "정면",
+        "back": "뒷면",
+        "left": "왼쪽",
+        "right": "오른쪽"
+      },
+      "ages": {
+        "child": "어린이",
+        "teen": "청소년",
+        "adult": "성인",
+        "elder": "노인"
+      },
+      "builds": {
+        "slim": "마름",
+        "ordinary": "보통",
+        "sturdy": "건장함",
+        "heavy": "뚱뚱함"
+      },
+      "kinds": {
+        "person": "인물",
+        "dog": "개",
+        "cat": "고양이",
+        "horse": "말"
+      },
+      "note": "이미지와 함께 모델에 보내는 설명",
+      "words": {
+        "image": "{image}은(는) 포즈 안내 이미지로, 구도와 포즈를 보여 주는 용도로만 씁니다. {people, select, yes {이미지 속 색칠된 사람 모양 하나하나가 실제 사람 한 명을 나타냅니다. 색은 신체 부위를 구분할 뿐이며(회색 몸통, 파란색 오른팔, 빨간색 왼팔, 초록색 오른다리, 보라색 왼다리{animals, select, yes {, 동물의 앞다리는 팔 색} other {}}) 피부나 옷과는 관계가 없고, 흰 바탕도 배경이 아닙니다. 옷의 디자인과 색은 프롬프트와 장면에 맞게 새로 정하고, 양쪽 소매와 양쪽 바짓가랑이는 각각 같은 색으로 그리세요.} other {색은 신체 부위를 구분할 뿐이며(회색 몸통, 파란색 오른쪽 앞다리, 빨간색 왼쪽 앞다리, 초록색 오른쪽 뒷다리, 보라색 왼쪽 뒷다리) 털색과는 관계가 없고, 흰 바탕도 배경이 아닙니다.}} {several, select, yes {왼쪽에서 오른쪽으로 모두 {count}: {figures}} other {이미지에 있는 대상은 {figures}}}. 위치, 포즈, 방향, 키, 체형은 이미지대로 그리세요.{people, select, yes { 인물이 누구인지, 몇 살인지, 무엇을 입었는지는 프롬프트에 따로 적혀 있으면 프롬프트를 따르세요.} other {}}",
+        "person": "{who}, 키 약 {height}{build, select, slim {, 마른 체형} sturdy {, 건장한 체형} heavy {, 뚱뚱한 체형} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, 마른 체형} sturdy {, 건장한 체형} heavy {, 뚱뚱한 체형} other {}}, {pose}, {facing}",
+        "nth": "{n}번째, {figure}",
+        "between": "; ",
+        "placed": "{pose}, 손발의 정확한 위치는 이미지대로",
+        "placedAnimal": "{pose}, 다리의 정확한 위치는 이미지대로",
+        "drawn": "포즈는 이미지대로",
+        "who": {
+          "femaleChild": "어린 여자아이",
+          "femaleTeen": "십 대 소녀",
+          "femaleAdult": "성인 여성",
+          "femaleElder": "노년 여성",
+          "maleChild": "어린 남자아이",
+          "maleTeen": "십 대 소년",
+          "maleAdult": "성인 남성",
+          "maleElder": "노년 남성",
+          "dog": "개",
+          "cat": "고양이",
+          "horse": "말"
+        },
+        "pose": {
+          "stand": "서 있음",
+          "sit": "의자나 스툴에 앉아 있음",
+          "walk": "걷고 있음",
+          "run": "달리고 있음",
+          "squat": "쪼그려 앉아 있음",
+          "kneel": "무릎을 꿇고 있음",
+          "lie": "누워 있음",
+          "wave": "손을 흔들고 있음",
+          "sitAnimal": "앉아 있음",
+          "lieAnimal": "엎드려 있음",
+          "rear": "앞발을 들고 서 있음"
+        },
+        "facing": {
+          "front": "정면으로 카메라를 향함",
+          "back": "카메라를 등지고 있어 얼굴이 보이지 않음",
+          "left": "옆모습, 화면 왼쪽을 향함",
+          "right": "옆모습, 화면 오른쪽을 향함",
+          "lieLeft": "옆에서 본 모습, 얼굴은 위를 향하고 머리는 이미지 오른쪽",
+          "lieRight": "옆에서 본 모습, 얼굴은 위를 향하고 머리는 이미지 왼쪽"
+        }
       }
     },
     "history": {
@@ -4427,6 +4524,7 @@
     "loading": "불러오는 중…",
     "clipboardError": "복사하지 못했습니다",
     "nextPageError": "다음 페이지를 불러오지 못했습니다.",
+    "partUnavailable": "이 부분을 불러오지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
     "pageUnavailable": {
       "message": "이 페이지를 불러오지 못했습니다.",
       "action": "새로 고침"
@@ -5102,6 +5200,7 @@
         "errorDuplicate": "경로가 같은 파일이 있습니다. 충돌하지 않는 파일 모음을 선택하세요.",
         "errorUpload": "모델을 업로드할 수 없습니다. 다시 시도하세요.",
         "errorLoad": "모델을 불러올 수 없습니다. 다시 시도하세요.",
+        "unavailable": "가져오기 기능을 불러오지 못했습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
         "limit": {
           "input": "선택한 파일이 총 {actual} MiB입니다(한도 {allowed} MiB).",
           "files": "파일이 {actual}개입니다(한도 {allowed}개).",

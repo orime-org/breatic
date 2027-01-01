@@ -331,10 +331,10 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { resolution: "720p", video: "v" }, durations: { video: [45] }, usd: 9 },
   ],
   "bytedance/seedance-2.5/talking-avatar": [
-    { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 2.2 },
-    { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 4.4 },
-    { input: { resolution: "720p", audio: "a" }, durations: { audio: [2] }, usd: 1.76 },
-    { input: { resolution: "720p", audio: "a" }, durations: { audio: [200] }, usd: 52.8 },
+    { input: { resolution: "480p", audio: "a" }, durations: { audio: [10] }, usd: 1.8 },
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [10] }, usd: 3.6 },
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [2] }, usd: 1.44 },
+    { input: { resolution: "720p", audio: "a" }, durations: { audio: [200] }, usd: 43.2 },
   ],
   "bytedance/seedream-v4.5/edit": [{ input: { images: ["i"] }, usd: 0.04 }],
   "bytedance/seedream-v5.5": [
@@ -630,6 +630,10 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { duration: 5, images: urls(3) }, usd: 0.4 },
     { input: { duration: 10, videos: urls(2), audios: urls(1) }, durations: { videos: [10, 10], audios: [5] }, usd: 0.8 },
   ],
+  // inner#2512: MAGI-2.5 bills the selected seconds; audio and references, videos among them, add nothing.
+  "sand-ai/magi-2.5/text-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
+  "sand-ai/magi-2.5/image-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
+  "sand-ai/magi-2.5/reference-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
   "x-ai/grok-imagine-image-v2.0/text-to-image": [{ input: {}, usd: 0.08 }, { input: { resolution: "1k" }, usd: 0.06 }],
   // inner#1691: Tripo H3.1's price table, a geometry-only base plus texture by quality and add-ons.
   "tripo3d/h3.1/text-to-3d": [

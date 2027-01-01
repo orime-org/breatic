@@ -27,6 +27,7 @@ import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useBoxSize } from '@web/lib/use-box-size';
 import { checkerboardStyle } from '@web/spaces/canvas/_shared/checkerboard';
+import { reportMiniToolFailure } from '@web/spaces/canvas/mini-tool/report-failure';
 import type { TimelineMediaLayer } from '@web/spaces/timeline/media-layer-controller';
 import { timelinePreviewFit } from '@web/spaces/timeline/timeline-preview-fit';
 import { useTimelinePlayback } from '@web/spaces/timeline/use-timeline-playback';
@@ -286,7 +287,8 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
     try {
       textures = [fittedTexture(gl, format), fittedTexture(gl, format)];
       renderers = new Map(Object.entries(RENDERERS).map(([kind, glsl]) => [kind, createTransition(gl, { glsl, paramsTypes: {}, defaultParams: {} }, { resizeMode: 'stretch' })]));
-    } catch {
+    } catch (err) {
+      reportMiniToolFailure(err, 'video.transitions', 'preview');
       for (const texture of textures) texture.dispose();
       gl.deleteBuffer(triangle);
       setGlFailed(true);
@@ -345,7 +347,8 @@ export function VideoTimelinePreview(props: VideoTimelinePreviewProps): React.JS
         });
         gl!.viewport(0, 0, surface!.width, surface!.height);
         renderers.get(shown.kind)!.draw(transitionProgress(shown, state.frame), textures[0]!, textures[1]!, surface!.width, surface!.height, {});
-      } catch {
+      } catch (err) {
+        reportMiniToolFailure(err, 'video.transitions', 'preview');
         cancelAnimationFrame(raf);
         setGlFailed(true);
       }

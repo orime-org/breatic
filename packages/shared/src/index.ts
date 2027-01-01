@@ -861,6 +861,7 @@ export { ceilToCreditCent } from "@shared/credit-cent.js";
 export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, outputCountFor, outputCountsFor, requestsFor, type ModelOutputCounts, type OutputCount } from "@shared/output-count.js";
 export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export { draftInfoSchema, draftOfSchema, finalModelOf, finalParamsOf, type DraftOf } from "@shared/draft.js";
+export { POSE_BUILD, POSE_HEIGHT, POSE_MAX_FIGURES, POSE_SIDE, POSE_SIZE, poseSceneOf, poseSceneSchema, type PoseFigure, type PoseScene } from "@shared/canvas/pose.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the
@@ -880,7 +881,7 @@ export { canvasesRead, documentsRead, SPACE_READ_DESCRIPTION, spacesForModel, su
 export type { SharedSpaceSummary } from "@shared/agent/space-read.js";
 export { SSE_HEARTBEAT_MISSES_ALLOWED } from "@shared/agent/heartbeat.js";
 export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/agent/extract-prompt.js";
-export { applyForces, boundsOf, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
+export { applyForces, applyForcesInMode, asFilled, boundsOf, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
 export { modesOf, picturesOf } from "@shared/scene-generation.js";
 export type { AppliedForces, ParamViolation, ResolvableModel, ResolvableParam } from "@shared/param-resolution.js";
 export { ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, UNFINISHED_TURN_DATA_PARTS, USER_MESSAGE_DATA_PART } from "@shared/agent/turn-parts.js";

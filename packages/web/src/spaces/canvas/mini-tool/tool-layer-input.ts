@@ -32,11 +32,13 @@ const MOVED_BY_ARROWS = '.react-flow__node.selected, .react-flow__nodesselection
 /**
  * Whether a tool whose work is drawn on its node is open: the panel of a markup, drawing, expand, grid or crop tool (a frame, cut
  * lines, objects or strokes). The picture adjust draws only a preview there
- * and keeps its work in the panel's params, as every other tool does.
+ * and keeps its work in the panel's params, as every other tool does. The pose panel counts too (inner#1827): the user
+ * is working on its figures, so the canvas copies, pastes and duplicates no node.
  * @param s - The canvas session.
  * @returns True while such a layer is on a node.
  */
 export function toolLayerOpen(s: CanvasSessionState): boolean {
+  if (s.pose !== null) return true;
   const draft = miniToolOpenOn(s.panelHostId)(s);
   if (draft === null) return false;
   if (draft.drawing !== null || draft.expand !== null) return true;

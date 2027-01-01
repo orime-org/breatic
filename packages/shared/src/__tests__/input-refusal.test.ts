@@ -85,6 +85,19 @@ describe("inputRefusalText", () => {
     }
   });
 
+  it("states the count, not the setting, when relaxed moderation lowers a limit (inner#2512)", () => {
+    for (const code of LOCALES) {
+      resetLocales();
+      setLocaleMessages(code, catalog(code));
+      setLocale(code);
+      const limit = { field: "prompt", measure: "characters", max: 8000 } as const;
+      const said = inputRefusalText({ reason: "r", limit, relaxed: "prompt" }, "MAGI-2");
+      expect(said, code).toBe(inputRefusalText({ reason: "r", limit }, "MAGI-2"));
+      expect(said, code).toMatch(/8\D?000/);
+      expect(said, code).not.toMatch(/server\.|canvas\.|[{}]/);
+    }
+  });
+
   it("calls the recording whose voice a model changes by its name on the panel, beside the voice sample (inner#2478)", () => {
     const refusal = { reason: "r", limit: { field: "source_audio", measure: "seconds", max: 40 } } as const;
     for (const [code, sentence] of [

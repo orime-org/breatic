@@ -1421,6 +1421,7 @@
       "force": {
         "draft_480p": "样片固定 480p",
         "hdr_4k": "HDR 固定 4K",
+        "last_frame_1080p": "尾帧固定 1080p",
         "prime_4k": "4K 需要 Prime"
       }
     },
@@ -1433,6 +1434,7 @@
       "lock": "锁定节点",
       "unlock": "解锁节点",
       "resetEmpty": "重置为空图片",
+      "pose": "生成姿势图",
       "history": "历史记录",
       "annotate": "批注",
       "snapshot": "保存快照",
@@ -1505,6 +1507,101 @@
         "ratio": "比例",
         "resolution": "分辨率",
         "color": "颜色"
+      }
+    },
+    "pose": {
+      "title": "姿势图",
+      "addPerson": "添加人物",
+      "addAnimal": "添加动物",
+      "forward": "移到前面",
+      "backward": "移到后面",
+      "empty": "还没有人物或动物",
+      "choose": "点击一个人物或动物来调整",
+      "full": "一张图片最多 {max} 个",
+      "pose": "姿势",
+      "facing": "朝向",
+      "flip": "左右翻转",
+      "gender": "性别",
+      "female": "女",
+      "male": "男",
+      "age": "年龄",
+      "height": "身高",
+      "build": "体型",
+      "preset": {
+        "run": "奔跑",
+        "squat": "蹲下",
+        "kneel": "跪下",
+        "rear": "扬蹄",
+        "lieAnimal": "卧下"
+      },
+      "facings": {
+        "front": "正面",
+        "back": "背面",
+        "left": "左侧",
+        "right": "右侧"
+      },
+      "ages": {
+        "child": "儿童",
+        "teen": "少年",
+        "adult": "成年",
+        "elder": "老年"
+      },
+      "builds": {
+        "slim": "瘦",
+        "ordinary": "标准",
+        "sturdy": "壮",
+        "heavy": "胖"
+      },
+      "kinds": {
+        "person": "人物",
+        "dog": "狗",
+        "cat": "猫",
+        "horse": "马"
+      },
+      "note": "跟图片一起发送给模型的说明",
+      "words": {
+        "image": "{image} 是姿势示意图片，只用来说明构图和姿势。图片里{people, select, yes {每个彩色人形代表一个真人，颜色只区分身体部位（灰色躯干，蓝色右臂，红色左臂，绿色右腿，紫色左腿{animals, select, yes {；动物的前腿用手臂的颜色} other {}}），跟皮肤和衣服无关，白底也不是背景；衣服的款式和颜色按提示词和场景重新设计，左右袖子、左右裤腿同色。} other {颜色只区分身体部位（灰色躯干，蓝色右前腿，红色左前腿，绿色右后腿，紫色左后腿），跟皮毛无关，白底也不是背景。}}{several, select, yes {从左到右共 {count} 个：{figures}} other {图片里是{figures}}}。照图片里的位置、姿势、朝向、高矮和胖瘦来画。{people, select, yes {人物是谁、多大年纪、穿什么，提示词里另外写了的，以提示词为准。} other {}}",
+        "person": "{who}，身高约 {height}{build, select, slim {，身材偏瘦} sturdy {，身材壮实} heavy {，身材肥胖} other {}}，{pose}，{facing}",
+        "animal": "{who}{build, select, slim {，身材偏瘦} sturdy {，身材壮实} heavy {，身材肥胖} other {}}，{pose}，{facing}",
+        "nth": "第 {n} 个，{figure}",
+        "between": "；",
+        "placed": "{pose}，手脚的具体位置照图片",
+        "placedAnimal": "{pose}，腿脚的具体位置照图片",
+        "drawn": "姿势照图片",
+        "who": {
+          "femaleChild": "小女孩",
+          "femaleTeen": "少女",
+          "femaleAdult": "成年女性",
+          "femaleElder": "老年女性",
+          "maleChild": "小男孩",
+          "maleTeen": "少年",
+          "maleAdult": "成年男性",
+          "maleElder": "老年男性",
+          "dog": "狗",
+          "cat": "猫",
+          "horse": "马"
+        },
+        "pose": {
+          "stand": "站着",
+          "sit": "坐在椅子或凳子上",
+          "walk": "走路",
+          "run": "奔跑",
+          "squat": "蹲着",
+          "kneel": "跪着",
+          "lie": "躺着",
+          "wave": "挥手",
+          "sitAnimal": "坐着",
+          "lieAnimal": "卧着",
+          "rear": "前腿扬起"
+        },
+        "facing": {
+          "front": "正面朝向镜头",
+          "back": "背对镜头，看不到脸",
+          "left": "侧身，朝画面左边",
+          "right": "侧身，朝画面右边",
+          "lieLeft": "侧面视角，脸朝上，头在图片右边",
+          "lieRight": "侧面视角，脸朝上，头在图片左边"
+        }
       }
     },
     "history": {
@@ -4427,6 +4524,7 @@
     "loading": "加载中…",
     "clipboardError": "复制失败",
     "nextPageError": "下一页没能加载。",
+    "partUnavailable": "这部分没有加载出来，请刷新页面后再试。",
     "pageUnavailable": {
       "message": "这个页面没能加载。",
       "action": "刷新"
@@ -5102,6 +5200,7 @@
         "errorDuplicate": "存在相同路径的文件，请重新选择无冲突的文件集合。",
         "errorUpload": "模型上传失败，请重试。",
         "errorLoad": "模型加载失败，请重试。",
+        "unavailable": "导入功能没有加载出来，请刷新页面后再试。",
         "limit": {
           "input": "所选文件共 {actual} MiB，上限 {allowed} MiB。",
           "files": "共 {actual} 个文件，上限 {allowed} 个。",

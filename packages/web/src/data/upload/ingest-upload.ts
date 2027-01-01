@@ -13,6 +13,8 @@
  * with, which only the browser asks for.
  */
 
+import type { PoseScene } from '@breatic/shared';
+
 /**
  * What the ticket endpoint hands back when bytes have to move: an upload our
  * server already opened at the Worker (inner#1595), so the page can only send
@@ -86,6 +88,8 @@ export type UploadContext = UploadTargetParams & {
   objectId?: string;
   part?: string;
   startMap?: string | null;
+  /** The figures a pose image was drawn from, with its node (inner#1827). */
+  pose?: PoseScene;
 };
 
 /**
@@ -96,6 +100,9 @@ export interface MiniToolUploadTag {
   source: 'mini_tool';
   toolName: string;
 }
+
+/** What a file made in the browser for a node carries on its ticket, kept with the file for Retry: its tool, or its figures (inner#1827). */
+export type NodeUploadTag = MiniToolUploadTag | { pose: PoseScene };
 
 /** A ticket request: where the upload lands, and the file it is for. */
 export type UploadTicketRequest = UploadContext & {

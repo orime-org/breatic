@@ -83,8 +83,8 @@ export async function replaceNodeContent(input: ReplaceNodeContentInput): Promis
   restoreNodeMedia(projectId, spaceId, targetId, {
     content: typeof source.data.content === 'string' ? source.data.content : '',
     media: nodeMediaOf(source.data),
-    // The draft the video B shows moves with it, as on a paste (inner#2410).
-    run: { results, resultIndex: selectedResult, draft: source.data.draft },
+    // The draft the video B shows, or the figures of the pose image B, move with it, as on a paste (inner#2410, inner#1827).
+    run: { results, resultIndex: selectedResult, draft: source.data.draft, pose: source.data.pose },
     // Content, so it moves with the video it stands for (`sourceAnimation` in canvas-node.ts).
     sourceAnimation: source.data.sourceAnimation ?? null,
   });

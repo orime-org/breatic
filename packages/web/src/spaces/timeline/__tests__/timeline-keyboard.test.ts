@@ -29,6 +29,11 @@ const PLATFORMS = [
   { name: 'Ctrl', mod: { ctrlKey: true } },
 ] as const;
 
+// The browser sends one when it fills a saved value into a field (inner#2213).
+it('maps a keydown that names no key to nothing', () => {
+  expect(timelineKeyAction({ ...press('n', {}), key: undefined as unknown as string }, FPS24)).toBe(null);
+});
+
 describe.each(PLATFORMS)('timelineKeyAction with $name', ({ mod }) => {
   it('maps Z to undo', () => {
     expect(timelineKeyAction(press('z', mod), FPS24)).toEqual({ kind: 'undo' });

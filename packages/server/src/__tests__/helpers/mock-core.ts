@@ -54,6 +54,7 @@ import {
 // route names it on the row, on the job and against the charge, and a copy
 // here would let all three drift from it while the suite stayed green.
 import { UNDERSTAND_PINS as REAL_UNDERSTAND_PINS } from "../../../../domain/src/understand/types.js";
+import { shortfallLine as REAL_SHORTFALL_LINE } from "../../../../domain/src/credit/shortfall-line.js";
 import { creditsForUsd as REAL_CREDITS_FOR_USD } from "../../../../domain/src/credit/usage-cost.js";
 import {
   instructionsText as REAL_INSTRUCTIONS_TEXT,
@@ -839,6 +840,7 @@ export const domainMock = async () => ({
   MIN_TASK_CREDIT_COST: 5,
   // Arithmetic, so the real one: a double would be a second copy of the rate.
   creditsForUsd: REAL_CREDITS_FOR_USD,
+  shortfallLine: REAL_SHORTFALL_LINE,
   // Imported here, not at the top: the billing rule reads the deployment's
   // cloud from `@breatic/core`, which this file's `coreMock` stands in for.
   containerCostUsd: (await import("../../../../domain/src/credit/container-cost.js")).containerCostUsd,

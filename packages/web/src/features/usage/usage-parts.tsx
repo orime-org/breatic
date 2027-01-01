@@ -11,11 +11,20 @@ import { Skeleton } from '@web/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditColumnAmount } from '@web/lib/format-credit-amount';
+import { lazyPart } from '@web/lib/lazy-part';
 import { NoteBadge } from '@web/ui/NoteBadge';
 import { PersonName } from '@web/ui/PersonName';
 
+/**
+ * Says the chart did not load, in its place.
+ * @returns The sentence.
+ */
+function ChartUnavailable(): React.JSX.Element {
+  return <p className='text-sm text-muted-foreground'>{useTranslation()('common.partUnavailable')}</p>;
+}
+
 // Recharts is only downloaded once a usage view opens.
-const LazyChart = React.lazy(() => import('@web/features/usage/UsageChart'));
+const LazyChart = lazyPart('usage-chart', () => import('@web/features/usage/UsageChart'), ChartUnavailable);
 
 /** The locale key naming each range. */
 export const RANGE_KEY: Record<UsageRange, string> = {

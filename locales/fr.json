@@ -956,6 +956,7 @@
       "lock": "Verrouiller le nœud",
       "unlock": "Déverrouiller le nœud",
       "resetEmpty": "Réinitialiser (image vide)",
+      "pose": "Faire une image de poses",
       "history": "Historique",
       "annotate": "Annotations",
       "snapshot": "Enregistrer un instantané",
@@ -1444,6 +1445,7 @@
       "force": {
         "draft_480p": "Une ébauche est toujours en 480p",
         "hdr_4k": "Le HDR est toujours en 4K",
+        "last_frame_1080p": "Une image de fin impose le 1080p",
         "prime_4k": "La 4K nécessite Prime"
       }
     },
@@ -1505,6 +1507,101 @@
         "ratio": "Ratio",
         "resolution": "Résolution",
         "color": "Couleur"
+      }
+    },
+    "pose": {
+      "title": "Image de poses",
+      "addPerson": "Ajouter une personne",
+      "addAnimal": "Ajouter un animal",
+      "forward": "Avancer",
+      "backward": "Reculer",
+      "empty": "Aucune personne ni aucun animal",
+      "choose": "Cliquez sur une personne ou un animal pour l’ajuster",
+      "full": "Une image contient au maximum {max}",
+      "pose": "Pose",
+      "facing": "Orientation",
+      "flip": "Retourner à l’horizontale",
+      "gender": "Sexe",
+      "female": "Femme",
+      "male": "Homme",
+      "age": "Âge",
+      "height": "Taille",
+      "build": "Corpulence",
+      "preset": {
+        "run": "Course",
+        "squat": "Accroupi",
+        "kneel": "À genoux",
+        "rear": "Cabré",
+        "lieAnimal": "Couché"
+      },
+      "facings": {
+        "front": "Face",
+        "back": "Dos",
+        "left": "Gauche",
+        "right": "Droite"
+      },
+      "ages": {
+        "child": "Enfant",
+        "teen": "Ado",
+        "adult": "Adulte",
+        "elder": "Âgé"
+      },
+      "builds": {
+        "slim": "Mince",
+        "ordinary": "Moyenne",
+        "sturdy": "Robuste",
+        "heavy": "Forte"
+      },
+      "kinds": {
+        "person": "Personne",
+        "dog": "Chien",
+        "cat": "Chat",
+        "horse": "Cheval"
+      },
+      "note": "Envoyé au modèle avec l’image",
+      "words": {
+        "image": "{image} est un schéma de poses qui sert uniquement à montrer la composition et les poses. {people, select, yes {Chaque silhouette humaine colorée représente une vraie personne. Les couleurs ne font que distinguer les parties du corps (torse gris, bras droit bleu, bras gauche rouge, jambe droite verte, jambe gauche violette{animals, select, yes { ; chez un animal, les pattes avant ont les couleurs des bras} other {}}) et n’ont aucun rapport avec la peau ni les vêtements, et le blanc n’est pas non plus l’arrière-plan ; recrée le style et les couleurs des vêtements selon le prompt et la scène, avec les deux manches de la même couleur et les deux jambes de pantalon de la même couleur.} other {Les couleurs ne font que distinguer les parties du corps (torse gris, patte avant droite bleue, patte avant gauche rouge, patte arrière droite verte, patte arrière gauche violette) et n’ont aucun rapport avec le pelage, et le blanc n’est pas non plus l’arrière-plan.}} {several, select, yes {De gauche à droite, il y en a {count} : {figures}} other {On y voit {figures}}}. Suis l’image pour les emplacements, les poses, l’orientation, les tailles et les corpulences.{people, select, yes { Si le prompt précise qui sont les personnes, leur âge ou leurs vêtements, suis le prompt.} other {}}",
+        "person": "{who}, environ {height}{build, select, slim {, corpulence mince} sturdy {, corpulence robuste} heavy {, corpulence forte} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, corpulence mince} sturdy {, corpulence robuste} heavy {, corpulence forte} other {}}, {pose}, {facing}",
+        "nth": "numéro {n}, {figure}",
+        "between": " ; ",
+        "placed": "{pose}, les mains et les pieds exactement là où l’image les place",
+        "placedAnimal": "{pose}, les pattes exactement là où l’image les place",
+        "drawn": "dans la pose que montre l’image",
+        "who": {
+          "femaleChild": "une petite fille",
+          "femaleTeen": "une adolescente",
+          "femaleAdult": "une femme adulte",
+          "femaleElder": "une femme âgée",
+          "maleChild": "un petit garçon",
+          "maleTeen": "un adolescent",
+          "maleAdult": "un homme adulte",
+          "maleElder": "un homme âgé",
+          "dog": "un chien",
+          "cat": "un chat",
+          "horse": "un cheval"
+        },
+        "pose": {
+          "stand": "debout",
+          "sit": "en position assise sur une chaise ou un tabouret",
+          "walk": "en train de marcher",
+          "run": "en train de courir",
+          "squat": "en position accroupie",
+          "kneel": "à genoux",
+          "lie": "en position allongée",
+          "wave": "en train de saluer de la main",
+          "sitAnimal": "en position assise",
+          "lieAnimal": "en position couchée",
+          "rear": "en train de se cabrer, pattes avant levées"
+        },
+        "facing": {
+          "front": "face à la caméra",
+          "back": "de dos par rapport à la caméra, visage non visible",
+          "left": "de profil, vers la gauche de l’image",
+          "right": "de profil, vers la droite de l’image",
+          "lieLeft": "vue de côté, visage vers le haut, tête à droite de l’image",
+          "lieRight": "vue de côté, visage vers le haut, tête à gauche de l’image"
+        }
       }
     },
     "history": {
@@ -4427,6 +4524,7 @@
     "loading": "Chargement…",
     "clipboardError": "Impossible de copier",
     "nextPageError": "Impossible de charger la page suivante.",
+    "partUnavailable": "Cette partie n’a pas pu être chargée. Actualisez la page et réessayez.",
     "pageUnavailable": {
       "message": "Cette page n’a pas pu être chargée.",
       "action": "Actualiser"
@@ -5102,6 +5200,7 @@
         "errorDuplicate": "Certains fichiers ont le même chemin. Choisissez un ensemble sans conflit.",
         "errorUpload": "Le modèle n’a pas pu être importé. Réessayez.",
         "errorLoad": "Le modèle n’a pas pu être chargé. Réessayez.",
+        "unavailable": "L’importation n’a pas pu être chargée. Actualisez la page et réessayez.",
         "limit": {
           "input": "Les fichiers choisis pèsent {actual} MiB au total ; la limite est de {allowed} MiB.",
           "files": "{actual} fichiers ; la limite est de {allowed}.",

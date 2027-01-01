@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * MAGI-2.5 (inner#2511): text, image and reference to video, run on our gateway alone. Each model takes what the MAGI-2
- * model of its mode takes, with more references (47 images and 3 style images, ten videos, ten audios) and relaxed
- * moderation besides.
+ * MAGI-2.5 (inner#2511): text, image and reference to video, on our gateway and on WaveSpeed (inner#2512). Each model
+ * takes what the MAGI-2 model of its mode takes at its one resolution, 1080p, with more references (47 images and 3
+ * style images, ten videos, ten audios).
  */
 
 import { describe, expect, it } from "vitest";
@@ -47,19 +47,18 @@ describe.each(MODES)("magi-2.5-%s", (mode) => {
   const name = `magi-2.5-${mode}`;
   const media = { "text-to-video": {}, "image-to-video": { image: PNG }, "reference-to-video": { images: [PNG] } }[mode];
 
-  it("runs on the gateway alone", () => {
-    expect(provider.config.models[name]).toEqual([]);
+  it("runs on WaveSpeed and on the gateway", () => {
+    expect(provider.config.models[name]!.map((b) => [b.upstream, b.model_id])).toEqual([["wavespeed", `sand-ai/magi-2.5/${mode}`]]);
     expect(provider.config.exclusive?.bindings[name]).toMatchObject({ upstream: "orime", model_id: name });
   });
 
-  it("takes MAGI-2's modes and params, more references and the relaxed moderation switch", () => {
+  it("takes MAGI-2's modes and params but its resolutions, and more references", () => {
     const from = model(`magi-2-${mode}`);
     expect(model(name).display_name).toBe("MAGI-2.5");
     expect(model(name).mode).toEqual(from.mode);
     const more = mode === "reference-to-video" ? { images: 47, videos: 10, audios: 10 } : {};
-    const { relaxed_moderation: relaxed, ...own } = model(name).params as Record<string, Record<string, unknown>>;
-    expect(relaxed).toMatchObject({ switches_model: true, default: false });
-    expect(own).toEqual(Object.fromEntries(Object.entries(from.params as Record<string, Record<string, unknown>>).map(([param, spec]) =>
+    const { resolution: _resolution, ...shared } = from.params as Record<string, Record<string, unknown>>;
+    expect(model(name).params).toEqual(Object.fromEntries(Object.entries(shared).map(([param, spec]) =>
       [param, { ...spec, ...(param in more && { max_items: more[param as keyof typeof more] }) }])));
   });
 

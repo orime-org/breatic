@@ -8,10 +8,12 @@
  * `generate-blank-png.ts` needs a browser canvas and is covered by smoke).
  */
 
+import { POSE_SIDE } from '@breatic/shared';
+
 /** Smallest allowed side, in pixels (D3, user-ratified 2026-07-20). */
-export const EMPTY_IMAGE_MIN = 16;
+export const EMPTY_IMAGE_MIN = POSE_SIDE.min;
 /** Largest allowed side, in pixels (D3). */
-export const EMPTY_IMAGE_MAX = 4096;
+export const EMPTY_IMAGE_MAX = POSE_SIDE.max;
 /** Default side for a fresh panel and the ratio-preset anchor long edge (D3). */
 export const EMPTY_IMAGE_DEFAULT = 1024;
 

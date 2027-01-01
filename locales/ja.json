@@ -1421,6 +1421,7 @@
       "force": {
         "draft_480p": "ドラフトは 480p に固定",
         "hdr_4k": "HDR は 4K に固定",
+        "last_frame_1080p": "最後のフレームは 1080p に固定",
         "prime_4k": "4K には Prime が必要"
       }
     },
@@ -1433,6 +1434,7 @@
       "lock": "ノードをロック",
       "unlock": "ノードのロック解除",
       "resetEmpty": "空の画像にリセット",
+      "pose": "ポーズ画像を作る",
       "history": "履歴",
       "annotate": "注釈",
       "snapshot": "スナップショットを保存",
@@ -1505,6 +1507,101 @@
         "ratio": "比率",
         "resolution": "解像度",
         "color": "色"
+      }
+    },
+    "pose": {
+      "title": "ポーズ画像",
+      "addPerson": "人物を追加",
+      "addAnimal": "動物を追加",
+      "forward": "前へ移動",
+      "backward": "後ろへ移動",
+      "empty": "人物も動物もまだありません",
+      "choose": "人物か動物をクリックして調整",
+      "full": "1 枚の画像に最大 {max} 体まで",
+      "pose": "ポーズ",
+      "facing": "向き",
+      "flip": "左右反転",
+      "gender": "性別",
+      "female": "女性",
+      "male": "男性",
+      "age": "年齢",
+      "height": "身長",
+      "build": "体型",
+      "preset": {
+        "run": "走る",
+        "squat": "しゃがむ",
+        "kneel": "ひざまずく",
+        "rear": "前足を上げる",
+        "lieAnimal": "伏せる"
+      },
+      "facings": {
+        "front": "正面",
+        "back": "背面",
+        "left": "左",
+        "right": "右"
+      },
+      "ages": {
+        "child": "子ども",
+        "teen": "10 代",
+        "adult": "大人",
+        "elder": "高齢"
+      },
+      "builds": {
+        "slim": "細め",
+        "ordinary": "標準",
+        "sturdy": "がっしり",
+        "heavy": "太め"
+      },
+      "kinds": {
+        "person": "人物",
+        "dog": "犬",
+        "cat": "猫",
+        "horse": "馬"
+      },
+      "note": "画像と一緒にモデルへ送信する説明",
+      "words": {
+        "image": "{image} はポーズの見本図で、構図とポーズを示すためだけのものです。{people, select, yes {色分けされた人型は、それぞれ実在の人物 1 人を表します。色は体の部位を区別するだけで（胴体は灰色、右腕は青、左腕は赤、右脚は緑、左脚は紫{animals, select, yes {、動物の前脚は腕の色} other {}}）、肌や服とは関係なく、白地も背景ではありません。服のデザインと色はプロンプトとシーンに合わせて新しく決め、左右の袖、左右のズボンの脚はそれぞれ同じ色にしてください。} other {色は体の部位を区別するだけで（胴体は灰色、右前脚は青、左前脚は赤、右後脚は緑、左後脚は紫）、毛の色とは関係なく、白地も背景ではありません。}}{several, select, yes {左から右へ全部で {count} 体：{figures}} other {描かれているのは{figures}}}。位置、ポーズ、向き、身長差、体型は画像のとおりに描いてください。{people, select, yes {人物が誰か、何歳か、何を着ているかは、プロンプトに書いてあればプロンプトを優先してください。} other {}}",
+        "person": "{who}、身長約 {height}{build, select, slim {、細めの体型} sturdy {、がっしりした体型} heavy {、太った体型} other {}}、{pose}、{facing}",
+        "animal": "{who}{build, select, slim {、細めの体型} sturdy {、がっしりした体型} heavy {、太った体型} other {}}、{pose}、{facing}",
+        "nth": "{n} 番目、{figure}",
+        "between": "；",
+        "placed": "{pose}、手足の細かい位置は画像のとおり",
+        "placedAnimal": "{pose}、脚の細かい位置は画像のとおり",
+        "drawn": "ポーズは画像のとおり",
+        "who": {
+          "femaleChild": "小さな女の子",
+          "femaleTeen": "10 代の少女",
+          "femaleAdult": "大人の女性",
+          "femaleElder": "高齢の女性",
+          "maleChild": "小さな男の子",
+          "maleTeen": "10 代の少年",
+          "maleAdult": "大人の男性",
+          "maleElder": "高齢の男性",
+          "dog": "犬",
+          "cat": "猫",
+          "horse": "馬"
+        },
+        "pose": {
+          "stand": "立っている",
+          "sit": "椅子かスツールに座っている",
+          "walk": "歩いている",
+          "run": "走っている",
+          "squat": "しゃがんでいる",
+          "kneel": "ひざまずいている",
+          "lie": "横になっている",
+          "wave": "手を振っている",
+          "sitAnimal": "座っている",
+          "lieAnimal": "伏せている",
+          "rear": "前足を上げて立ち上がっている"
+        },
+        "facing": {
+          "front": "正面をカメラに向けている",
+          "back": "カメラに背を向け、顔は見えない",
+          "left": "横向きで、画面の左を向いている",
+          "right": "横向きで、画面の右を向いている",
+          "lieLeft": "真横から見た姿で、顔は上向き、頭は画像の右側",
+          "lieRight": "真横から見た姿で、顔は上向き、頭は画像の左側"
+        }
       }
     },
     "history": {
@@ -4427,6 +4524,7 @@
     "loading": "読み込み中…",
     "clipboardError": "コピーできませんでした",
     "nextPageError": "次のページを読み込めませんでした。",
+    "partUnavailable": "この部分を読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
     "pageUnavailable": {
       "message": "このページを読み込めませんでした。",
       "action": "再読み込み"
@@ -5102,6 +5200,7 @@
         "errorDuplicate": "同じパスのファイルがあります。競合のないファイル一式を選択してください。",
         "errorUpload": "モデルをアップロードできませんでした。再試行してください。",
         "errorLoad": "モデルを読み込めませんでした。再試行してください。",
+        "unavailable": "インポート機能を読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
         "limit": {
           "input": "選択したファイルは合計 {actual} MiB です（上限 {allowed} MiB）。",
           "files": "ファイル数は {actual} 個です（上限 {allowed} 個）。",

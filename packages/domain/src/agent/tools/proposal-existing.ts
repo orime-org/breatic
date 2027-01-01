@@ -22,6 +22,7 @@ import {
   OUTPUT_COUNT_TASK_TYPES,
   outputCountFor,
   PANEL_EDITOR_PARAM,
+  RELAXED_MODERATION,
   markedSegments,
   readRecordOf,
   runsOnRun,
@@ -171,7 +172,8 @@ function cutFieldsReplaced(node: SentNode, read: ReadCanvasNode, sung: boolean):
 /**
  * A read generation's params a proposal is checked with: the ones the user
  * sets, without the ones the canvas fills from wired nodes, which the read
- * holds as their addresses, and a draft its runs do not make off (inner#2496).
+ * holds as their addresses, a draft its runs do not make off (inner#2496), and the relaxed moderation they go out with
+ * on (inner#2512).
  * @param read - The node as read.
  * @returns The params.
  * @throws {never} Never.
@@ -182,7 +184,7 @@ function ownParamsRead(read: ReadCanvasNode): Record<string, unknown> {
   const reachable = modelsForMode(read.type as Exclude<ProposalNode["type"], "text">, generation.mode);
   const declared = reachable.available ? (reachable.models.find((m) => m.name === generation.model)?.params ?? {}) : {};
   const own = Object.fromEntries(Object.entries(generation.params).filter(([name]) => declared[name]?.filledBySource !== true));
-  return read.draftOff === true ? { ...own, draft: false } : own;
+  return { ...own, ...(read.draftOff === true && { draft: false }), ...(read.relaxed === true && { [RELAXED_MODERATION]: true }) };
 }
 
 /**

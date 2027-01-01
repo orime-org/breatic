@@ -22,7 +22,7 @@ vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({ ...(await 
 vi.mock('@web/pages/project/chat/space-request-read', async (importOriginal) => ({ ...(await importOriginal<object>()), readRequestedSpaces: vi.fn() }));
 vi.mock('@web/data/yjs/space-rpc-client', async (importOriginal) => ({ ...(await importOriginal<object>()), sendSpaceRpc: vi.fn() }));
 
-import { byokApi } from '@web/data/api/byok';
+import { byokApi, type KeyPlan } from '@web/data/api/byok';
 import { canvasApi } from '@web/data/api/canvas';
 import { modelsApi } from '@web/data/api';
 import { uploadMedia } from '@web/data/upload/media-upload';
@@ -31,6 +31,7 @@ import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
+import { keyPlanKey } from '@web/features/byok/byok-query';
 import { asAgentStep } from '@web/pages/agent-host/agent-steps';
 import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
 import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
@@ -260,6 +261,23 @@ describe('a document proposal', () => {
 });
 
 describe('reading Spaces', () => {
+  // A node read without the plan reads as relaxed where its payer may not have it, and the check then refuses what runs (inner#2512).
+  it('reads a Space on the key plan as it is now, and reads it still when the plan cannot be had', async () => {
+    const deps = agent();
+    const plans: unknown[] = [];
+    vi.mocked(readRequestedSpaces).mockImplementation(async ({ queryClient }) => {
+      plans.push(queryClient.getQueryData<KeyPlan>(keyPlanKey(PID))?.relaxedModeration);
+      return [];
+    });
+    const read = (one: PageToolDeps): ReturnType<typeof callAgentTool> => call(one, 'request_space_content', { spaces: [{ id: CANVAS }] });
+    await read(deps);
+    vi.mocked(byokApi.keyPlan).mockResolvedValueOnce({ relaxedModeration: true, models: {} } as never);
+    await read(deps);
+    vi.mocked(byokApi.keyPlan).mockRejectedValueOnce(new Error('offline'));
+    await expect(read(agent())).resolves.not.toMatchObject({ error: true });
+    expect(plans).toEqual([false, true, undefined]);
+  });
+
   it('gives the program the content alone, and sends what was read with the proposals on it until they change it', async () => {
     const deps = agent();
     const hero = seed();

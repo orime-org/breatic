@@ -58,7 +58,7 @@ export const CROP_RATIOS: ReadonlyArray<{ key: string; value: number }> = [
  * @param max - Upper bound.
  * @returns The clamped value.
  */
-function clamp(v: number, min: number, max: number): number {
+export function clamp(v: number, min: number, max: number): number {
   return Math.min(Math.max(v, min), max);
 }
 

@@ -385,3 +385,31 @@ describe('HoverPreview — a stored image shows its preview (inner#1320)', () =>
     expect(screen.getByAltText('a picture').getAttribute('src')).toBe(`${stored}.preview.webp`);
   });
 });
+
+describe('the note under a picture (inner#1827)', () => {
+  it('names what the text is and reads it when the card opens', () => {
+    vi.useFakeTimers();
+    let words = 'one person standing';
+    renderWithTooltips(
+      <HoverPreview kind='image' src='/pose.png' note={() => words}>
+        <button type='button' data-testid='trigger'>pose</button>
+      </HoverPreview>,
+    );
+    words = 'one person sitting';
+    openCard(screen.getByTestId('trigger'));
+    const note = screen.getByTestId('hover-preview-note');
+    expect(note).toHaveTextContent('Sent to the model with the picture');
+    expect(note).toHaveTextContent('one person sitting');
+  });
+
+  it('is not there for a picture without one', () => {
+    vi.useFakeTimers();
+    renderWithTooltips(
+      <HoverPreview kind='image' src='/pic.png' note={() => undefined}>
+        <button type='button' data-testid='trigger'>pic</button>
+      </HoverPreview>,
+    );
+    openCard(screen.getByTestId('trigger'));
+    expect(screen.queryByTestId('hover-preview-note')).toBeNull();
+  });
+});
