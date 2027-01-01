@@ -413,6 +413,8 @@ export interface SceneControlsConfig {
   /** Shortest gap between two upload-progress updates shared with the Space's members. */
   progressPublishMs: number;
   capture: SceneCaptureConfig;
+  /** How long the code a local Agent writes to make a model may run. */
+  modelScriptTimeoutMs: number;
   director: SceneDirectorConfig;
 }
 

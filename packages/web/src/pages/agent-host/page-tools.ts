@@ -31,8 +31,7 @@ import {
 } from '@breatic/shared';
 import { z } from 'zod';
 
-import { uploadMedia } from '@web/data/upload/media-upload';
-import { hearUploadEndings } from '@web/data/upload/upload-status';
+import { uploadMedia, UploadFailedError } from '@web/data/upload/media-upload';
 import { AnnotationWriteRefused, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { isNodeLocked, readNodes, runCanvasUndoBatch, setNodeName } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
@@ -41,7 +40,7 @@ import { asAgentStep, undoAgentStep } from '@web/pages/agent-host/agent-steps';
 import { landInDocument } from '@web/pages/agent-host/land-in-document';
 import { landOnCanvas } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
-import { assertSpace, changed, pageTool, spacesNow, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { assertSpace, changed, folderFile, hearingUploads, pageTool, spacesNow, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { SCENE_TOOLS } from '@web/pages/agent-host/scene-tools';
 import { ToolRefusal } from '@web/pages/agent-host/space-hold';
 import { WATCH_TOOL } from '@web/pages/project/chat/local-steps';
@@ -74,25 +73,6 @@ const landingInput = z.object({ space_id: z.string(), generate: z.boolean().opti
 
 /** The runs watching or listening to something now: a run does so for one batch at a time, since each costs credits. */
 const watching = new Set<string>();
-
-/**
- * Do something while the Project's document tells how uploads ended, which
- * this page holds only while a run needs it.
- * @param deps - What the run works with.
- * @param deps.hold - Its documents.
- * @param deps.projectId - Its Project.
- * @param work - What to do.
- * @returns What it came to.
- */
-async function hearingUploads<T>({ hold, projectId }: PageToolDeps, work: () => Promise<T>): Promise<T> {
-  const { provider } = await hold.open(docName.projectMeta(projectId), false);
-  const stopHearing = hearUploadEndings(provider);
-  try {
-    return await work();
-  } finally {
-    stopHearing();
-  }
-}
 
 /** Whether a canvas proposal acts on nodes already there, whose reads the check then needs. */
 const onExisting = z.object({ nodes: z.array(z.object({ existing: z.string() }).partial()) });
@@ -161,21 +141,11 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
       'Nothing shows in any Space until then. Pictures, video, sound and text files can be brought in; it takes the studio\'s storage.',
     z.object({ path: z.string().min(1) }).strict(),
     (deps, { path }, signal) => hearingUploads(deps, async () => {
-      const { runId, host, projectId } = deps;
-      const field = document.createElement('input');
-      field.type = 'file';
-      field.id = `agent-file-${newId()}`;
-      field.hidden = true;
-      document.body.append(field);
-      try {
-        const filled = await host.fillFileInput(runId, path, field.id);
-        const file = field.files?.[0];
-        if (!filled || file === undefined) throw new ToolRefusal(`${path} is not a file inside the project folder.`);
-        const stored = await uploadMedia(file, { projectId, derived: true }, undefined, signal);
-        return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
-      } finally {
-        field.remove();
-      }
+      const file = await folderFile(deps, path);
+      const stored = await uploadMedia(file, { projectId: deps.projectId, derived: true }, undefined, signal).catch((err: unknown) => {
+        throw err instanceof UploadFailedError ? uploadRefusal(err, file.name) : err;
+      });
+      return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
     }),
   ),
 

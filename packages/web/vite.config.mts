@@ -148,6 +148,8 @@ export default defineConfig(({ command, mode }) => {
       alias: {
         '@web': path.resolve(__dirname, './src'),
         '@locales': LOCALES_DIR,
+        // three.js as text for the code a local Agent writes (model-script.ts); the package exports no path to these files.
+        '@three-build': path.resolve(__dirname, 'node_modules/three/build'),
       },
     },
     // No optimizeDeps.exclude: the only entry here was @ffmpeg/ffmpeg and

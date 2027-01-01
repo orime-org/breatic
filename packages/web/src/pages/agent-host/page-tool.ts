@@ -3,16 +3,19 @@
 
 /** What every tool of the page is made with (inner#2487, design 4.3). */
 
-import type { DesktopAgentHost } from '@breatic/shared';
+import { newId, t, type DesktopAgentHost } from '@breatic/shared';
 import type { z } from 'zod';
 
 import type { localAgentApi } from '@web/data/api/local-agent';
+import type { UploadFailure } from '@web/data/upload/media-upload';
+import { hearUploadEndings } from '@web/data/upload/upload-status';
 import { docName } from '@web/data/yjs/manager';
 import { readSpaces, type ProjectSpace } from '@web/data/yjs/project-meta';
 import type { AgentHand } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
 import type { LandedStep } from '@web/pages/project/chat/local-steps';
+import { uploadFailureMessageKey } from '@web/spaces/canvas/upload-failure';
 import type { SpaceReadLimits } from '@web/pages/project/chat/space-request-read';
 
 /** What the tools of one run work with. */
@@ -79,4 +82,60 @@ export async function assertSpace(hand: AgentHand, spaceId: string, type: keyof 
   if (spaces.find((one) => one.id === spaceId)?.type === type) return;
   const fitting = spaces.filter((one) => one.type === type).map((one) => `${JSON.stringify(one.name)} (${one.id})`);
   throw new ToolRefusal(`${spaceId} is not ${SPACE_WORDS[type]} of this Project. ${fitting.length === 0 ? 'It has none; create_space makes one.' : `It has: ${fitting.join(', ')}.`}`);
+}
+
+/**
+ * Do something while the Project's document tells how uploads ended, which
+ * this page holds only while a run needs it.
+ * @param deps - What the run works with.
+ * @param deps.hold - Its documents.
+ * @param deps.projectId - Its Project.
+ * @param work - What to do.
+ * @returns What it came to.
+ */
+export async function hearingUploads<T>({ hold, projectId }: PageToolDeps, work: () => Promise<T>): Promise<T> {
+  const { provider } = await hold.open(docName.projectMeta(projectId), false);
+  const stopHearing = hearUploadEndings(provider);
+  try {
+    return await work();
+  } finally {
+    stopHearing();
+  }
+}
+
+/**
+ * A file of the project folder.
+ * @param deps - What the run works with.
+ * @param deps.host - The client, which opens it.
+ * @param deps.runId - The run.
+ * @param path - Its path.
+ * @returns The file.
+ * @throws {ToolRefusal} When the folder has no such file.
+ */
+export async function folderFile({ host, runId }: PageToolDeps, path: string): Promise<File> {
+  const field = document.createElement('input');
+  field.type = 'file';
+  field.id = `agent-file-${newId()}`;
+  field.hidden = true;
+  document.body.append(field);
+  try {
+    const filled = await host.fillFileInput(runId, path, field.id);
+    const file = field.files?.[0];
+    if (!filled || file === undefined) throw new ToolRefusal(`${path} is not a file inside the project folder.`);
+    return file;
+  } finally {
+    field.remove();
+  }
+}
+
+/**
+ * Why a file did not go up, in the words the user's own page has for it.
+ * @param failure - How the upload ended.
+ * @param failure.reason - The reason.
+ * @param failure.serverMessage - The server's own sentence, when it gave one.
+ * @param filename - The file.
+ * @returns The refusal.
+ */
+export function uploadRefusal({ reason, serverMessage }: Pick<UploadFailure, 'reason' | 'serverMessage'>, filename: string): ToolRefusal {
+  return new ToolRefusal(serverMessage ?? t(uploadFailureMessageKey(reason), { filename })); // direction:allow a program reads it, not a screen
 }

@@ -3,20 +3,26 @@
 
 /** The tools a local Agent builds 3D scenes with (inner#2488). */
 
-import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, SCENE_POSE_HIPS_KEY, SceneVectorSchema, t, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
+import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, SCENE_OBJECT_NAME_MAX, SCENE_POSE_HIPS_KEY, SceneVectorSchema, t, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
 import { z } from 'zod';
 
+import { assetsApi } from '@web/data/api/assets';
 import { canvasApi } from '@web/data/api/canvas';
-import { getSceneControls, listSpaceTasks, type SpaceTask } from '@web/data/api/scene';
+import { getSceneControls, listSpaceTasks, reportSpaceTaskFailure, type SpaceTask } from '@web/data/api/scene';
+import { sendFileAndFinish } from '@web/data/upload/finish-upload';
+import { hashFile } from '@web/data/upload/hash';
+import { runMediaUpload, type UploadFailure } from '@web/data/upload/media-upload';
 import { docName } from '@web/data/yjs/manager';
 import { applySceneCommands, readSceneDocument, type SceneDocumentSnapshot } from '@web/data/yjs/scene-document';
 import { AGENT_SCENE_ORIGIN, asAgentStep } from '@web/pages/agent-host/agent-steps';
-import { assertSpace, changed, pageTool, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { assertSpace, changed, folderFile, hearingUploads, pageTool, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { planSceneChanges, SCENE_CHANGES_DESCRIPTION, sceneChangesSchema, sceneRefusal, thingOf, type PlaceableModel, type SceneChange } from '@web/pages/agent-host/scene-edit';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
 import type { SceneLookout } from '@web/pages/agent-host/scene-view';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
+import { resolveUploadFailure } from '@web/spaces/canvas/upload-failure';
+import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
 
 type SceneModels = typeof import('@web/pages/agent-host/scene-models');
 
@@ -116,6 +122,87 @@ async function ownPictures(projectId: string, changes: readonly SceneChange[]): 
   return urls.length === 0 ? {} : (await canvasApi.paste({ project_id: projectId, urls, pairs: [], history: [] })).map;
 }
 
+/**
+ * Make a model file of a script.
+ * @param source - The script.
+ * @param stem - Its name without the ending.
+ * @param timeoutMs - How long it may run.
+ * @param signal - Stops it.
+ * @returns The model file.
+ * @throws {ToolRefusal} When it makes none; says why.
+ */
+async function modelOf(source: File, stem: string, timeoutMs: number, signal: AbortSignal): Promise<File> {
+  const { runModelScript } = await import('@web/pages/agent-host/model-script');
+  const glb = await runModelScript(await source.text(), timeoutMs, signal).catch((err: unknown) => {
+    throw err instanceof ToolRefusal ? new ToolRefusal(`${source.name} made no model: ${err.message}`) : err;
+  });
+  return new File([glb], `${stem}.glb`, { type: 'model/gltf-binary' });
+}
+
+/**
+ * What is wrong with a model file.
+ * @param fault - What its inspection said.
+ * @returns The words.
+ */
+function modelFault(fault: ModelImportError): string {
+  const { message, detail, budget, info } = fault;
+  const facts = [
+    ...(detail === '' ? [] : [detail]),
+    ...(budget === undefined ? [] : [`${budget.limit}: ${budget.actual}, at most ${budget.allowed}`]),
+    ...(info?.missing.length ? [`missing: ${info.missing.join(', ')}`] : []),
+  ];
+  return facts.length === 0 ? message : `${message} (${facts.join('; ')})`;
+}
+
+/**
+ * Put a model among the models of a 3D Space.
+ * @param deps - What the run works with.
+ * @param spaceId - The Space.
+ * @param file - The checked model file.
+ * @param label - Its name there.
+ * @param signal - Stops it.
+ * @returns The address it is stored under.
+ * @throws {ToolRefusal} When it did not go up; says why.
+ */
+async function sendModel(deps: PageToolDeps, spaceId: string, file: File, label: string, signal: AbortSignal): Promise<string> {
+  const { projectId } = deps;
+  let taskId: string | undefined;
+  let sending = true;
+  let failure: UploadFailure | undefined;
+  /**
+   * End a row whose bytes will not come: it would otherwise stand as coming in for every member until its time is up.
+   * @param row - The row.
+   */
+  const endRow = (row: string | undefined): void => {
+    if (row !== undefined) void reportSpaceTaskFailure(projectId, spaceId, row).catch((err: unknown) => console.warn('[agent-host] a model upload\'s failure was not taken', { row, err }));
+  };
+  try {
+    await runMediaUpload(file, { projectId, purpose: 'scene_model', spaceId, label }, {
+      getUploadConfig: assetsApi.fetchUploadConfig,
+      hashFile,
+      requestTicket: assetsApi.requestUploadTicket,
+      sendToIngest: sendFileAndFinish,
+      onAnswered: (row) => { taskId = row; },
+      onRegistering: () => { sending = false; },
+      // Where it is stored is read from its row below.
+      onSuccess: () => undefined,
+      onFailure: (outcome) => { failure = outcome; },
+    }, signal);
+  } catch (err) {
+    if (signal.aborted && sending) endRow(taskId);
+    throw err;
+  }
+  if (failure !== undefined) {
+    const plan = resolveUploadFailure(failure);
+    if (plan.kind === 'reportToServer') endRow(plan.taskId);
+    throw uploadRefusal(failure, file.name);
+  }
+  const { tasks } = await listSpaceTasks(projectId, spaceId, signal);
+  const url = tasks.find(({ id }) => id === taskId)?.modelFile?.url;
+  if (url === undefined) throw new ToolRefusal(`${file.name} went up, and its model cannot be found in the Space. Somebody may have removed it.`);
+  return url;
+}
+
 /** The long edge of the picture a program looks at, in pixels: enough to judge a scene by, and what vision models take whole. */
 const SEEN_LONG_EDGE = 1024;
 
@@ -174,6 +261,36 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       }, hold);
       return changed(Object.keys(made).length === 0 ? 'Done.' : `Done. The ids of what was added: ${JSON.stringify(made)}`, { spaceId });
     },
+  ),
+
+  import_model: pageTool(
+    'Bring a model into a 3D Space from the project folder: a .glb, .gltf or .zip file (with the files a .gltf names), or a .js file whose code makes the model. ' +
+      'Write such a file when no model at hand fits: a JavaScript module whose default export is a function, async or not, that returns a three.js object (a Group or a Mesh). It may import "three" and ' +
+      '"three/addons/utils/BufferGeometryUtils.js" and nothing else, has no network and no page, and draws textures on an OffscreenCanvas. Model in metres, Y up, facing +Z, standing at y = 0; use MeshStandardMaterial or MeshPhysicalMaterial. ' +
+      'Answers the address edit_scene adds the model by, and the corners `min` and `max` of the box around it. It shows in the scene once edit_scene has added it.',
+    z.object({ ...space, path: z.string().min(1), name: z.string().trim().min(1).max(SCENE_OBJECT_NAME_MAX).optional() }).strict(),
+    (deps, { space_id: spaceId, path, name }, signal) => hearingUploads(deps, async () => {
+      const { projectId } = deps;
+      await openScene(deps, spaceId, true);
+      const source = await folderFile(deps, path);
+      const [, stem, kind] = /^(.*)\.(glb|gltf|zip|js)$/iu.exec(source.name) ?? [];
+      if (stem === undefined || kind === undefined) throw new ToolRefusal(`${path} is not a model: bring in a .glb, .gltf or .zip file, or a .js file that makes one.`);
+      const { import: limits, modelScriptTimeoutMs } = await getSceneControls(projectId, signal);
+      const file = kind.toLowerCase() === 'js' ? await modelOf(source, stem, modelScriptTimeoutMs, signal) : source;
+      const { prepareSceneModel } = await import('@web/spaces/three-d/model-import-preparation');
+      const ready = await prepareSceneModel([{ path: file.name, file }], undefined, signal, limits).catch((err: unknown) => {
+        throw err instanceof ModelImportError ? new ToolRefusal(`${path} cannot be brought in: ${modelFault(err)}.`) : err;
+      });
+      const label = name ?? (stem.slice(0, SCENE_OBJECT_NAME_MAX) || path);
+      const { center, min } = ready.bounds;
+      try {
+        const model = await sendModel(deps, spaceId, ready.file, label, signal);
+        const box = { min: min.map(short), max: center.map((middle, axis) => short(2 * middle - min[axis]!)) };
+        return changed(JSON.stringify({ model, name: label, box, ...(ready.warnings?.length && { not_shown: ready.warnings }) }), { spaceId, file: label });
+      } finally {
+        ready.dispose();
+      }
+    }),
   ),
 
   view_scene: pageTool(

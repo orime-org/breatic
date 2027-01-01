@@ -42,6 +42,8 @@ export function localStepKind(name: string): LocalToolKind | null {
 export interface LandedStep {
   spaceId: string;
   nodeIds?: string[];
+  /** The name of a model brought in. */
+  file?: string;
   /** How many of them were not on the canvas before. */
   placed?: number;
   /** The nodes generate, at these estimates. */

@@ -23,7 +23,10 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
 // jsdom never decodes the format probe images.
 vi.mock('@web/spaces/three-d/model-texture-format', () => ({ detectTextureFormatSupport: async () => ({ webp: true, avif: true }) }));
 
-const drawScene = vi.hoisted(() => vi.fn());
+const { drawScene, runModelScript, prepareSceneModel, runMediaUpload } = vi.hoisted(() => ({ drawScene: vi.fn(), runModelScript: vi.fn(), prepareSceneModel: vi.fn(), runMediaUpload: vi.fn() }));
+vi.mock('@web/pages/agent-host/model-script', () => ({ runModelScript }));
+vi.mock('@web/spaces/three-d/model-import-preparation', () => ({ prepareSceneModel }));
+vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({ ...(await importOriginal<object>()), runMediaUpload }));
 vi.mock('@web/pages/agent-host/scene-view', () => ({ drawScene }));
 
 import { canvasApi } from '@web/data/api/canvas';
@@ -31,10 +34,12 @@ import * as sceneApi from '@web/data/api/scene';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { applySceneCommand, readSceneDocument, type SceneCommand } from '@web/data/yjs/scene-document';
+import type { MediaUploadDeps } from '@web/data/upload/media-upload';
 import type { PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { callAgentTool } from '@web/pages/agent-host/page-tools';
 import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { IMPORT_LIMITS } from '@web/spaces/three-d/__tests__/scene-import-fixtures';
+import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
 import * as derivedImages from '@web/spaces/canvas/upload-derived-image';
 import * as pictureSizes from '@web/spaces/three-d/look-picture-size';
 
@@ -48,6 +53,7 @@ const CONTROLS = {
   import: { ...IMPORT_LIMITS, maxTextureBytes: 1_000_000, maxPictureHeaderBytes: 1000 },
   director: { maxLights: 2 },
   capture: { longEdgePx: 2048 },
+  modelScriptTimeoutMs: 5000,
 };
 
 const openScene = vi.fn();
@@ -295,6 +301,66 @@ describe('view_scene', () => {
     expect(drawScene).toHaveBeenLastCalledWith(expect.anything(), { view: { position: [0, 1, 5], target: [0, 1, 0] } }, [1024], CONTROLS, expect.any(AbortSignal));
     expect(await call(agent(), 'view_scene', { camera_id: B!.id })).toMatchObject({ error: true, text: expect.stringContaining(Front!.id) as string });
     expect(await call(agent(), 'view_scene', { position: [0, 1, 5] })).toMatchObject({ error: true });
+  });
+});
+
+describe('import_model', () => {
+  /** An Agent whose folder holds one file. */
+  const holding = (file: File): PageToolDeps => agent({ host: { fillFileInput: vi.fn(async (_run: string, path: string, field: string) => {
+    if (path !== file.name) return false;
+    Object.defineProperty(document.getElementById(field), 'files', { value: [file] });
+    return true;
+  }) } });
+  const dispose = vi.fn();
+
+  beforeEach(() => {
+    dispose.mockReset();
+    prepareSceneModel.mockReset().mockImplementation(async ([{ file }]: { file: File }[]) => ({ file, bounds: { center: [0, 0.5, 0], min: [-0.25, 0, -0.25] }, warnings: [], dispose }));
+    runMediaUpload.mockReset().mockImplementation(async (_file: File, _where: unknown, sinks: MediaUploadDeps) => {
+      sinks.onAnswered?.('t1');
+      sinks.onRegistering?.();
+      sinks.onRegistered?.();
+    });
+    runModelScript.mockReset();
+  });
+
+  it('brings a model file in, answering the address edit_scene adds it by and how large it is', async () => {
+    const file = new File(['glb'], 'chair.glb');
+    const answer = await call(holding(file), 'import_model', { path: 'chair.glb', name: 'Chair' });
+    expect(JSON.parse(answer.text)).toEqual({ model: CHAIR.url, name: 'Chair', box: { min: [-0.25, 0, -0.25], max: [0.25, 1, 0.25] } });
+    expect(answer.shown).toEqual({ landed: { spaceId: SCENE, file: 'Chair' } });
+    expect(runMediaUpload).toHaveBeenCalledWith(file, { projectId: PID, purpose: 'scene_model', spaceId: SCENE, label: 'Chair' }, expect.anything(), expect.any(AbortSignal));
+    expect(openScene).toHaveBeenCalledWith(NAME, true);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('input')).toBeNull();
+  });
+
+  it('runs a script for the model it makes, named after the script unless told a name', async () => {
+    runModelScript.mockResolvedValue(new Uint8Array([1, 2]).buffer);
+    const answer = await call(holding(new File(['export default 1'], 'lamp.js')), 'import_model', { path: 'lamp.js' });
+    expect(runModelScript).toHaveBeenCalledWith('export default 1', 5000, expect.any(AbortSignal));
+    expect(JSON.parse(answer.text)).toMatchObject({ name: 'lamp' });
+    expect(runMediaUpload.mock.calls[0]?.[0]).toMatchObject({ name: 'lamp.glb', size: 2 });
+  });
+
+  it('says what is wrong with the code, the model or the upload, and brings nothing in', async () => {
+    runModelScript.mockRejectedValueOnce(new ToolRefusal('ReferenceError: wood is not defined'));
+    expect(await call(holding(new File([''], 'a.js')), 'import_model', { path: 'a.js' })).toEqual({ error: true, text: expect.stringContaining('wood is not defined') as string });
+    prepareSceneModel.mockRejectedValueOnce(new ModelImportError('budget', 'Model exceeds its configured file count', { detail: 'x.bin', budget: { limit: 'files', allowed: 3, actual: 9 } }));
+    const tooMany = await call(holding(new File([''], 'a.zip')), 'import_model', { path: 'a.zip' });
+    expect(tooMany.error).toBe(true);
+    for (const word of ['file count', 'x.bin', '3', '9']) expect(tooMany.text).toContain(word);
+    expect(await call(holding(new File([''], 'a.fbx')), 'import_model', { path: 'a.fbx' })).toEqual({ error: true, text: expect.stringContaining('.glb') as string });
+    expect(await call(holding(new File([''], 'a.glb')), 'import_model', { path: '../b.glb' })).toMatchObject({ error: true });
+    expect(runMediaUpload).not.toHaveBeenCalled();
+    runMediaUpload.mockImplementationOnce(async (_file: File, _where: unknown, sinks: MediaUploadDeps) => {
+      sinks.onAnswered?.('t9');
+      sinks.onFailure({ reason: 'transfer', taskId: 't9' });
+    });
+    const failed = vi.spyOn(sceneApi, 'reportSpaceTaskFailure').mockResolvedValue(undefined);
+    expect(await call(holding(new File([''], 'a.glb')), 'import_model', { path: 'a.glb' })).toMatchObject({ error: true });
+    // Its row would wait for its budget otherwise, telling every member it is still coming.
+    expect(failed).toHaveBeenCalledWith(PID, SCENE, 't9');
   });
 });
 

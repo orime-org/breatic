@@ -70,6 +70,7 @@ projects.get(
         minFramePx: config.capture.min_frame_px,
         canvasSyncTimeoutMs: config.capture.canvas_sync_timeout_ms,
       },
+      modelScriptTimeoutMs: config.model_script.timeout_ms,
       director: {
         monitorRefreshMs: config.director.monitor_refresh_ms,
         maxLights: config.director.max_lights,
