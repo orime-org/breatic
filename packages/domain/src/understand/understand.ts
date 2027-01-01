@@ -11,6 +11,7 @@
 
 import {
   costsOf,
+  failureCauseOf,
   NoUpstreamAvailable,
   UnderstandInterrupted,
   UpstreamRequestRejected,
@@ -117,7 +118,8 @@ export async function understandMedia(request: UnderstandRequest): Promise<Under
       throw new UnderstandRefused(err.status, err.message, kind, err);
     }
     if (err instanceof UpstreamRequestRejected || err instanceof NoUpstreamAvailable) {
-      throw new UnderstandRefused(0, err.message, "deployment", err);
+      // Every upstream being busy or out of reach passes; anything else here is ours to mend.
+      throw new UnderstandRefused(0, err.message, failureCauseOf(err) === "upstream_unavailable" ? "transient" : "deployment", err);
     }
     // An image an upstream needed the bytes of, and could not have.
     if (err instanceof UnderstandInterrupted && err.cause instanceof MediaUnavailable) throw err.cause;
