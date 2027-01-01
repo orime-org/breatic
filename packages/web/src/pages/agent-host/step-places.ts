@@ -10,18 +10,30 @@
 
 import * as Y from 'yjs';
 import { MEDIA_ANNOTATION_THREADS_KEY, NODE_MEDIA_KEYS } from '@breatic/shared';
-import { serializeCanonicalJson } from '@breatic/shared/mini-tools';
+import { serializeCanonicalJson, type VideoToolDraft } from '@breatic/shared/mini-tools';
 
-import { readNodes } from '@web/data/yjs/canvas-space';
+import { readEdges, readNodes } from '@web/data/yjs/canvas-space';
 import { itemNow, itemsIn, madeNow, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
 import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR, MENTION_THUMBNAIL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import { lockedNodeIds } from '@web/spaces/canvas/group-membership';
+import { isOpeningDraft } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { NOT_COPIED } from '@web/spaces/canvas/node-clipboard';
 import { blocksOf, boxIdOf, boxOf, changedBox, leaveBox, type LeftBox } from '@web/spaces/document/block-state';
 
-/** What a canvas node's data holds of its runs and its lock, which is not what somebody gave it. */
-const NODE_STATE = new Set<string>([...NOT_COPIED.filter((key) => key !== MEDIA_ANNOTATION_THREADS_KEY), ...NODE_MEDIA_KEYS, 'content', 'draft', 'results', 'selectedResult']);
+/** What a canvas node's data holds of its content, its runs and its lock, which is not what somebody gave it. */
+const NODE_STATE = new Set<string>([...NOT_COPIED.filter((key) => key !== MEDIA_ANNOTATION_THREADS_KEY), ...NODE_MEDIA_KEYS, 'content', 'sourceAnimation', 'draft', 'results', 'selectedResult']);
+
+/**
+ * Whether a canvas node's data, or an object in a 3D scene, holds under a key what somebody gave it.
+ * @param key - The key.
+ * @param value - What it holds.
+ * @returns False for its state, and for what a video tool writes by opening.
+ */
+function isGiven(key: string, value: unknown): boolean {
+  if (key.startsWith('miniToolDraft:')) return !isOpeningDraft(value as VideoToolDraft);
+  return !NODE_STATE.has(key) && !key.startsWith('miniToolAnalysis');
+}
 
 /** What a step changed, as the step left it. */
 export interface StepPlaces {
@@ -84,7 +96,11 @@ function pathTo(doc: Y.Doc, item: Y.Item): string[] {
 function plain(held: unknown): unknown {
   if (held instanceof Y.Map) return Object.fromEntries([...held].map(([key, one]) => [key, plain(one)]));
   if (held instanceof Y.Array) return held.toArray().map(plain);
-  if (!(held instanceof Y.XmlFragment)) return held instanceof Y.AbstractType ? held.toJSON() as unknown : held;
+  if (!(held instanceof Y.XmlFragment)) {
+    if (held instanceof Y.AbstractType) return held.toJSON() as unknown;
+    // A slot names a file; the file's cover and length may be filled in later.
+    return typeof (held as { url?: unknown } | null | undefined)?.url === 'string' ? { ...held as object, cover: null, duration: null } : held;
+  }
   const within = held.toArray().map(plain);
   if (!(held instanceof Y.XmlElement)) return within;
   const attributes = Object.entries(held.getAttributes()).filter(([key]) => held.nodeName !== REFERENCE_MENTION_NODE || (key !== MENTION_LABEL_ATTR && key !== MENTION_THUMBNAIL_ATTR));
@@ -104,7 +120,7 @@ function read(doc: Y.Doc, field: string): string | undefined {
   const held = keys.reduce<unknown>((within, key) => (within instanceof Y.Map ? within.get(key) : undefined), one);
   // All an object in a 3D scene or a canvas node was given but its place, what somebody gave it since included; a lock is asked about apart.
   if (held instanceof Y.Map && (root === 'objects' || (root === 'nodesMap' && keys.length === 1))) {
-    const given = [...held].filter(([key]) => !(root === 'objects' ? key === 'locked' : NODE_STATE.has(key)) && !placesNode([root, id, ...keys, key]));
+    const given = [...held].filter(([key, one]) => isGiven(key, one) && !placesNode([root, id, ...keys, key]));
     return serializeCanonicalJson(Object.fromEntries(given.map(([key, one]) => [key, plain(one)])) as never);
   }
   if (held instanceof Y.Map) return 'a map';
@@ -211,8 +227,8 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
       if (path[2] === 'parentId') for (const group of item.content.getContent()) placed.add(group as string);
     }
   }
-  // A node it placed may be moved, and generated on, and is taken back all the same.
-  const fields = paths.filter((path) => path.at(-1) !== 'locked' && !(made.has(path[1]!) && placesNode(path))).map((path) => JSON.stringify(path));
+  // A node it placed is compared whole: it may be moved, and generated on, and is taken back all the same.
+  const fields = paths.filter((path) => path.at(-1) !== 'locked' && !(made.has(path[1]!) && (path.length > 3 || placesNode(path)))).map((path) => JSON.stringify(path));
   return {
     fields: new Map(fields.map((field) => [field, read(doc, field)])),
     before: new Map(fields.map((field) => [field, valueAt(before, JSON.parse(field) as string[])])),
@@ -228,7 +244,8 @@ export function placesOf(doc: Y.Doc, step: UndoStep, before: Entries): StepPlace
 /**
  * What of a step's places somebody has changed since. One that is no longer
  * there is left out: nothing of theirs is in it. A block somebody moved is
- * there, as another with its id.
+ * there, as another with its id. A node the step placed is changed by a
+ * connection somebody drew to it or from it, which is a reference.
  * @param doc - The document.
  * @param step - The step.
  * @param places - The places, as the step left them.
@@ -240,9 +257,11 @@ export function changedSince(doc: Y.Doc, step: UndoStep, places: StepPlaces): st
     const now = read(doc, field);
     return now !== undefined && now !== was;
   }).map(([field]) => (JSON.parse(field) as string[])[1]!);
+  const connected = readEdges(doc).filter(({ id, toolId }) => toolId === undefined && !places.touched.has(id)).flatMap(({ source, target }) => [source, target])
+    .filter((id) => places.fields.get(JSON.stringify(['nodesMap', id])) !== undefined);
   const ids = new Set(blocksOf(doc).map(boxIdOf));
   const boxes = places.boxes.filter((left) => changedBox(doc, left, made) !== null || (itemNow(doc, Y.getItem(doc.store, left.at)) === null && ids.has(left.id))).map(({ id }) => id);
-  return [...new Set([...changed, ...boxes])];
+  return [...new Set([...changed, ...connected, ...boxes])];
 }
 
 /**

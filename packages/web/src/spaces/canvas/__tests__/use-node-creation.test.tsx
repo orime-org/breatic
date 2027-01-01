@@ -621,14 +621,17 @@ describe('useNodeCreation', () => {
         expect(sent).not.toHaveProperty('voice_id');
       });
 
-      it('lands proposed lines as one paragraph each, carrying its speaker, with no name in the words (inner#1825)', () => {
+      it.each([
+        ['as they are', ['hi', 'hello']],
+        ['without the name they start with, as the editor has them', [`${SPEAKERS[0]!.speaker}: hi`, `${SPEAKERS[1]!.speaker}\uFF1A hello`]],
+      ])('lands proposed lines as one paragraph each, carrying its speaker, %s (inner#1825)', (_how, [first, second]) => {
         const catalog = {
           image: [], video: [], audio: [], tts: [GEMINI_TTS], three_d: [], total: 1, credit_multiplier: 1,
         } as unknown as ModelCatalog;
         const { prompt: _prompt, ...anchor } = DIALOGUE.nodes[0]!;
         const lines: CanvasProposal = {
           ...DIALOGUE,
-          nodes: [{ ...anchor, lines: [{ speaker: 1, prompt: [{ text: 'hi' }] }, { speaker: 2, prompt: [{ text: 'hello' }] }] }],
+          nodes: [{ ...anchor, lines: [{ speaker: 1, prompt: [{ slot: { kind: 'note', label: 'Warm' } }, { text: first }] }, { speaker: 2, prompt: [{ text: second }] }] }],
         } as unknown as CanvasProposal;
         const { result } = renderHook(() => useNodeCreation('p-lines', 's-lines', catalog));
 

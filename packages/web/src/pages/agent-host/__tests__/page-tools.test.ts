@@ -39,6 +39,7 @@ import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read'
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
+import { createVideoToolDraft } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import * as documentMedia from '@web/spaces/document/document-external-media';
@@ -140,6 +141,7 @@ beforeEach(() => {
   vi.spyOn(modelsApi, 'list').mockResolvedValue(CATALOG as never);
   vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({ payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models: {}, upstreamNames: {} } as never);
   vi.spyOn(canvasApi, 'createRun').mockResolvedValue({ steps: [] });
+  vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: {}, media: {} } as never);
 });
 
 afterEach(() => {
@@ -509,8 +511,12 @@ describe('undo_last_step', () => {
     await propose(deps, [added]);
     const made = nodesNow()[0]!.id;
     // What collab writes once a run of it is done.
-    const done = { content: 'https://cdn/r.png', taskCounts: { done: 1 }, mediaWidth: 1024, mediaHeight: 1024, mimeType: 'image/png', size: 9, coverUrl: 'https://cdn/c.webp', results: [{ status: 'done' }], selectedResult: 0, taskResultEventId: '1-0', miniToolResultOrigin: { taskId: 't1' } };
-    for (const [key, value] of Object.entries(done)) dataOf(peer, made).set(key, value);
+    const done = { content: 'https://cdn/r.png', taskCounts: { done: 1 }, mediaWidth: 1024, mediaHeight: 1024, mimeType: 'image/png', size: 9, coverUrl: 'https://cdn/c.webp', results: [{ status: 'done' }], selectedResult: 0, draft: { taskId: 't1' }, taskResultEventId: '1-0', miniToolResultOrigin: { taskId: 't1' } };
+    // What the page writes when a Motion video takes its content's place, and when a video tool opens on it.
+    const opened = { sourceAnimation: { nodeId: 'm1' }, 'miniToolDraft:video.split': splitDraft(), 'miniToolAnalysis:a1': { toolId: 'video.split' } };
+    for (const [key, value] of Object.entries({ ...done, ...opened })) dataOf(peer, made).set(key, value);
+    dataOf(peer, made).set('locked', true);
+    dataOf(peer, made).delete('locked');
     peer.getMap<Y.Map<unknown>>('nodesMap').get(made)!.set('position', { x: 9, y: 9 });
     expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
     expect(nodesNow()).toEqual([]);
@@ -615,6 +621,10 @@ describe('undo_last_step', () => {
   const move = (deps: PageToolDeps, id: string, x: number, y: number): ReturnType<typeof callAgentTool> =>
     call(deps, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id, position: { x, y } }] });
 
+  /** The draft Split opens with. */
+  const splitDraft = (): ReturnType<typeof createVideoToolDraft<'video.split'>> =>
+    createVideoToolDraft('video.split', { nodeId: newId(), canonicalURL: 'https://cdn/r.mp4', mediaInfo: { width: 960, height: 540, duration: 5, mimeType: 'video/mp4' } });
+
   /** Where a node stands on the canvas. */
   const standsAt = (id: string): Point => {
     const all = nodesNow();
@@ -673,7 +683,8 @@ describe('undo_last_step', () => {
   it.each<[string,(data: Y.Map<unknown>) => void]>([
     ['an annotation', (data) => (data.get('annotationThreads') as Y.Map<unknown>).set('t1', new Y.Map([['comments', Y.Array.from(['Please make it darker'])]]))],
     ['another count', (data) => data.set('outputCount', 4)],
-    ['a picture to follow', (data) => data.set('styleImages', ['https://cdn/mine.png'])],
+    ['a picture to follow', (data) => data.set('styleImageUrls', ['https://cdn/mine.png'])],
+    ['cuts in a video tool', (data) => data.set('miniToolDraft:video.split', { ...splitDraft(), revision: newId(), params: { cuts: [12] } })],
   ])('leaves a node it placed once somebody gave it %s', async (_what, give) => {
     const one = agent();
     await propose(one, [added]);
@@ -683,6 +694,68 @@ describe('undo_last_step', () => {
     const left = JSON.stringify(data.toJSON());
     expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
     expect(JSON.stringify(data.toJSON())).toBe(left);
+  });
+
+  it('takes back a picture it placed that somebody generated on since', async () => {
+    const one = agent();
+    await propose(one, [{ role: 'source', type: 'image', name: 'Sky', material: 'https://cdn/sky.png', materialMedia: { coverUrl: null, width: 8, height: 8, duration: null, mimeType: 'image/png', size: 9 } } as unknown as Node]);
+    const data = dataOf(joinAs(docName.canvasSpace(PID, CANVAS)), nodesNow()[0]!.id);
+    expect(data.get('content')).toBe('https://cdn/sky.png');
+    for (const [key, value] of Object.entries({ content: 'https://cdn/r.png', mediaWidth: 1024, size: 10 })) data.set(key, value);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it('takes back a node whose slot was given the cover and length of its file since, and leaves one given another file', async () => {
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    const media = { coverUrl: null, width: null, height: null, duration: null, mimeType: 'video/mp4', size: 9 };
+    const nodes = [{ role: 'source', type: 'video', name: 'Dance', material: 'https://cdn/d.mp4', materialMedia: media }, { ...added, type: 'video', mode: 'animate', name: 'Clip', fills: { video: [0] } }] as unknown as Node[];
+    const one = agent();
+    const slot = async (): Promise<{ id: string; data: Y.Map<unknown> }> => {
+      await propose(one, nodes);
+      const { id } = nodesNow().find((node) => node.name === 'Clip')!;
+      expect(dataOf(peer, id).get('drivingVideo')).toEqual({ url: 'https://cdn/d.mp4' });
+      return { id, data: dataOf(peer, id) };
+    };
+    // As collab does once a read that had failed comes through.
+    (await slot()).data.set('drivingVideo', { url: 'https://cdn/d.mp4', cover: 'https://cdn/c.webp', duration: 5 });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+
+    const { id, data } = await slot();
+    data.set('drivingVideo', { url: 'https://cdn/mine.mp4' });
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+  });
+
+  it.each([['from', undefined], ['to', undefined], ['to', 'video.split']])('minds a connection somebody drew %s their node since, unless a tool drew it (%s)', async (way, toolId) => {
+    const one = agent();
+    const mine = seed();
+    await propose(one, [added]);
+    const { id } = nodesNow().find((node) => node.name === 'Sky')!;
+    const [source, target] = way === 'from' ? [mine, id] : [id, mine];
+    canvasSpace.addEdge(PID, CANVAS, { id: `${source}->${target}`, source, target, ...(toolId === undefined ? {} : { toolId }) });
+    const undone = await call(one, 'undo_last_step', {});
+    if (toolId === undefined) expect(undone).toEqual(changedSince(id));
+    else expect(undone.error).toBeUndefined();
+    expect(nodesNow()).toHaveLength(toolId === undefined ? 2 : 1);
+  });
+
+  it('takes back a name it gave a node that somebody has connected since', async () => {
+    const one = agent();
+    const [source, target] = [seed(), seed()];
+    await rename(one, target, 'Wall');
+    canvasSpace.addEdge(PID, CANVAS, { id: `${source}->${target}`, source, target });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.name)).toEqual(['Hero', 'Hero']);
+    expect(canvasSpace.readCanvasGraph(PID, CANVAS).edges).toHaveLength(1);
+  });
+
+  it('takes back a group it placed that somebody made larger since', async () => {
+    const one = agent();
+    await propose(one, [added, { ...added, name: 'Two' } as Node]);
+    canvasSpace.resizeGroup(PID, CANVAS, nodesNow().find((node) => node.parentId)!.parentId as string, { x: 0, y: 0 }, 5000, 5000);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
   });
 
   it('takes back a move of a node whose group is long gone', async () => {
