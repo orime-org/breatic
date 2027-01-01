@@ -10,7 +10,7 @@ import { marksTypedIn, promptPlainText, proposalWordRuns, type PromptSegment, ty
 import type { ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
 import { fixOn, refAsSent, refuse, type NodeLabel } from "@domain/agent/tools/proposal-refusals.js";
 import { aNode, capitalised } from "@domain/agent/tools/proposal-routing.js";
-import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
+import { SAVE_IMAGE, UPLOAD_FILE } from "@domain/agent/tools/tool-names.js";
 import type { MaterialTable } from "@domain/asset/material-facts.js";
 
 /** The fields that configure a generation, named as the agent sends them. */
@@ -50,16 +50,18 @@ function carriedMarks(node: ProposalNode): string[] {
  * @param node - The node being judged.
  * @param at - The node, as a fix names it.
  * @param materials - The registration behind each address.
+ * @param local - A local Agent names it, which brings a file in itself.
  * @returns Whether it stands, and what is wrong with it when it does not.
  * @throws {never} Never.
  */
-export function checkMaterial(node: ProposalNode, at: NodeLabel, materials: MaterialTable): ProposalVerdict {
+export function checkMaterial(node: ProposalNode, at: NodeLabel, materials: MaterialTable, local: boolean): ProposalVerdict {
   if (node.material === undefined) return { ok: true };
   if (node.role !== "source" || !MATERIAL_KINDS.has(node.type)) {
     return refuse("material-not-source", `"${node.name}" carries material, which only a source image, video or audio node holds.`);
   }
   const facts = materials.get(node.material);
   if (facts === undefined) {
+    if (local) return refuse("material-not-ours", `"${node.name}" holds an address that is not in our storage.`, fixOn(at, `bring its file in from the project folder with ${UPLOAD_FILE} first and use the address it answers with.`));
     // Only a picture can be saved from the web; a clip or a track reaches our
     // storage as a file the user uploads in the chat.
     return node.type === "image"
@@ -68,7 +70,7 @@ export function checkMaterial(node: ProposalNode, at: NodeLabel, materials: Mate
   }
   if (facts === "missing") {
     // A mistyped address and one copied from another studio read the same here.
-    return refuse("material-missing", `"${node.name}" holds an address in our storage that is not registered in this studio. Material comes only from this studio's storage: files the user uploaded in the chat and pictures saved with ${SAVE_IMAGE}; a picture or clip already on the canvas is used by naming its node with existing.`);
+    return refuse("material-missing", `"${node.name}" holds an address in our storage that is not registered in this studio. Material comes only from this studio's storage: files the user uploaded in the chat and ${local ? `files brought in with ${UPLOAD_FILE}` : `pictures saved with ${SAVE_IMAGE}`}; a picture or clip already on the canvas is used by naming its node with existing.`);
   }
   if (facts.kind !== node.type) {
     return refuse("material-wrong-kind", `"${node.name}" is ${aNode(node.type)} and its material is ${facts.kind}.`);

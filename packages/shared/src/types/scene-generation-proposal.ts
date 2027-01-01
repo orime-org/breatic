@@ -42,6 +42,8 @@ export const sceneGenerationProposalSchema = z.object({
   images: z.array(z.object({ assetId: z.string().min(1), url: z.string().min(1) })),
   /** The estimate for those settings, as the dialog shows it. */
   credits: z.number(),
+  /** It runs on the Studio payer's own key, which costs no credits; absent when it does not. */
+  onPayerKey: z.literal(true).optional(),
   /** One line on what it is for. */
   rationale: z.string(),
   /** A proposal the tool let through; a refusal is a `ProposalRefused`. */

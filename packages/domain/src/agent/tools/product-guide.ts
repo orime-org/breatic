@@ -44,7 +44,6 @@ import {
   type NodeType,
 } from "@breatic/shared";
 import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
-import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
 import { retakeLimits } from "@domain/mini-tool/retake-admission.js";
@@ -2261,7 +2260,7 @@ export function renderProductGuide(): string {
       "still in that box. Closing the space's tab clears its undo steps.",
     "",
     "## Proposal cards",
-    "A proposal you make appears in this chat as a card: a summary of a sentence or two; the nodes as chips, one " +
+    "What an online Agent proposes for a Canvas appears in its chat as a card (a local Agent's lands on the Canvas at once, without one): a summary of a sentence or two; the nodes as chips, one " +
       "column per step with arrows between steps in the order they run (nodes of the same step stacked, empty " +
       "nodes drawn dashed), with a | between runs that do not feed each other (a template's text node listing " +
       "its steps is stacked in the step before the node it explains); any finished text in full under its " +
@@ -2358,8 +2357,8 @@ export function renderProductGuide(): string {
       "shots, each with its words and seconds written, and its panel opens on them. The prompt goes into the " +
       "proposal's mode only, so switching mode shows that mode's own box. Where the model has no prompt box, the panel " +
       `shows ${quoted(t("canvas.generatePanel.promptNotUsed"))} in place of the box. The card lists the proposal's marks for that node. ` +
-      "A node holding material the user gave -- a file uploaded in this chat, or a picture saved with " +
-      `${SAVE_IMAGE} -- arrives with it in, and a slot the proposal filled from such a node already holds it in ` +
+      "A node holding material the user gave -- a file uploaded in this chat, or a picture the Agent " +
+      "saved from the web -- arrives with it in, and a slot the proposal filled from such a node already holds it in " +
       "the panel, so there is nothing to pick there; one wired into the reference pool is already @'d in its prompt, " +
       `or in its shot on a node on ${quoted(t("canvas.generatePanel.storyboard.multi"))}. ` +
       `After ${quoted(t("chat.proposal.place"))}, the user generates the nodes in the order the card's arrows run, and waits for each to show its result ` +
@@ -2397,8 +2396,8 @@ export function renderProductGuide(): string {
       "already @'d; it is not @'d in the style prompt above it.",
     "",
     "## Document proposal cards",
-    "A comment, a rewrite or an insert you propose for a document you read appears in this chat as " +
-      "a card: its title; a line naming the document, which for an insert says the content goes into it, " +
+    "A comment, a rewrite or an insert an online Agent proposes for a document it read appears in its chat as " +
+      "a card (a local Agent's lands in the document at once, without one): its title; a line naming the document, which for an insert says the content goes into it, " +
       "followed after a · by the nearest heading at or above the passage, or " +
       `${quoted(t("chat.documentProposal.end"))} for an insert at the end; then the passage. Its row of buttons ` +
       `starts with ${quoted(t("chat.documentProposal.locate"))}, followed by the landing buttons; a button that ` +
@@ -2760,7 +2759,7 @@ export function renderProductGuide(): string {
       `Any row whose model is in the scene has ${quoted(t("spaces.threeD.taskList.locate"))}, which selects every object placed from it, turns the view so they are all in sight, and keeps the panel open. ` +
       `A row holding a model cannot be removed. A Commenter or Viewer sees the list with no button but ${quoted(t("spaces.threeD.taskList.locate"))}. ` +
       `When there are none it says ${quoted(t("spaces.threeD.taskList.empty"))} The project activity records each import whose file was uploaded, under the model's name; importing a model this studio already has adds no activity entry.`,
-    `A 3D generation you propose appears in this chat as a card headed ${quoted(t("chat.sceneProposal.title"))}: your short reason, the mode (${modeName("t23d")} or ${modeName("i23d")}), ` +
+    `A 3D generation an online Agent proposes appears in its chat as a card headed ${quoted(t("chat.sceneProposal.title"))} (a local Agent's starts at once in the 3D Space it names, without one): its short reason, the mode (${modeName("t23d")} or ${modeName("i23d")}), ` +
       `the model, the estimated credits, the prompt or the input pictures, the main settings (the switches that are on, each switch that is on by default but turned off as its name followed by ${quoted(t("canvas.generatePanel.switchOff"))}, and each choice after its setting's name), and ${quoted(t("chat.sceneProposal.open"))}. ` +
       "The card belongs to no particular Space: pressing it opens the generation dialog in the middle of the screen of the 3D Space in front, filled with the proposal and saying " +
       `${quoted(t("spaces.threeD.generateDialog.descriptionAgent"))} The card itself generates nothing; the user checks the dialog and presses its upward-arrow button. ` +
@@ -3257,8 +3256,8 @@ export function renderProductGuide(): string {
       `under a nested line: pasting or dropping columns there says ${quoted(t("spaces.document.columns.unavailable"))}. ` +
       "Tab and the six dots' indenting work inside a column. Deleting or typing over a selection that runs across " +
       "columns removes only what is selected in each column, and the AI dialog over such a selection takes the " +
-      "whole columns. A rewrite you propose over columns puts their lines one under another, column after column, " +
-      `since Markdown has no columns, and its card adds ${quoted(t("chat.documentProposal.lossy"))}`,
+      "whole columns. A rewrite an Agent proposes over columns puts their lines one under another, column after column, " +
+      `since Markdown has no columns, and the card of an online Agent's adds ${quoted(t("chat.documentProposal.lossy"))}`,
     "",
     "## Document snapshots",
     `A camera button at the top ${end} of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Commenter or Viewer), or ` +

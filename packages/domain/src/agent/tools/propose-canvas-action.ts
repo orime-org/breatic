@@ -66,7 +66,7 @@ import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { onDialogueSide, proposalDialogueText } from "@domain/agent/tools/proposal-dialogue.js";
 import { checkBlanks, checkGenerateNode, generateRunOf, takesPromptHere, type HeldSource, type KeptNode } from "@domain/agent/tools/proposal-generate-check.js";
 import { checkSourceNodesFit, checkUnsentNotes, hasRing } from "@domain/agent/tools/proposal-group-checks.js";
-import { inputSchema, type ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
+import { inputSchema, nodesTaking, type ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
 import { checkMaterial, checkNodeRole, markTypedAsWords } from "@domain/agent/tools/proposal-node-checks.js";
 import { fixEdges, fixGroup, nodeLabel, refuse, type NodeLabel, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
 import { aNode, chosenModelOf, routeEdges, spaced, waysOrNone } from "@domain/agent/tools/proposal-routing.js";
@@ -199,7 +199,7 @@ function checkResolved(proposal: CanvasProposal, materials: MaterialTable, insta
     if (existing.removed.has(index)) continue;
     const at = nodeLabel(proposal.nodes, index);
     // Material already on the canvas is not looked up: it is there, whatever the ledger says of its address.
-    const held = existing.kept.has(index) ? ({ ok: true } as const) : checkMaterial(node, at, materials);
+    const held = existing.kept.has(index) ? ({ ok: true } as const) : checkMaterial(node, at, materials, atOnce);
     if (!held.ok) return held;
     // Words read off the canvas are the user's, marks, blanks and all; only the agent's own are held to how it sends them.
     if (existing.wordsRead.has(index)) continue;
@@ -1036,6 +1036,7 @@ export const proposeCanvasAction = makeProposeCanvasAction();
 
 /** The proposal as a local Agent sends it: it says itself what the user picks on a card (inner#2487). */
 const localInputSchema = inputSchema.extend({
+  nodes: nodesTaking(AT_ONCE.saved),
   space_id: z
     .string()
     .min(1)

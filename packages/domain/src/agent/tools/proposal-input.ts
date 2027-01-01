@@ -93,6 +93,21 @@ const promptSegment = z.union([
     .strict(),
 ]);
 
+/**
+ * The material of a source node.
+ * @param other - Where an address comes from when its file was not uploaded in the chat.
+ * @returns Its schema. It takes the addresses save_image takes, so a picture found on the web and told to be saved first can always be.
+ */
+function materialFrom(other: string): z.ZodOptional<typeof userUrlSchema> {
+  return userUrlSchema
+    .optional()
+    .describe(
+      "role source only: the address of material in the user's storage -- a file uploaded in the chat, " +
+        `or ${other}. A picture or clip already on the canvas is not copied here: name its node with existing. ` +
+        "Leave it out for an empty node",
+    );
+}
+
 const proposalNode = z
   .object({
     role: z
@@ -124,15 +139,7 @@ const proposalNode = z
       .literal(true)
       .optional()
       .describe("On a node with existing: delete it from the canvas, with its edges; give nothing else on it"),
-    // The address save_image takes, so a picture found on the web and told
-    // to be saved first can always be.
-    material: userUrlSchema
-      .optional()
-      .describe(
-        `role source only: the address of material in the user's storage -- a file uploaded in the chat, ` +
-          `or a picture saved with ${SAVE_IMAGE}. A picture or clip already on the canvas is not copied here: name its node with existing. ` +
-          "Leave it out for an empty node",
-      ),
+    material: materialFrom(`a picture saved with ${SAVE_IMAGE}`),
     template: z
       .union([
         z.object({ id: z.string().min(1), key: z.string().min(1).optional(), anchor: z.number().int().min(0).optional() }).strict(),
@@ -226,6 +233,18 @@ const proposalNode = z
   });
 
 /**
+ * The nodes of a proposal.
+ * @param other - Where material comes from when its file was not uploaded in the chat.
+ * @returns Their schema.
+ */
+export function nodesTaking(other: string): z.ZodArray<typeof proposalNode> {
+  return z
+    .array(proposalNode.safeExtend({ material: materialFrom(other) }))
+    .min(1)
+    .describe("The nodes to place");
+}
+
+/**
  * What the tool accepts before any of the checks below run.
  *
  * Exported for the test that pins it: what the schema turns away never
@@ -234,10 +253,7 @@ const proposalNode = z
  */
 export const inputSchema = z
   .object({
-    nodes: z
-      .array(proposalNode)
-      .min(1)
-      .describe("The nodes to place"),
+    nodes: nodesTaking(`a picture saved with ${SAVE_IMAGE}`),
     edges: z
       .array(
         z

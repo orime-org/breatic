@@ -27,10 +27,11 @@ import { SCENE_VIEW_SLOTS, THREE_D_GENERATION_MODES, type AgentRunsOn, type Para
 import { resolveProjectImageInputs } from "@domain/asset/project-image-inputs.js";
 import { estimateTaskCredits, inputRefusalFor } from "@domain/model-catalog/model-catalog.js";
 import { resolveKeys } from "@domain/provider/provider-keys.js";
+import { PAYER_KEY_WORDS } from "@domain/agent/tools/generation-models.js";
 import { forcedWords } from "@domain/agent/tools/proposal-refusals.js";
 import { upstreamRefusal } from "@domain/agent/tools/upstream-refusal.js";
 import { planSceneGeneration, type SceneGenerationProblem } from "@domain/model-catalog/scene-generation.js";
-import { LIST_GENERATION_MODELS } from "@domain/agent/tools/tool-names.js";
+import { LIST_GENERATION_MODELS, SAVE_IMAGE, UPLOAD_FILE } from "@domain/agent/tools/tool-names.js";
 
 /** What the tool answers with: the proposal, or why it was refused. */
 export type SceneProposalAnswer = SceneGenerationProposal | ProposalRefused;
@@ -41,6 +42,21 @@ export interface ProposeSceneContext extends Record<string, unknown> {
 }
 
 const proposeSceneContextSchema: z.ZodType<ProposeSceneContext> = z.object({ projectId: z.string() });
+
+/**
+ * The pictures a generation starts from.
+ * @param bringsIn - The tool that puts a picture from elsewhere in the Project.
+ * @returns Their schema.
+ */
+function viewsNamed(bringsIn: string): z.ZodOptional<z.ZodArray<z.ZodString>> {
+  return z
+    .array(z.string().min(1))
+    .optional()
+    .describe(
+      "For i23d: the views in front, left, back, right order, the front first. Each is an image of this Project, " +
+        `named by its asset id or its address: one the user attached in chat, one brought in with ${bringsIn}, one added from a Canvas node, or one already in the Project.`,
+    );
+}
 
 const inputSchema = z
   .object({
@@ -54,13 +70,7 @@ const inputSchema = z
       .record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]))
       .optional()
       .describe(`Settings the model declares, by name; one left out takes its default. For t23d, negative_prompt goes here too. A value against one of the model's forced values is refused.`),
-    images: z
-      .array(z.string().min(1))
-      .optional()
-      .describe(
-        "For i23d: the views in front, left, back, right order, the front first. Each is an image of this Project, " +
-          "named by its asset id or its address: one the user attached in chat, one saved with save_image, one added from a Canvas node, or one already in the Project.",
-      ),
+    images: viewsNamed(SAVE_IMAGE),
     rationale: z.string().describe("One line on what the model is for."),
   })
   .strict();
@@ -69,6 +79,7 @@ type SceneGenerationInput = z.infer<typeof inputSchema>;
 
 /** The same, in the 3D Space a local Agent names. */
 const localInputSchema = inputSchema.extend({
+  images: viewsNamed(UPLOAD_FILE),
   space_id: z.string().min(1).describe("The 3D Space whose models the result joins."),
 });
 
@@ -170,6 +181,7 @@ async function answerSceneGeneration(input: SceneGenerationInput, projectId: str
     params: plan.params,
     images,
     credits,
+    ...(resolved.keyId !== null && { onPayerKey: true }),
     rationale: input.rationale,
   };
 }
@@ -192,7 +204,7 @@ export function renderSceneProposalForModel(answer: SceneProposalAnswer): string
  */
 function renderStartedSceneForModel(answer: SceneProposalAnswer): string {
   return answer.placed
-    ? `It is generating, at an estimate of ${String(answer.credits)} credits. Once it is done, read_scene gives the model among the Space's models, and edit_scene adds it to the scene.`
+    ? `It is generating, at ${answer.onPayerKey ? PAYER_KEY_WORDS : `an estimate of ${String(answer.credits)} credits`}. Once it is done, read_scene gives the model among the Space's models, and edit_scene adds it to the scene.`
     : `That was refused, so nothing is generating. ${answer.reason}`;
 }
 
@@ -208,7 +220,7 @@ export function makeProposeSceneGeneration(runsOn: AgentRunsOn = "online"): Tool
       "Generate a 3D model with an AI model in a 3D Space, from a prompt (t23d) or from one to four pictures of an " +
       "object (i23d). It starts as soon as the check passes, costs credits, and takes minutes; the result joins the " +
       `Space's models, for edit_scene to add. Ask ${LIST_GENERATION_MODELS} with target "3d" first for the models, their settings and forced values. ` +
-      "Pictures for i23d are images already in this Project, such as one generated on a Canvas; one in your folder is brought in with upload_file." :
+      `Pictures for i23d are images already in this Project, such as one generated on a Canvas; one in your folder is brought in with ${UPLOAD_FILE}.` :
       "Propose a 3D model generation as a card. The 3D Space only generates 3D models, from a prompt (t23d) or " +
       "from one to four pictures of an object (i23d); pictures, videos and audio are generated on a Canvas. The " +
       "proposal names no Space: the user presses the card's button in the 3D Space they have open, and its " +

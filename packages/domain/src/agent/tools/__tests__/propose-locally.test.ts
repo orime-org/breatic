@@ -15,12 +15,19 @@ import { setLocale, type ReadCanvas } from "@breatic/shared";
 
 vi.mock("@domain/asset/material-facts.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  materialFacts: async (_studio: string, urls: string[]) => new Map(urls.map((url) => [url, { kind: "image", media: { mimeType: "image/png" } }])),
+  materialFacts: async (_studio: string, urls: string[]) => new Map<string, unknown>(urls.filter((url) => !url.includes("elsewhere")).map((url) =>
+    [url, url.includes("unregistered") ? "missing" : { kind: "image", media: { mimeType: "image/png" } }])),
 }));
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { asSchema, type Tool } from "ai";
-import { buildToolSet, NO_TOOL_CONTEXT, PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION } from "../index.js";
+import { resolveKeys } from "@domain/provider/provider-keys.js";
+import { buildToolSet, NO_TOOL_CONTEXT, PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION, TOOL_MAP } from "../index.js";
+
+vi.mock("@domain/provider/provider-keys.js", async (importOriginal) => {
+  const real = await importOriginal<{ resolveKeys: typeof resolveKeys }>();
+  return { ...real, resolveKeys: vi.fn(real.resolveKeys) };
+});
 
 beforeEach(() => {
   loadLocales();
@@ -145,6 +152,15 @@ describe("generating a 3D model from the user's computer", () => {
     for (const word of ["generating", "credits", "read_scene"]) expect(words).toContain(word);
   });
 
+  it("says one on the Studio payer's own key costs no credits", async () => {
+    vi.mocked(resolveKeys).mockResolvedValueOnce({ keys: { owner: "account", keyOf: () => "own" }, route: { mode: "default" }, keyId: "key-row-1", payerUserId: "payer" });
+    const { answer, words } = await generate({ ...FOX, space_id: "s1" });
+    expect(answer).toMatchObject({ placed: true, onPayerKey: true });
+    expect(words).toContain("no credits; it runs on the Studio payer's own key");
+    expect(words).not.toMatch(/estimate/);
+    expect((await generate({ ...FOX, space_id: "s1" })).answer).not.toHaveProperty("onPayerKey");
+  });
+
   it("generates nothing when the proposal does not hold", async () => {
     const { answer, words } = await generate({ ...FOX, model: "no-such-model", space_id: "s1" });
     expect(answer.placed).toBe(false);
@@ -161,6 +177,29 @@ describe("what a local Agent reads about them", () => {
   it.each([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION])("%s speaks of no card to press and no picture tool it does not have", (name) => {
     const { description } = lent(name);
     expect(description).not.toMatch(/as a card|the card|user presses|user opens|save_image/i);
+  });
+
+  /** The server's tools a local Agent is lent, and the page's that the online Agent has as well. */
+  const LOCAL = ["get_canvas_capabilities", "list_generation_models", "get_model_usage", "get_product_guide", "get_generation_template", "get_skill", "understand_media",
+    PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION, "search_conversations", "read_conversation", "read_node_history", "list_project_activity",
+    "save_memory", "delete_memory", "read_memory"];
+
+  it.each(LOCAL)("%s names no tool only an online Agent has, arguments included", async (name) => {
+    const online = Object.keys(TOOL_MAP).filter((one) => !LOCAL.includes(one) && one !== "request_space_content");
+    expect(online).toContain("save_image");
+    const { description, inputSchema } = lent(name);
+    const text = `${description ?? ""} ${JSON.stringify(await asSchema(inputSchema).jsonSchema)}`;
+    expect(online.filter((one) => text.includes(one))).toEqual([]);
+  });
+
+  it.each(["https://elsewhere/a.png", "https://cdn/unregistered.png"])("is told to bring in with upload_file what %s is not", async (material) => {
+    for (const type of ["image", "video"]) {
+      const nodes = [{ role: "source", type, name: "Still", material }];
+      const { answer, words } = await propose({ nodes, edges: [], rationale: "A still.", space_id: "c1", generate: false });
+      expect(answer.placed).toBe(false);
+      expect(words).toContain("upload_file");
+      expect(words).not.toContain("save_image");
+    }
   });
 
   it("is told a document edit is in the document", async () => {
