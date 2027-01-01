@@ -164,6 +164,16 @@ describe("saveToStorageFor", () => {
     expect(acceptUserLinkFetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["an http address", "http://podcast.example/episode.mp3"],
+    ["an address over the length we take", `https://podcast.example/${"a".repeat(2048)}.mp3`],
+  ])("refuses %s before anything is asked of it", async (_what, url) => {
+    expect(await refusalOf(save(url))).toMatchObject({ name: "SaveRefused", kind: "address" });
+    expect(checkRateLimit).not.toHaveBeenCalled();
+    expect(acceptUserLinkFetch).not.toHaveBeenCalled();
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ projectId: "p1", userId: "u1", url }), "agent_save_failed");
+  });
+
   it.each([403, 404])("refuses a user with no edit access (%s)", async (status) => {
     assertAccess.mockRejectedValue(new AppError(status, "no"));
 

@@ -144,6 +144,7 @@ describe("save_image", () => {
     ["link", "unsupported_type", FAILURE_LINES.unsupportedType],
     ["link", "over_cap", FAILURE_LINES.fileTooLarge],
     ["link", "empty", FAILURE_LINES.emptyFile],
+    ["address", undefined, FAILURE_LINES.linkUnreachable],
     ["rate_limited", undefined, FAILURE_LINES.tooFrequent],
     ["storage_full", undefined, FAILURE_LINES.storageFull],
     ["no_access", undefined, FAILURE_LINES.noPermission],
@@ -162,6 +163,12 @@ describe("save_image", () => {
     const failure = await failureOf(turnCopy(save)(LINK));
 
     expect(failure?.forModel).toContain("over_cap");
+  });
+
+  it("tells the model which address can be stored", async () => {
+    const failure = await failureOf(turnCopy(vi.fn<SaveToStorage>().mockRejectedValue(new SaveRefused("address")))(LINK));
+
+    expect(failure?.forModel).toContain("https address");
   });
 
   it("reports a failure of our own as one", async () => {

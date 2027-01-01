@@ -29,7 +29,7 @@ export interface SavedMaterial {
 }
 
 /** Why a save did not happen, as far as the model needs to know. */
-export type SaveRefusalKind = "link" | "rate_limited" | "storage_full" | "no_access";
+export type SaveRefusalKind = "address" | "link" | "rate_limited" | "storage_full" | "no_access";
 
 /** A save the server refused, and why. */
 export class SaveRefused extends Error {
@@ -83,6 +83,12 @@ export function saveFailure(err: unknown): Error {
     return toolFailed("Storing the file failed on our side. Trying once more may work.", FAILURE_LINES.ourFault, err);
   }
   switch (err.kind) {
+    case "address":
+      return toolFailed(
+        "Only a file at an https address of at most 2048 characters can be stored. Ask the user for such an address, " +
+          "or for the file itself.",
+        FAILURE_LINES.linkUnreachable,
+      );
     case "link":
       return toolFailed(
         `The file at that address could not be saved (${err.detail ?? "no reason given"}). ` +
