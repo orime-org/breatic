@@ -16,6 +16,7 @@ import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { listVoices } from "@domain/model-catalog/voice-catalog.js";
+import { provider } from "@domain/provider/instance.js";
 import { inputSchema } from "../proposal-input.js";
 
 vi.mock("@domain/asset/material-facts.js", () => ({ materialFacts: vi.fn(async () => new Map()) }));
@@ -183,4 +184,36 @@ it("refuses a lower MAGI-2 resolution in the mode that ends on a frame, naming w
   const said = await refusalOf(await canvasOf({ type: "video", mode: "first_last", model }), "video", { params: { resolution: "540p" } });
   expect(said).toContain("last_frame_1080p");
   expect(said).toContain('"end_image" is filled');
+});
+
+// inner#2512: the mode holds the run at 1080p before its last frame is picked, as the panel shows it.
+describe("a MAGI-2 node holding 540p in the mode that ends on a frame, with none picked", () => {
+  const model = "magi-2-image-to-video";
+  const on = async (mode: string, prompt: string): Promise<ProposalAnswer> => {
+    const canvas = await canvasOf({ type: "video", mode, model }, { params: { ...(await paramsRead(model, mode)), resolution: "540p" } });
+    const execute = makeProposeCanvasAction().execute as unknown as (input: unknown, options: unknown) => Promise<ProposalAnswer>;
+    const sent = { space_id: "c1", nodes: [{ role: "generate", type: "video", existing: "n-1", prompt: [{ text: prompt }] }], edges: [], rationale: "r" };
+    return execute(inputSchema.parse(sent), { toolCallId: "t", messages: [], context: { studioId: "s1", readCanvases: [canvas] } });
+  };
+
+  it("takes the 15,000 characters 1080p takes, where one frame alone keeps it at 540p's 8,000", async () => {
+    const long = "A quiet street at night. ".repeat(380);
+    expect(await on("first_last", long)).toMatchObject({ placed: true });
+    expect(await on("i2v", long)).toMatchObject({ placed: false, reason: expect.stringContaining("8000 characters") });
+  });
+
+  it("is priced at 1080p, where one frame alone is priced at 540p", async () => {
+    const asked = vi.spyOn(provider(), "estimate").mockImplementation((_model, input) =>
+      Promise.resolve({ usd: input.params?.resolution === "1080p" ? 0.3 : 0.1, bound: "exact", upstream: "orime" }));
+    try {
+      const credits = async (mode: string): Promise<number | undefined> => {
+        const answer = await on(mode, "A quiet street at night.");
+        return answer.placed ? answer.prices?.[0]?.estimate?.credits : undefined;
+      };
+      expect(await credits("first_last")).toBe(30);
+      expect(await credits("i2v")).toBe(10);
+    } finally {
+      asked.mockRestore();
+    }
+  });
 });
