@@ -24,7 +24,8 @@ export function waveformBarCount(width: number): number {
 }
 
 /**
- * The shape drawn while an audio has no peaks file yet, or its address names no stored object (0..1 heights).
+ * The shape drawn while an audio's peaks are not in hand: still being read, not there yet, not a peaks file, or its
+ * address names no stored object (0..1 heights).
  * @param count - How many bars.
  * @returns The heights; its first 48 are the same at every count.
  */

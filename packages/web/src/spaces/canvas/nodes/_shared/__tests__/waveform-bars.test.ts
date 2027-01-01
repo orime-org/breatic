@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * How the audio player's 48 bars come from a peaks file (inner#2060 §3.1): each
- * bar is the loudest peak of its equal stretch, scaled so the loudest bar
- * reaches the top; with no peaks to read the player keeps its fixed shape.
+ * How the audio player's bars come from a peaks file (inner#2060 §3.1): one bar
+ * per 4px of the player's width (48 before the width is known), each bar the
+ * loudest peak of its equal stretch, scaled so the loudest bar reaches the top;
+ * with no peaks to read the player keeps its fixed shape.
  */
 
 import { describe, expect, it } from 'vitest';
