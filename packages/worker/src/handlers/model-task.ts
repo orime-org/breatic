@@ -21,6 +21,7 @@ import { createMediaRunner, type LegacyRows, type LegacyStep, type MediaInput, t
 
 import { runMedia, type MediaRun, type MediaRunDeps, type MediaRunDone, type SourceFacts } from "@worker/handlers/media-run.js";
 import { cellStep } from "@worker/handlers/result-step.js";
+import { preparedPictures } from "@worker/handlers/prepare-pictures.js";
 import { syncPlaceFor, type SyncParent } from "@worker/handlers/provider-sync-wait.js";
 import { entryOf, validateModelParams, type CatalogModality } from "@worker/handlers/model-params.js";
 import { takePromptAndValidate } from "@worker/handlers/prompt-params.js";
@@ -144,9 +145,15 @@ export async function runModelTask(task: ModelTask): Promise<MediaRunDone> {
    * The run as provider takes it.
    * @param legacy - What the task left behind.
    * @returns Its input.
+   * @throws {StillRunning} While a picture of it is being made into one the model takes (inner#2134).
    */
   const input = async (legacy: LegacyRows): Promise<MediaInput> => {
-    const sent = paramsToSend(entry, validated, prompt);
+    const laidOut = paramsToSend(entry, validated, prompt);
+    // Before the rewrite, which is paid for and would be asked for again on the pickup that finds the pictures made.
+    const sent = generationSent(legacy) ? laidOut : {
+      ...laidOut,
+      params: await preparedPictures(laidOut.params, declared.params ?? {}, { taskId: task.taskId, deadlineAt: task.deadlineAt, waiter: { queue: "tasks", jobId: task.sync?.job.id ?? task.taskId } }),
+    };
     if (!REWRITTEN_MODELS.has(entry.name) || generationSent(legacy)) return sent;
     const { llmKeyId } = task;
     const account = llm === null || llmKeyId == null ? undefined : { keys: llm.keys, record: (billed: RewriteBilled) => recordRewrite(task, llmKeyId, billed) };

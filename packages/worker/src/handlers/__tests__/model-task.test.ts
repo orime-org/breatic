@@ -14,6 +14,7 @@ import type { LegacyRows, MediaInput } from "@breatic/provider/media";
 const h = vi.hoisted(() => ({
   runMedia: vi.fn(),
   rewrittenPrompt: vi.fn(),
+  preparedPictures: vi.fn(),
   createMediaRunner: vi.fn(),
   getByIdInternal: vi.fn(),
   listSteps: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock("@breatic/domain", () => ({
 vi.mock("@breatic/shared", async (importOriginal) => ({ ...(await importOriginal<typeof sharedModule>()) }));
 vi.mock("@breatic/provider/media", async (importOriginal) => ({ ...(await importOriginal<object>()), createMediaRunner: h.createMediaRunner }));
 vi.mock("@worker/handlers/media-run.js", () => ({ runMedia: h.runMedia }));
+vi.mock("@worker/handlers/prepare-pictures.js", () => ({ preparedPictures: h.preparedPictures }));
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({ rewrittenPrompt: h.rewrittenPrompt, REWRITTEN_MODELS: new Set(["nano-banana-2"]) }));
 // The validator behaves like the real one: it drops every key the model does not declare.
 vi.mock("@worker/handlers/model-params.js", () => ({
@@ -117,6 +119,7 @@ async function handed(task: ModelTask, legacy: LegacyRows = {}): Promise<{ run: 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.preparedPictures.mockImplementation(async (params: unknown) => params);
   h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "wavespeed" });
   h.resolveOwnerStudioId.mockResolvedValue("studio-1");
   h.rewrittenPrompt.mockResolvedValue({ prompt: '{"subject":"rewritten"}' });
@@ -219,6 +222,29 @@ describe("Nano Banana 2's rewrite", () => {
   it("leaves every other model's prompt as written", async () => {
     await handed(TASK);
     expect(h.rewrittenPrompt).not.toHaveBeenCalled();
+  });
+});
+
+describe("the pictures a model does not take as they are (inner#2134)", () => {
+  it("are replaced before the run goes out, their messages waking the task's job", async () => {
+    h.preparedPictures.mockResolvedValue({ image: "https://cdn/x.jpg", duration: 5 });
+    const { input } = await handed({ ...TASK, sync: { job: { id: "job-9" } as never, token: "t" } });
+
+    expect(input.params).toEqual({ image: "https://cdn/x.jpg", duration: 5 });
+    expect(h.preparedPictures).toHaveBeenCalledWith({ image: "https://cdn/x.png", duration: 5 }, MODELS["kling-o3-pro"]!.params, {
+      taskId: "task-1", deadlineAt: TASK.deadlineAt, waiter: { queue: "tasks", jobId: "job-9" },
+    });
+  });
+
+  it("are waited for before the prompt rewrite, which is paid for", async () => {
+    h.preparedPictures.mockRejectedValue(new Error("still running"));
+    await expect(handed({ ...TASK, modality: "image", model: "nano-banana-2" })).rejects.toThrow("still running");
+    expect(h.rewrittenPrompt).not.toHaveBeenCalled();
+  });
+
+  it("are left alone for a run from before provider that an upstream already took", async () => {
+    await handed(TASK, { providerTaskId: "pred-1", steps: [] });
+    expect(h.preparedPictures).not.toHaveBeenCalled();
   });
 });
 
