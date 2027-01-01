@@ -6,13 +6,14 @@
  * of a model, and turns given in degrees. Loaded only when one is called.
  */
 
-import { Box3, Euler, MathUtils, Quaternion, WebGLRenderer } from 'three';
-import type { SceneImportLimits, SceneModelFile, SceneObject, SceneRotation, SceneVector } from '@breatic/shared';
+import { WebGLRenderer } from 'three';
+import type { SceneImportLimits, SceneModelFile, SceneObject, SceneVector } from '@breatic/shared';
 
 import { lookReportOf, type SceneLookPartReport } from '@web/spaces/three-d/viewport/scene-look-runtime';
-import { disposeModelTemplate, loadSceneModel } from '@web/spaces/three-d/viewport/model-resources';
+import { disposeModelTemplate, loadSceneModel, modelBox } from '@web/spaces/three-d/viewport/model-resources';
 import { poseRigOf } from '@web/spaces/three-d/viewport/pose-rig';
 
+export { degreesOf, rotationOf } from '@web/spaces/three-d/rotation-degrees';
 export { lookRotation } from '@web/spaces/three-d/viewfinder/camera-from-frame';
 export { POSE_PRESETS } from '@web/spaces/three-d/viewport/pose-presets';
 
@@ -56,8 +57,7 @@ export async function modelFacts(model: SceneModelFile, limits: SceneImportLimit
         root.quaternion.fromArray(object.rotation);
         root.scale.fromArray(object.scale);
       }
-      root.updateMatrixWorld(true);
-      const box = new Box3().setFromObject(root, true);
+      const box = modelBox(root);
       const report = lookReportOf(root, limits.maxTextureEdge, BUILTIN_COLOR);
       return {
         parts: report?.parts ?? [],
@@ -74,24 +74,4 @@ export async function modelFacts(model: SceneModelFile, limits: SceneImportLimit
     renderer?.dispose();
     renderer?.forceContextLoss();
   }
-}
-
-/**
- * A turn given in degrees about X, Y and Z, as the inspector reads one.
- * @param degrees - The angles.
- * @returns The stored rotation.
- */
-export function rotationOf(degrees: SceneVector): SceneRotation {
-  const [x, y, z] = degrees.map(MathUtils.degToRad) as SceneVector;
-  return new Quaternion().setFromEuler(new Euler(x, y, z, 'XYZ')).normalize().toArray();
-}
-
-/**
- * A stored rotation as the inspector shows it.
- * @param rotation - The stored rotation.
- * @returns The angles about X, Y and Z in degrees.
- */
-export function degreesOf(rotation: readonly number[]): SceneVector {
-  const { x, y, z } = new Euler().setFromQuaternion(new Quaternion().fromArray(rotation), 'XYZ');
-  return [x, y, z].map(MathUtils.radToDeg) as SceneVector;
 }

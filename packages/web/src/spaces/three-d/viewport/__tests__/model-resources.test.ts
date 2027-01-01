@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, expect, it, vi } from 'vitest';
-import { Bone, BoxGeometry, BufferGeometry, Group, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, Points, Skeleton, SkinnedMesh, Texture } from 'three';
+import { Bone, BoxGeometry, BufferGeometry, Group, InstancedMesh, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, Points, Skeleton, SkinnedMesh, Texture, Vector3 } from 'three';
 import { ModelResourceCache, acquireMeasured } from '@web/spaces/three-d/viewport/model-resources';
 
 /** Make a real Three model whose ownership can be inspected.
@@ -170,6 +170,16 @@ describe('scene model resource ownership (inner#1689)', () => {
     expect(geometryDispose).not.toHaveBeenCalled();
     viewport.release();
     expect(geometryDispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures a turned part by its own corners, so what is put on the ground touches it', async () => {
+    const root = new Group();
+    root.add(new Mesh(new BufferGeometry().setFromPoints([new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0)])));
+    root.rotation.z = -Math.PI * 3 / 4;
+    const placing = acquireMeasured(new ModelResourceCache(vi.fn().mockResolvedValue(root)), modelAt('model'));
+    const { min } = await placing.bounds;
+    expect(min[1]).toBeCloseTo(-Math.SQRT1_2);
+    placing.release();
   });
 
   it('releases a placement still held when the viewport goes away', async () => {
