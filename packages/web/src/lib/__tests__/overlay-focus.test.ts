@@ -103,7 +103,8 @@ describe('useReturnFocus', () => {
   });
 
   it.each([
-    ['its text box', '<button></button><input id="back">'],
+    ['its text box', '<button></button><input type="checkbox"><input readonly><input id="back">'],
+    ['its email box', '<button></button><input type="email" id="back">'],
     ['the overlay itself when it has none', '<button></button>'],
   ])('goes to %s when focus was on another overlay itself, as Safari leaves it after a press on a button', (_where, content) => {
     const under = document.body.appendChild(document.createElement('div'));

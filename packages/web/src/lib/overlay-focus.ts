@@ -29,8 +29,8 @@ export function suppressTooltipFocusOpen(event: React.FocusEvent): void {
   event.stopPropagation();
 }
 
-/** The boxes a user types in. */
-const TEXT_BOX = 'input:is([type="text"], :not([type])):not(:disabled), textarea:not(:disabled), [contenteditable="true"]';
+/** The boxes a user can type in now, whatever their type; checkboxes, file inputs and read-only boxes do not match. */
+const TEXT_BOX = ':read-write';
 
 /**
  * Hands focus back to whatever opened an overlay that has no Radix `Trigger`, when focus went down with the overlay to
