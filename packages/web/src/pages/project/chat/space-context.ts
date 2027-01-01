@@ -28,6 +28,7 @@ import { arrangeTimelineClips } from '@web/data/yjs/timeline-arrangement';
 import { peekTimelineEditSession } from '@web/data/yjs/timeline-edit-session';
 import type { KeyPlan } from '@web/data/api/byok';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
+import { peekSceneSession } from '@web/data/yjs/scene-session';
 import { snapshotOfPick, type PickSnapshot } from '@web/spaces/canvas/attach-nodes';
 import { readCanvasOf } from '@web/spaces/canvas/canvas-node-fields';
 import { modelsForModality } from '@web/spaces/canvas/generate/modality-buckets';
@@ -48,6 +49,8 @@ export interface ReadSpaces {
   currentId?: string;
   /** The nodes selected on the current Space when it is a canvas this tab holds synced. */
   selected?: ChatSelectedNode[];
+  /** The objects selected in the current Space when it is a 3D Space this tab has open (inner#2488). */
+  selectedObjects?: NonNullable<ChatSpaceContext['selected_objects']>;
   /** Where the user is on the current Space when it is a Timeline this tab has open (inner#1451). */
   timelineView?: NonNullable<ChatSpaceContext['timeline_view']>;
 }
@@ -265,6 +268,19 @@ function selectedNodesOn(projectId: string, space: ProjectSpace): ChatSelectedNo
 }
 
 /**
+ * The objects selected in a 3D Space this tab has open (inner#2488), by id and name.
+ * @param projectId - The project.
+ * @param space - The 3D Space.
+ * @returns The objects, in the order they were selected.
+ */
+function selectedObjectsOn(projectId: string, space: ProjectSpace): NonNullable<ReadSpaces['selectedObjects']> {
+  const session = peekSceneSession(docName.threeDSpace(projectId, space.id));
+  if (session === undefined) return [];
+  const { objects, selectedIds } = session.getSnapshot();
+  return selectedIds.flatMap((id) => objects.filter((one) => one.id === id).map(({ name }) => ({ id, name })));
+}
+
+/**
  * Where the user is on a Timeline this tab has open (inner#1451): the playhead its edit session holds, and the
  * selected clip at the length it plays, named as its track names it.
  * @param projectId - The project.
@@ -314,6 +330,7 @@ export function readSpaceContext(source: SpaceContextSource): ReadSpaces {
     const timelineView = timelineViewOn(source.projectId, current);
     return { spaces, currentId: current.id, ...(timelineView === undefined ? {} : { timelineView }) };
   }
+  if (current.type === '3d') return { spaces, currentId: current.id, selectedObjects: selectedObjectsOn(source.projectId, current) };
   if (current.type !== 'canvas') return { spaces, currentId: current.id };
   return { spaces, currentId: current.id, selected: selectedNodesOn(source.projectId, current) };
 }
@@ -333,6 +350,8 @@ export function clipSpaceContext(read: ReadSpaces, limits: SpaceContextLimits): 
     ...(read.currentId === undefined ? {} : { current_space_id: read.currentId }),
     ...(read.timelineView === undefined ? {} : { timeline_view: read.timelineView }),
   };
+  const objects = read.selectedObjects ?? [];
+  if (objects.length > 0) return { ...out, selected_objects: objects.slice(0, limits.selectedNodesMaxItems), selected_objects_total: objects.length };
   const selected = read.selected ?? [];
   if (selected.length === 0) return out;
   return { ...out, selected_nodes: selected.slice(0, limits.selectedNodesMaxItems), selected_nodes_total: selected.length };

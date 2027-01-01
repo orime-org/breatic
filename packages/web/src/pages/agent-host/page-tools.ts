@@ -19,7 +19,7 @@ import {
   sceneGenerationProposalSchema,
   SELECTED_NODE_NAME_MAX,
   SPACE_NAME_MAX_LEN,
-  SPACE_READ_DESCRIPTION,
+  spaceReadDescription,
   spaceRequestInputSchema,
   spacesForModel,
   summariesOf,
@@ -132,7 +132,7 @@ const point = z.object({ x: z.number().finite(), y: z.number().finite() }).stric
 
 /** The page's own tools, by name. */
 const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
-  [REQUEST_SPACE_TOOL]: pageTool(SPACE_READ_DESCRIPTION, spaceRequestInputSchema, async (deps, asked, signal) => {
+  [REQUEST_SPACE_TOOL]: pageTool(spaceReadDescription('local'), spaceRequestInputSchema, async (deps, asked, signal) => {
     const { projectId, queryClient, url, limits, conversationId } = deps;
     const { spaces } = await spacesNow(deps);
     const read = await readRequestedSpaces({ projectId, spaces, requested: asked.spaces, queryClient, url, limits, signal });

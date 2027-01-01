@@ -876,7 +876,7 @@ export {
 // How many beats in a row may go missing before the agent chat stream is
 // called dead. How often they arrive is `config/agent.yaml`'s, served to the
 // browser at `GET /chat/stream-config`.
-export { canvasesRead, documentsRead, SPACE_READ_DESCRIPTION, spacesForModel, summariesOf } from "@shared/agent/space-read.js";
+export { canvasesRead, documentsRead, spaceReadDescription, spacesForModel, summariesOf } from "@shared/agent/space-read.js";
 export type { SharedSpaceSummary } from "@shared/agent/space-read.js";
 export { SSE_HEARTBEAT_MISSES_ALLOWED } from "@shared/agent/heartbeat.js";
 export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/agent/extract-prompt.js";

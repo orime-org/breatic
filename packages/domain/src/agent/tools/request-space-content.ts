@@ -7,7 +7,7 @@
  * itself, with nothing for the user to answer (inner#2258).
  */
 import { getAgentConfig } from "@breatic/core";
-import { SPACE_READ_DESCRIPTION, spaceRequestInputSchema, type ChatSpace, type SpaceRequestInput } from "@breatic/shared";
+import { spaceReadDescription, spaceRequestInputSchema, type ChatSpace, type SpaceRequestInput } from "@breatic/shared";
 import { tool, type Tool } from "ai";
 import type { z } from "zod";
 
@@ -91,7 +91,7 @@ function schemaFor(context: RequestSpaceContentContext): RequestSchema {
 export function makeRequestSpaceContentTool(context: RequestSpaceContentContext): Tool<SpaceRequestInput, never> {
   return tool({
     description:
-      SPACE_READ_DESCRIPTION +
+      spaceReadDescription("online") +
       " If the user writes a message before the read is back, the result says so; then read that message. " +
       "Call it once per step: a second call in the same step is turned away.",
     inputSchema: schemaFor(context),

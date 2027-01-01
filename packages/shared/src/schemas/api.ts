@@ -35,6 +35,7 @@ import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
 import { readCanvasSchema } from "@shared/types/read-canvas.js";
 import { THREE_D_GENERATION_MODES } from "@shared/types/model-catalog.js";
 import { SCENE_GENERATION_ORIGINS } from "@shared/types/scene-generation-proposal.js";
+import { SCENE_OBJECT_NAME_MAX } from "@shared/scene.js";
 import type { NodeMediaFields } from "@shared/canvas/node-media.js";
 import { currentModelName } from "@shared/canvas/retired-models.js";
 import { annotationChipSnapshotSchema } from "@shared/annotation-assignment.js";
@@ -620,6 +621,14 @@ export const chatMessageSchema = z.object({
   /** How many nodes were selected before the cut, beside `selected_nodes`. */
   selected_nodes_total: z.number().int().nonnegative().optional(),
   /**
+   * The objects selected in the current Space when it is a 3D Space this page
+   * has open, by id and name, cut to the same number as `selected_nodes`
+   * (inner#2488). Only a local Agent, which can read and change them, is told.
+   */
+  selected_objects: z.array(z.object({ id: z.string().min(1), name: z.string().max(SCENE_OBJECT_NAME_MAX) })).optional(),
+  /** How many objects were selected before the cut, beside `selected_objects`. */
+  selected_objects_total: z.number().int().nonnegative().optional(),
+  /**
    * Where the user is on the current Space when it is a Timeline
    * (inner#1451): the playhead, and the clip selected there, if any. Absent
    * when this page has not opened the Timeline.
@@ -676,6 +685,14 @@ export const chatMessageSchema = z.object({
       params: REQUEST_SHAPE_PARAMS,
     });
   }
+  if (value.selected_objects !== undefined && current?.kind !== "3d") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["selected_objects"],
+      message: "Selected objects come only with a current 3D Space.",
+      params: REQUEST_SHAPE_PARAMS,
+    });
+  }
   if (value.answer === undefined && value.shared_spaces === undefined && value.message.length === 0) {
     ctx.addIssue({ code: "custom", path: ["message"], message: "A message needs words." });
   }
@@ -715,7 +732,7 @@ export type ChatDocumentBlock = z.infer<typeof chatDocumentBlockSchema>;
  */
 export type ChatSpaceContext = Pick<
   ChatMessageInput,
-  "spaces" | "spaces_total" | "current_space_id" | "selected_nodes" | "selected_nodes_total" | "timeline_view"
+  "spaces" | "spaces_total" | "current_space_id" | "selected_nodes" | "selected_nodes_total" | "selected_objects" | "selected_objects_total" | "timeline_view"
 >;
 export type SpaceRequestInput = z.infer<typeof spaceRequestInputSchema>;
 export type SharedSpace = z.infer<typeof sharedSpaceSchema>;

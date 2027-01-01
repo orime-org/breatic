@@ -844,8 +844,8 @@ export function renderProductGuide(): string {
       "span of seconds of a Timeline; a Timeline reads as its tracks from top to bottom under the names the " +
       "screen shows, each clip with its time, the part of its file it uses, its volume and place, and its state " +
       "while it uploads; while it reads, the reply shows a line reading " +
-      `${quoted(t("chat.tool.step.requestSpace"))}. A Motion Space's or a 3D Space's content ` +
-      "cannot be read, and the Agent is told so. One read takes at most " +
+      `${quoted(t("chat.tool.step.requestSpace"))}. A Motion Space's content ` +
+      "cannot be read, and the Agent is told so; a 3D Space's only a local Agent reads, and it is told which objects the user has selected there, by name. One read takes at most " +
       `${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all: a longer document goes as ` +
       "its start, a larger canvas goes in less detail -- nodes without their other settings, then with their " +
       "texts cut short, then by name only, then without their links, and on the largest canvases some nodes are " +
@@ -973,6 +973,10 @@ export function renderProductGuide(): string {
       `use is marked ${quoted(t("localAgents.inUse"))}. More programs are under ${quoted(t("localAgents.others"))} ` +
       `(${quoted(t("localAgents.untried"))}), with a search box. Changing the program keeps ` +
       "every Agent's messages.",
+    "In a 3D Space a local Agent builds the scene itself: it adds, moves, copies and removes objects, poses figures, " +
+      "changes colours, materials and textures, sets up cameras and lights, and looks at the scene to check its own work. It brings in models from the " +
+      "project's folder, makes models by writing code, and generates them with an AI model, which takes credits. It can put a picture of the scene on a " +
+      "Canvas as a reference. What is locked it leaves alone, and a user who can only view the Project cannot have it change anything.",
     "The line at the top of a local Agent's chat names the computer it runs on, " +
       `${quoted(t("chat.local.thisComputer"))} when it is the one in use, and says ` +
       `${quoted(t("chat.local.away"))} while the desktop app is not running there. On that computer the line ends with the ` +

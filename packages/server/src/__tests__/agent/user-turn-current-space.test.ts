@@ -116,6 +116,19 @@ describe("a Space whose content cannot be read", () => {
     expect(turnText({ current_space_id: "c1" })).not.toContain("## The Space the user has open");
   });
 
+  it("is not said of a 3D Space to a local Agent, which reads it with a tool of its own (inner#2488)", () => {
+    const scene = { id: "s1", name: "Scene", kind: "3d" as const };
+    const motion = { id: "m1", name: "Intro", kind: "web_animation" as const };
+    const turn = { chips: [], message: "make this red", spaces: [scene, motion], spaces_total: 2, current_space_id: "s1", selected_objects: [{ id: "o1", name: "Chair" }], selected_objects_total: 3 };
+    const local = userTurnForModel({ ...turn, runsOn: "local" }) as string;
+    expect(local).not.toMatch(/"Scene"[^\n]*cannot be read/);
+    expect(local).toMatch(/"Intro"[^\n]*cannot be read/);
+    for (const part of ["Chair", "o1", "2 more selected", "read_scene"]) expect(selectedSection(local)).toContain(part);
+    // The online one cannot read or change them.
+    expect(userTurnForModel(turn)).not.toContain("o1");
+    expect(userTurnForModel({ ...turn, spaces: [script], current_space_id: "d1", selected_objects: undefined, runsOn: "local" })).not.toContain("read_scene");
+  });
+
   it("is never said of a current Timeline, which the model reads (inner#1451)", () => {
     const cut = { id: "t1", name: "Cut", kind: "timeline" as const };
     const turn = userTurnForModel({ chips: [], message: "trim it to 30s", spaces: [cut, script], spaces_total: 2, current_space_id: "t1" });
