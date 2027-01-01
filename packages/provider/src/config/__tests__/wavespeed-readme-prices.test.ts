@@ -442,11 +442,11 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "kwaivgi/kling-v4.0-flash/image-to-video": [{ input: { duration: 5 }, usd: 0.47 }],
   "kwaivgi/kling-v4.0-flash/reference-to-video": [
     { input: { duration: 3 }, usd: 0.282 },
-    { input: { duration: 5, videos: [] }, usd: 0.47 },
-    { input: { duration: 20, images: urls(2) }, usd: 1.88 },
-    { input: { duration: 3, videos: urls(1) }, usd: 0.378 },
-    { input: { duration: 5, videos: urls(1) }, usd: 0.63 },
-    { input: { duration: 20, videos: urls(5) }, usd: 2.52 },
+    { input: { duration: 5, reference_videos: [] }, usd: 0.47 },
+    { input: { duration: 20, reference_images: urls(2) }, usd: 1.88 },
+    { input: { duration: 3, reference_videos: urls(1) }, usd: 0.378 },
+    { input: { duration: 5, reference_videos: urls(1) }, usd: 0.63 },
+    { input: { duration: 20, reference_videos: urls(5) }, usd: 2.52 },
   ],
   // inner#2425: Kling 4.5 Preview at its pages' table, $0.066 a second at 480p, $0.246 at 1080p.
   "kwaivgi/kling-v4.5-preview/text-to-video": [
@@ -468,8 +468,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   ],
   "pixverse/pixverse-v7/image-to-video": [{ input: { resolution: "720p", duration: 5 }, usd: 0.4 }],
   "pixverse/pixverse-v7/reference-to-video": [
-    { input: { resolution: "720p", duration: 5, images: urls(1) }, usd: 0.4 },
-    { input: { resolution: "480p", duration: 5, videos: urls(1) }, durations: { videos: [7] }, usd: 0.48 },
+    { input: { resolution: "720p", duration: 5, reference_images: urls(1) }, usd: 0.4 },
+    { input: { resolution: "480p", duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [7] }, usd: 0.48 },
   ],
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
@@ -482,7 +482,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   ],
   "kwaivgi/kling-v4.0/image-to-video": [{ input: { resolution: "1080p", duration: 5, dynamic_range: "hdr" }, usd: 1.41 }],
   "kwaivgi/kling-v4.0/reference-to-video": [
-    { input: { resolution: "720p", duration: 5, videos: [] }, usd: 0.785 },
+    { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 0.785 },
     ...([
       ["720p", "sdr", 5, [5], 0.94],
       ["720p", "sdr", 5, [10], 1.41],
@@ -502,8 +502,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
       ["720p", "sdr", 5, [7.291667], 1.222],
       ["720p", "sdr", 5, [1], 0.94],
     ] as const).map(([resolution, dynamic_range, duration, clips, usd]) => ({
-      input: { resolution, dynamic_range, duration, videos: urls(clips.length) },
-      durations: { videos: clips },
+      input: { resolution, dynamic_range, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
       usd,
     })),
   ],

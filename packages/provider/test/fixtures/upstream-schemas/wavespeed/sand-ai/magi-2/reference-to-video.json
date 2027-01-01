@@ -15,22 +15,6 @@
         "default": "16:9"
       }
     ],
-    "audios": [
-      {
-        "type": "array",
-        "maxItems": 5,
-        "items": {
-          "fields": {
-            "": [
-              {
-                "type": "string"
-              }
-            ]
-          },
-          "required": []
-        }
-      }
-    ],
     "duration": [
       {
         "type": "integer",
@@ -72,7 +56,29 @@
         "default": true
       }
     ],
-    "images": [
+    "prompt": [
+      {
+        "type": "string",
+        "maxLength": 15000
+      }
+    ],
+    "reference_audios": [
+      {
+        "type": "array",
+        "maxItems": 5,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      }
+    ],
+    "reference_images": [
       {
         "type": "array",
         "maxItems": 10,
@@ -88,13 +94,7 @@
         }
       }
     ],
-    "prompt": [
-      {
-        "type": "string",
-        "maxLength": 15000
-      }
-    ],
-    "videos": [
+    "reference_videos": [
       {
         "type": "array",
         "maxItems": 5,

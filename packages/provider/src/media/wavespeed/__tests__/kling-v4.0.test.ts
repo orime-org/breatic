@@ -27,7 +27,7 @@ describe("Kling 4.0 bodies", () => {
 
   it("sends reference to video its references and names them as Kling's prompt does", () => {
     const body = bodyOf("kling-v4.0-reference-to-video", { images: [IMAGE], videos: [CLIP], keep_original_sound: true }, "{{ref:images:1}} dances like {{ref:videos:1}}");
-    expect(body).toMatchObject({ images: [IMAGE], videos: [CLIP], keep_original_sound: true, prompt: "@Image1 dances like @Video1" });
+    expect(body).toMatchObject({ reference_images: [IMAGE], reference_videos: [CLIP], keep_original_sound: true, prompt: "@Image1 dances like @Video1" });
     expect(body).not.toHaveProperty("style_images");
   });
 });

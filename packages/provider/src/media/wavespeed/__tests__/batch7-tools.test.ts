@@ -95,7 +95,7 @@ describe("batch 7 tool bindings", () => {
 
   it("sends the character pictures as a list with the source video", () => {
     expect(bodyOf("p-video-replace", { video: VIDEO, images: [IMAGE, IMAGE] })).toEqual({
-      video: VIDEO, images: [IMAGE, IMAGE], resolution: "720p", fps: "original", save_audio: true,
+      video: VIDEO, reference_images: [IMAGE, IMAGE], resolution: "720p", fps: "original", save_audio: true,
     });
   });
 });
