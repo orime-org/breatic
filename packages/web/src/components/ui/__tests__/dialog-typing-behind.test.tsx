@@ -8,9 +8,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@web/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@web/components/ui/dialog';
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@web/components/ui/sheet';
 
 const MODALS = {
   Dialog: <Dialog open><DialogContent><DialogTitle>T</DialogTitle><DialogDescription>D</DialogDescription></DialogContent></Dialog>,
+  'Dialog that places the focus itself': (
+    <Dialog open><DialogContent onOpenAutoFocus={(event) => event.preventDefault()}><DialogTitle>T</DialogTitle><DialogDescription>D</DialogDescription></DialogContent></Dialog>
+  ),
+  'Sheet over a backdrop': <Sheet open modal><SheetContent withOverlay><SheetTitle>T</SheetTitle><SheetDescription>D</SheetDescription></SheetContent></Sheet>,
+  'Sheet beside the page': <Sheet open><SheetContent><SheetTitle>T</SheetTitle><SheetDescription>D</SheetDescription></SheetContent></Sheet>,
   AlertDialog: <AlertDialog open><AlertDialogContent><AlertDialogTitle>T</AlertDialogTitle><AlertDialogDescription>D</AlertDialogDescription><AlertDialogCancel>Cancel</AlertDialogCancel></AlertDialogContent></AlertDialog>,
 };
 
@@ -35,7 +41,7 @@ afterEach(() => {
   document.getSelection()?.removeAllRanges();
 });
 
-describe.each(['Dialog', 'AlertDialog'] as const)('%s over a page', (kind) => {
+describe.each(['Dialog', 'Dialog that places the focus itself', 'AlertDialog', 'Sheet over a backdrop'] as const)('%s over a page', (kind) => {
   it('takes the caret out of the text being edited, where Safari would go on typing', () => {
     expect(openOver(kind, 'editor')).toHaveBeenCalledOnce();
   });
@@ -43,4 +49,8 @@ describe.each(['Dialog', 'AlertDialog'] as const)('%s over a page', (kind) => {
   it('leaves words highlighted for reading as they are', () => {
     expect(openOver(kind, 'words')).not.toHaveBeenCalled();
   });
+});
+
+it('leaves the caret where it is when a sheet opens beside the page', () => {
+  expect(openOver('Sheet beside the page', 'editor')).not.toHaveBeenCalled();
 });

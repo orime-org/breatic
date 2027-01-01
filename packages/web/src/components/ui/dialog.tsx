@@ -154,10 +154,10 @@ const DialogContent = React.forwardRef<
         // is still scaled by its entry, and a scroll toward that box opens a
         // dialog taller than the viewport part-way down.
         onOpenAutoFocus={(e) => {
+          leaveTextUnderModal();
           props.onOpenAutoFocus?.(e);
           if (e.defaultPrevented) return;
           e.preventDefault();
-          leaveTextUnderModal();
           (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
         }}
         // The overlay's scrollbar rail sits outside the content and so
