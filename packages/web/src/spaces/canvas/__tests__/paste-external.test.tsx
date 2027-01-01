@@ -202,6 +202,7 @@ describe('whether the canvas takes a paste', () => {
     // What Radix puts on the page under a modal.
     document.body.style.pointerEvents = 'none';
     expect(canvasTakesPaste(document.body, `${CLIPBOARD_MARKER}[]`)).toBe(false);
+    expect(canvasTakesPaste(elementIn('agent'), `${CLIPBOARD_MARKER}[]`)).toBe(false);
     document.body.style.pointerEvents = '';
   });
 });

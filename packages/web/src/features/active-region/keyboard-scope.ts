@@ -33,8 +33,9 @@ export function regionOf(el: Element): ActiveRegion | null {
  * portals into `.react-flow__renderer` land inside the space region and are
  * the space's, which is what makes Delete from a generate panel delete its
  * host node. A target in either region, and `<body>` itself, defer to the
- * store. While a modal is open, `<body>` is no region's: focus can go down
- * to it from the modal, and the page under a modal takes no key.
+ * store. While a modal is open no target is a region's: focus can go down to
+ * `<body>` from the modal, a paste is sent to the words highlighted under it,
+ * and the page under a modal takes no key.
  *
  * A field being typed in is a separate question, and the answer depends on
  * who else answers the key while a caret sits in one. Undo, paste, copy,
@@ -51,8 +52,8 @@ export function regionOwnsKeyboard(
   target: EventTarget | null,
   region: ActiveRegion,
 ): boolean {
-  if (!(target instanceof Element)) return false;
-  if (regionOf(target) === null && (target !== document.body || modalOpen())) return false;
+  if (!(target instanceof Element) || modalOpen()) return false;
+  if (regionOf(target) === null && target !== document.body) return false;
 
   return useUIStore.getState().activeRegion === region;
 }

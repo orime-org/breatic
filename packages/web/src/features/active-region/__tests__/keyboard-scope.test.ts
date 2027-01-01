@@ -37,9 +37,13 @@ describe('regionOwnsKeyboard', () => {
 
   it('leaves a key that lands on the page alone while a modal is open over it', async () => {
     const view = render(React.createElement(Dialog, { open: true }, React.createElement(DialogContent, { 'aria-describedby': undefined }, React.createElement(DialogTitle, null, 'Over the page'))));
+    // Words left highlighted in a region are where a paste is sent, whatever holds the focus.
+    const words = inRegion('space');
     expect(regionOwnsKeyboard(document.body, 'space')).toBe(false);
+    expect(regionOwnsKeyboard(words, 'space')).toBe(false);
     view.unmount();
     expect(regionOwnsKeyboard(document.body, 'space')).toBe(true);
+    expect(regionOwnsKeyboard(words, 'space')).toBe(true);
   });
 
   it('is false for a target that is not an Element', () => {

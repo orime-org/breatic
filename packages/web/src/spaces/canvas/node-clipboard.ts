@@ -266,15 +266,16 @@ export function parseClipboard(text: string): ClipboardPayload | null {
  * The canvas takes a paste while the space holds the keyboard. Its own nodes
  * it also takes after a click in another region: copying a picture in the
  * agent column leaves the keyboard there, and canvas nodes have nowhere else
- * to go. A paste inside an open overlay stays the overlay's.
+ * to go. A paste inside an open overlay stays the overlay's, and under a modal the
+ * canvas takes none.
  * @param target - The paste event's target.
  * @param text - The clipboard's plain text.
  * @returns Whether the canvas handles this paste.
  */
 export function canvasTakesPaste(target: EventTarget | null, text: string): boolean {
   if (regionOwnsKeyboard(target, 'space')) return true;
-  if (!text.startsWith(CLIPBOARD_MARKER) || !(target instanceof Element)) return false;
-  return (target === document.body && !modalOpen()) || regionOf(target) !== null;
+  if (!text.startsWith(CLIPBOARD_MARKER) || !(target instanceof Element) || modalOpen()) return false;
+  return target === document.body || regionOf(target) !== null;
 }
 
 /**
