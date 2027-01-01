@@ -64,7 +64,7 @@ function refuseConflicts(conflicts: readonly EditConflict[]): void {
  * @param hand - The hand it is for.
  * @returns It, or undefined when it cannot be read, as a panel has it before it arrives.
  */
-function keyPlanOf(hand: AgentHand): Promise<KeyPlan | undefined> {
+export function keyPlanOf(hand: AgentHand): Promise<KeyPlan | undefined> {
   const { projectId, queryClient } = hand;
   return queryClient.fetchQuery({ queryKey: keyPlanKey(projectId), queryFn: () => byokApi.keyPlan(projectId) }).catch(() => undefined);
 }
