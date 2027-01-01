@@ -19,7 +19,7 @@ export interface StepPlaces {
   fields: Map<string, string | undefined>;
   /** The blocks and tables of a document's body. */
   boxes: LeftBox[];
-  /** The nodes and edges it made. */
+  /** The nodes, edges and objects it made. */
   made: Set<string>;
 }
 
@@ -66,17 +66,20 @@ function read(doc: Y.Doc, field: string): string | undefined {
   const one: unknown = doc.getMap(root).get(id);
   if (one === undefined) return undefined;
   const held = keys.reduce<unknown>((within, key) => (within instanceof Y.Map ? within.get(key) : undefined), one);
+  // All of an object in a 3D scene but where it stands, a pose or a look somebody gave it since included.
+  if (held instanceof Y.Map && root === 'objects') return JSON.stringify([...held].filter(([key]) => !placesNode([root, id, key])).sort());
   if (held instanceof Y.Map) return 'a map';
   return JSON.stringify(held instanceof Y.AbstractType ? held.toJSON() : held) ?? 'nothing';
 }
 
 /**
- * Whether a field says where a node is, or how large it is.
+ * Whether a field says where a node or an object of a 3D scene is, or how large it is.
  * @param path - The path.
  * @returns True when it does.
  */
 function placesNode(path: string[]): boolean {
-  const [, , field, key] = path;
+  const [root, , field, key] = path;
+  if (root === 'objects') return field === 'position' || field === 'rotation' || field === 'scale';
   return field === 'data' ? key === 'width' || key === 'height' : field !== undefined;
 }
 
@@ -100,7 +103,7 @@ export function placesOf(doc: Y.Doc, step: UndoStep): StepPlaces {
       const path = pathTo(doc, item);
       if (path.length === 0) continue;
       paths.push(path);
-      if (changed === step.insertions && path.length === 2) made.add(path[1]!);
+      if (changed === step.insertions && path.length === 2 && path[0] !== 'scene') made.add(path[1]!);
     }
   }
   return {

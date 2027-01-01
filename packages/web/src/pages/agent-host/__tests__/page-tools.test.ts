@@ -32,7 +32,8 @@ import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { asAgentStep } from '@web/pages/agent-host/agent-steps';
-import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
+import type { PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { callAgentTool, PAGE_LENT_TOOLS } from '@web/pages/agent-host/page-tools';
 import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
@@ -676,9 +677,9 @@ describe('the other tools of the page', () => {
   });
 
   it('says what is wrong with arguments that do not fit, and describes each tool by its schema', async () => {
-    expect(await call(agent(), 'create_space', { type: '3d', name: 'x' })).toEqual({ text: expect.stringContaining('do not fit') as string, error: true });
+    expect(await call(agent(), 'create_space', { type: 'timeline', name: 'x' })).toEqual({ text: expect.stringContaining('do not fit') as string, error: true });
     expect(PAGE_LENT_TOOLS.map((tool) => [tool.name, (tool.inputSchema as { type?: string }).type])).toEqual(
-      ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'undo_last_step'].map((name) => [name, 'object']));
+      ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'read_scene', 'edit_scene', 'undo_last_step'].map((name) => [name, 'object']));
   });
 });
 

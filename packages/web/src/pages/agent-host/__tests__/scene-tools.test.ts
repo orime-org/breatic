@@ -1,0 +1,326 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * What a local Agent reads and changes in a 3D Space (inner#2488, acceptance
+ * 1, 2, 4, 5, 6, 7, 9 and 10), through the tools its program calls.
+ */
+
+import { readFileSync } from 'node:fs';
+
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fc from 'fast-check';
+import * as Y from 'yjs';
+import { newId, SCENE_FORMAT_VERSION, type SceneObject } from '@breatic/shared';
+
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
+  const actual = (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal<typeof import('@web/data/yjs/collab-socket')>());
+  const { getDoc } = await import('@web/data/yjs/manager');
+  return { ...actual, readDocConnection: (name: string) => ({ document: getDoc(name), provider: null, writeAccess: 'granted', hasEverSynced: true }) };
+});
+
+// jsdom never decodes the format probe images.
+vi.mock('@web/spaces/three-d/model-texture-format', () => ({ detectTextureFormatSupport: async () => ({ webp: true, avif: true }) }));
+
+import { canvasApi } from '@web/data/api/canvas';
+import * as sceneApi from '@web/data/api/scene';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+import { docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
+import { applySceneCommand, readSceneDocument, type SceneCommand } from '@web/data/yjs/scene-document';
+import type { PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { callAgentTool } from '@web/pages/agent-host/page-tools';
+import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
+import { IMPORT_LIMITS } from '@web/spaces/three-d/__tests__/scene-import-fixtures';
+import * as pictureSizes from '@web/spaces/three-d/look-picture-size';
+
+const PID = 'p1';
+const SCENE = '33333333-3333-4333-8333-333333333333';
+const CANVAS = '11111111-1111-4111-8111-111111111111';
+const NAME = docName.threeDSpace(PID, SCENE);
+const PEER = Symbol('peer');
+const CHAIR = { url: 'https://cdn.example/chair.glb', mimeType: 'model/gltf-binary' as const, sizeBytes: 2048 };
+const CONTROLS = {
+  import: { ...IMPORT_LIMITS, maxTextureBytes: 1_000_000, maxPictureHeaderBytes: 1000 },
+  director: { maxLights: 2 },
+};
+
+const openScene = vi.fn();
+const hold: SpaceHold = {
+  open: async (name, writes) => {
+    openScene(name, writes);
+    return { name, doc: getDoc(name), provider: fakeCollab.providerFor(name) as never };
+  },
+  saved: async () => undefined,
+  release: () => undefined,
+};
+
+/** An Agent that has done nothing yet. */
+function agent(over: Partial<PageToolDeps> = {}): PageToolDeps {
+  return {
+    conversationId: newId(), runId: 'r1', userId: 'u-9', projectId: PID, hold, url: 'ws://collab', limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 1000 },
+    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    api: { callTool: vi.fn() }, host: { fillFileInput: vi.fn() }, ...over,
+  };
+}
+
+/** Call a tool as the program does. */
+function call(deps: PageToolDeps, name: string, input: object): ReturnType<typeof callAgentTool> {
+  return callAgentTool(deps, name, { space_id: SCENE, ...input }, new AbortController().signal);
+}
+
+/** Change the scene. */
+function edit(deps: PageToolDeps, ...changes: object[]): ReturnType<typeof callAgentTool> {
+  return call(deps, 'edit_scene', { changes });
+}
+
+/** Take back the Agent's last step. */
+function undo(deps: PageToolDeps): ReturnType<typeof callAgentTool> {
+  return callAgentTool(deps, 'undo_last_step', {}, new AbortController().signal);
+}
+
+/** The scene's objects by name. */
+function byName(): Record<string, SceneObject> {
+  return Object.fromEntries(readSceneDocument(getDoc(NAME)).objects.map((one) => [one.name, one]));
+}
+
+/** Do something in the scene as another member does. */
+function peer(command: SceneCommand): void {
+  const done = applySceneCommand(getDoc(NAME), command, PEER, true, NAME, { maxLights: 9 });
+  if (!done.ok) throw new Error(done.reason);
+}
+
+beforeEach(() => {
+  const spaces = getDoc(docName.projectMeta(PID)).getMap<Y.Map<unknown>>('spaces');
+  for (const [id, type, name] of [[SCENE, '3d', 'Cafe'], [CANVAS, 'canvas', 'Board']] as const) spaces.set(id, new Y.Map(Object.entries({ id, type, name })));
+  getDoc(NAME).getMap('scene').set('formatVersion', SCENE_FORMAT_VERSION);
+  vi.spyOn(sceneApi, 'getSceneControls').mockResolvedValue(CONTROLS as never);
+  vi.spyOn(sceneApi, 'listSpaceTasks').mockResolvedValue({ serverNow: '', tasks: [
+    { id: 't1', label: 'Chair', status: 'done', kind: 'generation', modelFile: CHAIR },
+    { id: 't2', label: 'Lamp', status: 'running', kind: 'import', modelFile: null },
+  ] } as never);
+  vi.spyOn(canvasApi, 'paste').mockImplementation(async ({ urls }) => ({ map: Object.fromEntries(urls.filter((url) => url.startsWith('https://cdn.example/')).map((url) => [url, url])), media: {} }));
+});
+
+afterEach(() => {
+  _resetForTests();
+  fakeCollab.reset();
+  vi.restoreAllMocks();
+  openScene.mockReset();
+});
+
+describe('edit_scene', () => {
+  it('builds a scene in one call, a later change naming what an earlier one added', async () => {
+    const answer = await edit(agent(),
+      { do: 'add', what: 'box', as: 'table', name: 'Table', position: [0, 0.4, 0], scale: [2, 0.8, 1] },
+      { do: 'add', what: 'figure', name: 'Waiter', position: [1, 0, 0], rotation: [0, 90, 0] },
+      { do: 'add', what: 'model', model: CHAIR.url, scale: 2 },
+      { do: 'duplicate', id: 'table', as: 'second' },
+      { do: 'set', id: 'second', name: 'Small table', position: [3, 0.4, 0], scale: 0.5 },
+      { do: 'ambient', color: '#FFEEDD', intensity: 1 },
+    );
+    expect(answer.error).toBeUndefined();
+    const made = byName();
+    expect(Object.keys(made).sort()).toEqual(['Chair', 'Small table', 'Table', 'Waiter']);
+    expect(made.Table).toMatchObject({ model: { kind: 'builtin', id: 'box' }, position: [0, 0.4, 0], scale: [2, 0.8, 1] });
+    expect(made.Waiter!.rotation[1]).toBeCloseTo(Math.SQRT1_2);
+    expect(made.Chair).toMatchObject({ model: { kind: 'asset', ...CHAIR }, position: [0, 0, 0], scale: [2, 2, 2] });
+    expect(made['Small table']).toMatchObject({ position: [3, 0.4, 0], scale: [0.5, 0.5, 0.5] });
+    expect(readSceneDocument(getDoc(NAME)).environment).toEqual({ ambientColor: '#ffeedd', ambientIntensity: 1 });
+    expect(answer.text).toContain(`"table":"${made.Table!.id}"`);
+    expect(answer.text).toContain(made.Waiter!.id);
+    expect(answer.shown).toEqual({ landed: { spaceId: SCENE } });
+  });
+
+  it('sets cameras and lights, aiming them at a point', async () => {
+    await edit(agent(),
+      { do: 'add', what: 'camera', as: 'cam', position: [0, 1, 5], lookAt: [0, 1, 0], focalLength: 50, frame: '9:16' },
+      { do: 'add', what: 'spot_light', name: 'Key', position: [0, 4, 0], lookAt: [0, 0, 4], intensity: 80, angle: 40, color: '#ffcc00', castShadow: false },
+      { do: 'set', id: 'cam', name: 'Front', position: [5, 1, 0], lookAt: [0, 1, 0] },
+    );
+    const { Front, Key } = byName();
+    expect(Front).toMatchObject({ model: { kind: 'camera' }, number: 1, focalLength: 50, frame: '9:16', position: [5, 1, 0] });
+    // A camera faces -Z at rest; looking along -X is a quarter turn about Y.
+    expect(Front!.rotation.map((value) => Math.round(value * 1000) / 1000)).toEqual([0, 0.707, 0, 0.707]);
+    expect(Key).toMatchObject({ model: { kind: 'light', type: 'spot' }, number: 1, intensity: 80, angle: 40, color: '#ffcc00', castShadow: false });
+  });
+
+  it('poses a figure by a preset and single joints in degrees, as it is read back', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(readFileSync('src/spaces/three-d/viewport/assets/figure.glb'))));
+    await edit(agent(),
+      { do: 'add', what: 'figure', as: 'f', name: 'F' },
+      { do: 'pose', id: 'f', preset: 'sit', joints: { 'h:head': [0, 30, 0] } },
+    );
+    const { id, pose } = byName().F!;
+    expect(pose?.['h:leftUpperLeg']).toEqual(expect.any(Array));
+    expect(pose?.['h:head']?.[1]).toBeCloseTo(Math.sin(Math.PI / 12));
+    const { objects: [read] } = JSON.parse((await call(agent(), 'read_scene', { object_ids: [id] })).text) as { objects: { pose: object; joints: string[]; box: { max: number[] } }[] };
+    expect(read!.pose).toMatchObject({ 'h:head': [0, 30, 0] });
+    expect(read!.joints).toContain('h:leftHand');
+    expect(read!.box.max[1]).toBeLessThan(1.5);
+    expect(await edit(agent(), { do: 'pose', id, joints: { tail: [0, 0, 0] } })).toMatchObject({ error: true, text: expect.stringContaining('h:leftHand') as string });
+    await edit(agent(), { do: 'pose', id, reset: true });
+    expect(byName().F!.pose).toBeUndefined();
+  });
+
+  it('changes how a part looks and puts back what the model has', async () => {
+    vi.spyOn(pictureSizes, 'pageLookPictureSizes').mockReturnValue({ size: async () => ({ width: 10, height: 10, type: 'png' }) } as never);
+    await edit(agent(),
+      { do: 'add', what: 'box', as: 'b', name: 'B' },
+      { do: 'look', id: 'b', part: '0', color: '#ff0000', roughness: 0.2, map: 'https://cdn.example/wood.png' },
+    );
+    expect(byName().B!.look).toEqual({ 0: { color: '#ff0000', roughness: 0.2, map: 'https://cdn.example/wood.png' } });
+    expect(canvasApi.paste).toHaveBeenCalledWith({ project_id: PID, urls: ['https://cdn.example/wood.png'], pairs: [], history: [] });
+    await edit(agent(), { do: 'look', id: byName().B!.id, part: '0', color: null, map: null });
+    expect(byName().B!.look).toEqual({ 0: { roughness: 0.2 } });
+    await edit(agent(), { do: 'reset_look', id: byName().B!.id });
+    expect(byName().B!.look).toBeUndefined();
+  });
+
+  it.each([
+    ['a part the model does not have', { do: 'look', id: 'b', part: '7', color: '#ff0000' }, 'no part 7'],
+    ['a picture that is not in Breatic', { do: 'look', id: 'b', part: '0', map: 'https://elsewhere.example/a.png' }, 'upload_file'],
+    ['a pose on something without joints', { do: 'pose', id: 'b', preset: 'sit' }, 'no joints'],
+    ['a model that is not among this Space\'s', { do: 'add', what: 'model', model: 'https://cdn.example/other.glb' }, 'import_model'],
+    ['an object that is not there', { do: 'delete', ids: ['nobody'] }, 'nobody'],
+    ['a value its kind does not have', { do: 'set', id: 'b', focalLength: 50 }, 'camera'],
+    ['aiming what has no aim', { do: 'set', id: 'b', lookAt: [0, 0, 0] }, 'lookAt'],
+    ['a name given twice', { do: 'add', what: 'box', as: 'b' }, '"b"'],
+  ])('changes nothing for %s, and says which change and why', async (_what, change, why) => {
+    const before = Y.encodeStateAsUpdate(getDoc(NAME));
+    const answer = await edit(agent(), { do: 'add', what: 'box', as: 'b' }, change);
+    expect(answer).toEqual({ text: expect.stringContaining('Nothing was changed: change 2') as string, error: true });
+    expect(answer.text).toContain(why);
+    expect(Y.encodeStateAsUpdate(getDoc(NAME))).toEqual(before);
+  });
+
+  it('refuses a picture over the object\'s texture budget', async () => {
+    vi.spyOn(pictureSizes, 'pageLookPictureSizes').mockReturnValue({ size: async () => ({ width: 4000, height: 4000, type: 'png' }) } as never);
+    const answer = await edit(agent(), { do: 'add', what: 'box', as: 'b' }, { do: 'look', id: 'b', part: '0', map: 'https://cdn.example/huge.png' });
+    expect(answer).toMatchObject({ error: true, text: expect.stringContaining('too large') as string });
+    expect(byName()).toEqual({});
+  });
+
+  it('leaves a locked object alone, and takes no more lights than the scene holds', async () => {
+    await edit(agent(), { do: 'add', what: 'box', name: 'B' });
+    const { id } = byName().B!;
+    peer({ type: 'lock', ids: [id], locked: true });
+    expect(await edit(agent(), { do: 'set', id, name: 'C' })).toMatchObject({ error: true, text: expect.stringContaining('locked') as string });
+    const light = { do: 'add', what: 'point_light' };
+    expect(await edit(agent(), light, light, light)).toMatchObject({ error: true, text: expect.stringContaining('2 lights') as string });
+  });
+
+  it('is refused on a Space that is not 3D, naming the ones that are, and where the user may only view', async () => {
+    expect(await call(agent(), 'edit_scene', { space_id: CANVAS, changes: [{ do: 'add', what: 'box' }] })).toEqual({ text: expect.stringContaining(SCENE) as string, error: true });
+    const viewer = agent({ hold: { ...hold, open: async (name, writes = true) => {
+      if (writes) throw new ToolRefusal('The user may only view this Project now, so nothing in it can be changed.');
+      return hold.open(name, writes);
+    } } });
+    expect(await edit(viewer, { do: 'add', what: 'box' })).toEqual({ text: expect.stringContaining('only view') as string, error: true });
+    expect((await call(viewer, 'read_scene', {})).error).toBeUndefined();
+  });
+});
+
+describe('read_scene', () => {
+  it('gives every object, the light around them and the models at hand', async () => {
+    await edit(agent(),
+      { do: 'add', what: 'figure', name: 'Waiter', rotation: [0, 30, 0] },
+      { do: 'add', what: 'spot_light', name: 'Key', position: [0, 3, 0], lookAt: [0, 0, 0], angle: 20 },
+    );
+    const { Waiter } = byName();
+    peer({ type: 'lock', ids: [Waiter!.id], locked: true });
+    const read = JSON.parse((await call(agent(), 'read_scene', {})).text) as { objects: object[] };
+    expect(read).toMatchObject({
+      objects: [
+        { id: Waiter!.id, name: 'Waiter', what: 'figure', position: [0, 0, 0], rotation: [0, 30, 0], scale: [1, 1, 1], locked: true },
+        { name: 'Key', what: 'spot_light', angle: 20, castShadow: true },
+      ],
+      ambient: { color: '#ffffff', intensity: 2.7 },
+      models: [{ name: 'Chair', state: 'done', model: CHAIR.url }, { name: 'Lamp', state: 'running' }],
+    });
+    expect(read.objects[1]).not.toHaveProperty('scale');
+  });
+
+  it('gives an object asked for by id its size where it stands and its parts', async () => {
+    await edit(agent(), { do: 'add', what: 'box', name: 'B', position: [1, 1, 0], scale: [2, 2, 2] }, { do: 'add', what: 'box', name: 'Other' });
+    const { id } = byName().B!;
+    const read = JSON.parse((await call(agent(), 'read_scene', { object_ids: [id] })).text) as object;
+    expect(read).toMatchObject({ objects: [{ id, box: { min: [0, 1, -1], max: [2, 3, 1] }, parts: [{ part: '0' }], joints: [] }] });
+    expect((read as { objects: object[] }).objects).toHaveLength(1);
+    expect(await call(agent(), 'read_scene', { object_ids: ['gone'] })).toMatchObject({ error: true, text: expect.stringContaining('gone') as string });
+  });
+
+  it('keeps every object of a scene too long to give whole, by name', async () => {
+    await edit(agent(), ...Array.from({ length: 20 }, (_, n) => ({ do: 'add', what: 'box', name: `Box ${n}` })));
+    const { text } = await call(agent({ limits: { spaceReadMaxChars: 2000, spaceReadTimeoutMs: 1000 } }), 'read_scene', {});
+    const read = JSON.parse(text) as { objects: object[]; note: string };
+    expect(read.objects).toHaveLength(20);
+    expect(read.objects[0]).toEqual({ id: expect.any(String) as string, name: 'Box 0', what: 'box' });
+    expect(read.note).toContain('object_ids');
+  });
+});
+
+describe('undo_last_step in a 3D Space', () => {
+  it('takes back one call whole, and no other member\'s or Agent\'s change', async () => {
+    const [one, other] = [agent(), agent()];
+    await edit(one, { do: 'add', what: 'box', as: 'a', name: 'A' }, { do: 'add', what: 'box', name: 'B' }, { do: 'ambient', intensity: 5 });
+    await edit(other, { do: 'add', what: 'box', name: 'C' });
+    // Where it stands is the other member's to choose, and it goes all the same.
+    peer({ type: 'patch', patches: [{ id: byName().A!.id, position: [9, 9, 9], scale: [2, 2, 2] }] });
+    expect(await undo(one)).toMatchObject({ shown: { landed: { spaceId: SCENE } } });
+    expect(Object.keys(byName())).toEqual(['C']);
+    expect(readSceneDocument(getDoc(NAME)).environment.ambientIntensity).toBe(2.7);
+  });
+
+  it.each<[string,(id: string) => SceneCommand]>([
+    ['renamed', (id) => ({ type: 'patch', patches: [{ id, name: 'Mine' }] })],
+    ['posed', (id) => ({ type: 'pose', id, set: { 'h:head': [1, 0, 0, 0] }, replace: false })],
+    ['recoloured', (id) => ({ type: 'look', id, part: '0', set: { color: '#112233' } })],
+    ['locked', (id) => ({ type: 'lock', ids: [id], locked: true })],
+  ])('leaves an object of its own that somebody has %s since, and says which', async (_what, command) => {
+    const one = agent();
+    await edit(one, { do: 'add', what: 'figure', name: 'A' });
+    const { id } = byName().A!;
+    peer(command(id));
+    expect(await undo(one)).toEqual({ text: expect.stringContaining(id) as string, error: true });
+    expect(readSceneDocument(getDoc(NAME)).objects).toHaveLength(1);
+  });
+
+  it.each<[string, object,(id: string) => SceneCommand]>([
+    ['moved', { do: 'set', position: [1, 0, 0] }, (id) => ({ type: 'patch', patches: [{ id, position: [2, 0, 0] }] })],
+    ['recoloured', { do: 'look', part: '0', color: '#ff0000' }, (id) => ({ type: 'look', id, part: '0', set: { color: '#00ff00' } })],
+  ])('leaves a change of its own to what somebody has %s since', async (_what, change, command) => {
+    const one = agent();
+    await edit(agent(), { do: 'add', what: 'box', name: 'A' });
+    const { id } = byName().A!;
+    await edit(one, { ...change, id });
+    peer(command(id));
+    const before = readSceneDocument(getDoc(NAME)).objects;
+    expect((await undo(one)).error).toBe(true);
+    expect(readSceneDocument(getDoc(NAME)).objects).toEqual(before);
+  });
+
+  it('brings any scene back to how it was before the call', async () => {
+    const change = fc.oneof(
+      fc.record({ do: fc.constant('add'), what: fc.constantFrom('box', 'figure', 'camera'), position: fc.tuple(fc.integer({ min: -9, max: 9 }), fc.constant(0), fc.constant(1)) }),
+      fc.record({ do: fc.constant('set'), id: fc.constant('seed'), position: fc.tuple(fc.constant(1), fc.integer({ min: -9, max: 9 }), fc.constant(1)), rotation: fc.tuple(fc.integer({ min: -180, max: 180 }), fc.constant(0), fc.constant(0)) }),
+      fc.record({ do: fc.constant('look'), id: fc.constant('seed'), part: fc.constant('0'), color: fc.constantFrom('#ff0000', null), opacity: fc.constantFrom(0.5, null) }),
+      fc.record({ do: fc.constant('duplicate'), id: fc.constant('seed') }),
+      fc.record({ do: fc.constant('ambient'), intensity: fc.integer({ min: 0, max: 10 }) }),
+    );
+    await fc.assert(fc.asyncProperty(fc.array(change, { minLength: 1, maxLength: 8 }), fc.boolean(), async (changes, drop) => {
+      await edit(agent(), { do: 'add', what: 'box', as: 's', name: newId() }, { do: 'look', id: 's', part: '0', color: '#123456' });
+      const seed = readSceneDocument(getDoc(NAME)).objects.at(-1)!;
+      const before = readSceneDocument(getDoc(NAME));
+      const one = agent();
+      const answer = await edit(one, ...changes.map((one) => ('id' in one ? { ...one, id: seed.id } : one)), ...(drop ? [{ do: 'delete', ids: [seed.id] }] : []));
+      expect(answer.error).toBeUndefined();
+      const after = readSceneDocument(getDoc(NAME));
+      const same = (a: unknown): string => JSON.stringify(a);
+      if (same(after) !== same(before)) expect((await undo(one)).error).toBeUndefined();
+      const sorted = (objects: readonly SceneObject[]): SceneObject[] => [...objects].sort((a, b) => a.id.localeCompare(b.id));
+      expect(sorted(readSceneDocument(getDoc(NAME)).objects)).toEqual(sorted(before.objects));
+      expect(readSceneDocument(getDoc(NAME)).environment).toEqual(before.environment);
+    }), { numRuns: 40 });
+  });
+});

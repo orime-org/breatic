@@ -12,8 +12,10 @@ import { parseDocName } from '@breatic/shared';
 import type * as Y from 'yjs';
 
 import { getCanvasUndoManager } from '@web/data/yjs/canvas-space';
+import { createDocScopedCache } from '@web/data/yjs/doc-scoped-cache';
 import { historyBeside } from '@web/data/yjs/history-beside';
 import { runHistoryStep } from '@web/data/yjs/history-step';
+import { createSceneHistory } from '@web/data/yjs/scene-document';
 import { ToolRefusal, type HeldDoc, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { changedSince, placesOf, type StepPlaces } from '@web/pages/agent-host/step-places';
 import { peekDocumentEditor } from '@web/spaces/document/document-editor-cache';
@@ -38,6 +40,23 @@ const lanes = new Map<string, Promise<unknown>>();
 const writing = new Map<string, string>();
 /** Each Agent's history, by the Space's own. */
 const histories = new WeakMap<Y.UndoManager, Map<string, Y.UndoManager>>();
+/** The origin of what local Agents write in 3D scenes, whose own history tracks one window's commands alone. */
+export const AGENT_SCENE_ORIGIN = Symbol('local Agent scene step');
+/** The history of every scene an Agent wrote, which each Agent's own goes beside. */
+const sceneHistories = createDocScopedCache((doc) => createSceneHistory(doc, AGENT_SCENE_ORIGIN), (history) => history.destroy());
+
+/**
+ * The undo history a Space has.
+ * @param held - Its document.
+ * @returns Its manager, or undefined for a text document no editor is open on.
+ */
+function spaceHistoryOf(held: HeldDoc): Y.UndoManager | undefined {
+  switch (parseDocName(held.name)?.kind) {
+    case 'canvas': return getCanvasUndoManager(held.doc, held.name);
+    case '3d': return sceneHistories.get(held.doc, held.name);
+    default: return peekDocumentEditor(held.name, held.doc)?.undoManager;
+  }
+}
 
 /**
  * An Agent's undo history of a document.
@@ -46,7 +65,7 @@ const histories = new WeakMap<Y.UndoManager, Map<string, Y.UndoManager>>();
  * @returns Its manager, or undefined for a text document no editor is open on.
  */
 function historyOf(held: HeldDoc, conversationId: string): Y.UndoManager | undefined {
-  const spaces = parseDocName(held.name)?.kind === 'canvas' ? getCanvasUndoManager(held.doc, held.name) : peekDocumentEditor(held.name, held.doc)?.undoManager;
+  const spaces = spaceHistoryOf(held);
   if (spaces === undefined) return undefined;
   const known = histories.get(spaces) ?? new Map<string, Y.UndoManager>();
   histories.set(spaces, known);
@@ -114,7 +133,7 @@ export async function asAgentStep<T>(conversationId: string, held: HeldDoc, writ
 function lastStepOf(conversationId: string): AgentStep {
   const step = steps.findLast((one) => one.conversationId === conversationId && one.undone === undefined);
   if (step === undefined) {
-    throw new ToolRefusal('There is nothing of yours to undo. Only changes to nodes, edges and document text made since the client was opened can be undone.');
+    throw new ToolRefusal('There is nothing of yours to undo. Only changes to nodes, edges, document text and 3D scenes made since the client was opened can be undone.');
   }
   return step;
 }
