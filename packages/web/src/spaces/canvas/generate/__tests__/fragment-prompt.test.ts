@@ -14,6 +14,8 @@ import {
   mentionedSourceIds,
   serializePromptFragment,
 } from '@web/spaces/canvas/generate/fragment-prompt';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
+import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 
 /**
  * A mention chip as the editor writes one.
@@ -68,6 +70,32 @@ describe('a shot read off its fragment', () => {
 
   it('writes a chip with no token as nothing', () => {
     expect(serializePromptFragment(fragmentOf(['See ', chip('v9', 'video')]), pool, {})).toBe('See ');
+  });
+});
+
+describe('a prompt that mentions pose images (inner#1827)', () => {
+  const back = { ...freshScene(), figures: freshScene().figures.map((f) => ({ ...f, facing: 'back' as const })) };
+  const rows = [
+    { sourceNodeId: 'p1', sourceNodeType: 'image', pose: freshScene() },
+    { sourceNodeId: 'p2', sourceNodeType: 'image', pose: back },
+    { sourceNodeId: 'i1', sourceNodeType: 'image' },
+  ] as unknown as ReferenceRailItem[];
+  const tokens = { p1: '{{ref:images:1}}', p2: '{{ref:images:2}}', i1: '{{ref:images:3}}' };
+
+  it('opens with what each one means, once each, in the order they are first mentioned', () => {
+    const prompt = fragmentOf(['Like ', chip('p2', 'image'), ' and ', chip('p1', 'image')], [chip('p2', 'image'), ' in ', chip('i1', 'image')]);
+    expect(serializePromptFragment(prompt, rows, tokens)).toBe([
+      poseWords(back, '{{ref:images:2}}'),
+      poseWords(freshScene(), '{{ref:images:1}}'),
+      'Like {{ref:images:2}} and {{ref:images:1}}',
+      '{{ref:images:2}} in {{ref:images:3}}',
+    ].join('\n\n'));
+  });
+
+  it('says nothing of one the model has no way to name, or that no longer feeds the node', () => {
+    const prompt = fragmentOf(['Like ', chip('p1', 'image')]);
+    expect(serializePromptFragment(prompt, rows, {})).toBe('Like ');
+    expect(serializePromptFragment(prompt, [], tokens)).toBe('Like {{ref:images:1}}');
   });
 });
 

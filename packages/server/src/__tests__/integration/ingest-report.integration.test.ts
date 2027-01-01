@@ -1016,6 +1016,22 @@ describe("a finish this server drove — a completed upload", () => {
     expect(feed[0]!.n).toBe("1");
   });
 
+  it("hands the node a pose image's figures and keeps them on its history row (inner#1827)", async () => {
+    const seed = await seedEditor();
+    const nodeId = crypto.randomUUID();
+    const pose = { v: 1, w: 1024, h: 1024, figures: [{ id: 1, kind: "dog", facing: "right", preset: "stand", build: 1, size: 1, x: 0.5, y: 0.5, bones: { body: [0, 1], neck: [0, 1], head: [0, 1], tail: [0, 1], rF1: [0, 1], rF2: [0, 1], lF1: [0, 1], lF2: [0, 1], rH1: [0, 1], rH2: [0, 1], lH1: [0, 1], lH2: [0, 1] } }] };
+    const storageKey = await mintTicket(seed, { node_id: nodeId, pose });
+
+    await report(completed(storageKey));
+
+    const events = (await eventsFor(canvasSpaceDocName(seed.projectId, seed.spaceId))).filter((e) => e.nodeId === nodeId && e.result !== undefined);
+    expect(events).toHaveLength(1);
+    expect(events[0]!.result).toMatchObject({ pose });
+    const rows = await sql`SELECT metadata FROM node_history WHERE node_id = ${nodeId}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.metadata).toMatchObject({ filename: "shot.png", pose });
+  });
+
   // A20: a browser mini-tool's export lands as an upload, and its history row
   // names the tool so the panel can say what made it.
   it("names the mini-tool on the history row of an export it made", async () => {

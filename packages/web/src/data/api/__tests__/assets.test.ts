@@ -10,6 +10,7 @@ vi.mock('@web/data/api/request', () => ({
   apiPost: vi.fn(),
 }));
 
+import type { PoseScene } from '@breatic/shared';
 import { apiGet, apiPost } from '@web/data/api/request';
 import { assetsApi, type UploadConfig } from '@web/data/api/assets';
 
@@ -111,6 +112,13 @@ describe('assetsApi.requestUploadTicket', () => {
       filename: 'wood.png', content_type: 'image/png', project_id: 'p1', size: 10, client_hash: 'h',
       space_id: 's1', purpose: 'scene_look', object_id: 'o1', part: '3', start_map: null,
     });
+  });
+
+  it('sends the figures of a pose image with its node (inner#1827)', async () => {
+    vi.mocked(apiPost).mockResolvedValue({});
+    const pose: PoseScene = { v: 1, w: 1024, h: 1024, figures: [{ id: 1, kind: 'dog', facing: 'right', preset: 'stand', build: 1, size: 1, x: 0.5, y: 0.5, bones: { body: [0, 1], neck: [0, 1], head: [0, 1], tail: [0, 1], rF1: [0, 1], rF2: [0, 1], lF1: [0, 1], lF2: [0, 1], rH1: [0, 1], rH2: [0, 1], lH1: [0, 1], lH2: [0, 1] } }] };
+    await assetsApi.requestUploadTicket({ filename: 'pose.png', contentType: 'image/png', projectId: 'p1', size: 1, hash: 'a'.repeat(64), nodeId: 'n1', spaceId: 's1', pose });
+    expect(vi.mocked(apiPost).mock.calls[0]?.[1]).toMatchObject({ node_id: 'n1', pose });
   });
 
   it('hands back a dedup hit as it came', async () => {

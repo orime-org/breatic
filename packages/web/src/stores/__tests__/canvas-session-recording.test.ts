@@ -17,6 +17,7 @@ const CLIP = { url: 'https://cdn.example/a.mp4', nodeId: 'other' };
 const ENTRIES: Partial<Record<keyof CanvasSessionState, (s: CanvasSessionState) => void>> = {
   openGeneratePanel: (s) => s.openGeneratePanel('other', 'image'),
   openEmptyImagePanel: (s) => s.openEmptyImagePanel('other'),
+  openPosePanel: (s) => s.openPosePanel('other', { v: 1, w: 1024, h: 1024, figures: [] }),
   openHistoryPanel: (s) => s.openHistoryPanel('other'),
   openMiniTool: (s) => s.openMiniTool('other', 'image.crop', { sourceContent: 'a', params: {} }),
   openJoinPanel: (s) => s.openJoinPanel('video.join', [CLIP, { ...CLIP, nodeId: 'third' }]),

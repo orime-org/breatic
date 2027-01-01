@@ -31,7 +31,7 @@ import {
   type SpaceUploadTarget,
   type UploadLanding,
 } from "@breatic/domain";
-import { TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type NodeTaskAction } from "@breatic/shared";
+import { TRANSFER_KEY_DIR, TRANSFER_MEDIA_TYPE, type NodeTaskAction, type PoseScene } from "@breatic/shared";
 
 import * as assetUploadService from "@server/modules/asset/assetUpload.service.js";
 import { noteIngestSideEffects } from "@server/modules/asset/ingest-side-effects.js";
@@ -63,6 +63,8 @@ export interface TicketItem {
   object_id?: string | undefined;
   part?: string | undefined;
   start_map?: string | null | undefined;
+  /** The figures of a pose image, on a node's picture upload (inner#1827). */
+  pose?: PoseScene | undefined;
 }
 
 /**
@@ -350,6 +352,7 @@ async function prepareUpload(
           row: uploadRowOf(item),
           nodeId: item.node_id,
           spaceId: item.space_id,
+          pose: item.pose,
         });
       }
       let sceneTaskId: string | undefined;
@@ -435,6 +438,7 @@ async function prepareUpload(
         filename: item.filename,
         assetSource: item.purpose === "scene_model" || item.purpose === "scene_look" ? null : (item.purpose ?? null),
         sceneLook: sceneLookOf(item),
+        pose: item.pose ?? null,
         ...(landing !== null && { landing }),
       },
     },

@@ -82,6 +82,8 @@ import { addNode, readNodes, _resetCanvasUndoCacheForTests } from '@web/data/yjs
 import { CanvasSpace } from '@web/spaces/canvas/CanvasSpace';
 import { fillNodesFromFiles } from '@web/spaces/canvas/canvas-upload';
 import * as blankPng from '@web/spaces/canvas/empty-image/generate-blank-png';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
+import * as poseShapes from '@web/spaces/canvas/pose/pose-shapes';
 import { NodeTaskPanelContainer } from '@web/spaces/canvas/tasks/NodeTaskPanelContainer';
 import { getRetryUpload, resetRetryFilesForTests, stashRetryFile } from '@web/spaces/canvas/upload-retry-files';
 import { useUIStore } from '@web/stores';
@@ -167,7 +169,7 @@ async function settle(): Promise<void> {
   });
 }
 
-/** The four `fillUpload` entries (design 5.2 "server writes into an existing node"). */
+/** The `fillUpload` entries (design 5.2 "server writes into an existing node"). */
 const ENTRIES: ReadonlyArray<readonly [string, (picker: MockInstance, file: File) => void]> = [
   ['a double-click on an empty node', (picker, file) => {
     act(() => {
@@ -193,6 +195,12 @@ const ENTRIES: ReadonlyArray<readonly [string, (picker: MockInstance, file: File
       canvasSessions.of(SID).getState().openEmptyImagePanel('img1');
     });
     fireEvent.click(screen.getByTestId('empty-image-execute'));
+  }],
+  ['a pose image', () => {
+    act(() => {
+      canvasSessions.of(SID).getState().openPosePanel('img1', freshScene());
+    });
+    fireEvent.click(screen.getByTestId('pose-create'));
   }],
 ];
 
@@ -227,6 +235,7 @@ beforeEach(() => {
   });
   ticket = vi.spyOn(assetsApi, 'requestUploadTicket').mockReturnValue(new Promise(() => {}));
   picker = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
+  vi.spyOn(poseShapes, 'posePng').mockResolvedValue(new File(['x'], 'pose.png', { type: 'image/png' }));
   vi.spyOn(blankPng, 'generateBlankPng').mockResolvedValue(new File(['x'], 'blank.png', { type: 'image/png' }));
 });
 

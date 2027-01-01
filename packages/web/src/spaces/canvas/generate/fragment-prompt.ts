@@ -19,7 +19,7 @@ import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/re
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 import { SPEAKER_ATTR } from '@web/spaces/canvas/generate/dialogue-line';
 import { MENTION_OPTIONAL_ATTR, heldBackBy } from '@web/spaces/canvas/generate/optional-paragraph';
-import { chipWordsReader, MENTION_KIND_ATTR } from '@web/spaces/canvas/generate/reference-mention';
+import { chipWordsReader, MENTION_KIND_ATTR, withPoseWords } from '@web/spaces/canvas/generate/reference-mention';
 import type { MentionTokens } from '@web/spaces/canvas/generate/reference-urls';
 
 /** What the editor puts between two blocks of a prompt (`serializePromptText`'s default). */
@@ -93,8 +93,30 @@ function pieceText(
 }
 
 /**
+ * The words written in a prompt, its chips read as the model reads them; what
+ * a pose image means is not among them.
+ * @param fragment - The prompt.
+ * @param pool - The node's reference rows, for what a text chip says.
+ * @param tokens - Each media chip's words, by source id.
+ * @param blockSeparator - What goes between two blocks.
+ * @returns The text.
+ */
+export function promptFragmentWords(
+  fragment: Y.XmlFragment,
+  pool: ReadonlyArray<ReferenceRailItem>,
+  tokens: MentionTokens,
+  blockSeparator = BLOCK_SEPARATOR,
+): string {
+  const words = chipWordsReader(pool, tokens);
+  // Skipped before joining, so no block left out leaves a separator.
+  return sentBlocks(fragment, pool)
+    .map((block) => pieceText(block, words))
+    .join(blockSeparator);
+}
+
+/**
  * A prompt as the model reads it, the same text `serializePromptText` gives
- * for a mounted editor.
+ * for a mounted editor: its words after what each pose image it mentions means.
  * @param fragment - The prompt.
  * @param pool - The node's reference rows, for what a text chip says.
  * @param tokens - Each media chip's words, by source id.
@@ -107,11 +129,7 @@ export function serializePromptFragment(
   tokens: MentionTokens,
   blockSeparator = BLOCK_SEPARATOR,
 ): string {
-  const words = chipWordsReader(pool, tokens);
-  // Skipped before joining, so no block left out leaves a separator.
-  return sentBlocks(fragment, pool)
-    .map((block) => pieceText(block, words))
-    .join(blockSeparator);
+  return withPoseWords(promptFragmentWords(fragment, pool, tokens, blockSeparator), mentionedSourceIds(fragment, pool), pool, tokens);
 }
 
 /**

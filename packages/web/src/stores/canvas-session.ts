@@ -13,7 +13,7 @@
  * does the chrome outside it (the left menu reads the active Space's).
  */
 
-import { t, type NodeType } from '@breatic/shared';
+import { t, type NodeType, type PoseScene } from '@breatic/shared';
 import { castDraft } from 'immer';
 
 import { defaultParamsOf, miniToolById, type MiniToolSlotValue } from '@breatic/shared/mini-tools';
@@ -212,6 +212,7 @@ export interface CanvasSessionState {
     | 'generateVideo'
     | 'generateAudio'
     | 'resetEmpty'
+    | 'pose'
     | 'history'
     | 'tasks'
     | 'annotation'
@@ -220,6 +221,8 @@ export interface CanvasSessionState {
     | 'understand'
     | 'record'
     | null;
+  /** The figures being posed in the pose panel (inner#1827); null whenever another panel or none is open. */
+  pose: PoseDraft | null;
   /** The open mini-tool panel's draft; null whenever another panel or none is open. */
   miniTool: MiniToolDraft | null;
   /**
@@ -286,6 +289,14 @@ export interface CanvasSessionState {
   openGeneratePanel: (nodeId: string, type: NodeType) => void;
   /** Open the reset-empty-image panel for a node (replaces any open panel). */
   openEmptyImagePanel: (nodeId: string) => void;
+  /** Open the pose panel for a node on a scene (replaces any open panel); the panel already open there keeps its own. */
+  openPosePanel: (nodeId: string, scene: PoseScene) => void;
+  /** Take a change to the figures as one step, choosing another figure when given one. */
+  editPose: (scene: PoseScene, selectedId?: number | null) => void;
+  /** Choose a figure, or none. */
+  selectPoseFigure: (id: number | null) => void;
+  /** Take the last change to the figures back, or put it back; does nothing at either end. */
+  stepPose: (action: 'undo' | 'redo') => void;
   /**
    * Open the node-history panel for a node (#1619, replaces any open panel),
    * focused on one entry when a task row's View asks for it.
@@ -503,6 +514,17 @@ export function warnRecordingInUse(): void {
   toast.warning(t('canvas.record.using'));
 }
 
+/** The figures being posed, with an undo of their own (inner#1827); every step is a whole scene. */
+export interface PoseDraft {
+  scene: PoseScene;
+  /** What each change replaced, oldest first. */
+  steps: PoseScene[];
+  /** What was taken back, last first out. */
+  undone: PoseScene[];
+  /** The figure being adjusted, or null. */
+  selectedId: number | null;
+}
+
 /** One canvas's session store. */
 export type CanvasSessionStore = StoreApi<CanvasSessionState>;
 
@@ -533,6 +555,7 @@ function endPanel(s: CanvasSessionState): void {
   s.panelKind = null;
   s.taskPanelStatus = null;
   s.miniTool = null;
+  s.pose = null;
   s.historyFocus = null;
   // A Replace pick belongs to no panel, and may be for another node; the canvas ends it when its own node goes.
   if (s.pickSession?.purpose !== 'replaceContent') s.pickSession = null;
@@ -563,6 +586,7 @@ function openPanel(
   s.panelKind = kind;
   s.pickSession = null;
   if (kind !== 'miniTool') s.miniTool = null;
+  if (kind !== 'pose') s.pose = null;
   s.historyFocus = null;
 }
 
@@ -619,6 +643,7 @@ export function createCanvasSessionStore(): CanvasSessionStore {
       panelKind: null,
       panelSession: 0,
       miniTool: null,
+      pose: null,
       historyFocus: null,
       editingTextNode: null,
       fullscreenTextNode: null,
@@ -679,6 +704,34 @@ export function createCanvasSessionStore(): CanvasSessionStore {
         get().guardRecording(() => set((s) => openPanel(s, nodeId, kind)));
       },
       openEmptyImagePanel: (nodeId) => get().guardRecording(() => set((s) => openPanel(s, nodeId, 'resetEmpty'))),
+      openPosePanel: (nodeId, scene) =>
+        get().guardRecording(() => set((s) => {
+          const same = s.panelKind === 'pose' && s.panelHostId === nodeId;
+          openPanel(s, nodeId, 'pose');
+          if (!same) s.pose = { scene, steps: [], undone: [], selectedId: scene.figures.at(-1)?.id ?? null };
+        })),
+      editPose: (scene, selectedId) =>
+        set((s) => {
+          if (s.pose === null) return;
+          s.pose.steps.push(s.pose.scene);
+          s.pose.undone = [];
+          s.pose.scene = scene;
+          if (selectedId !== undefined) s.pose.selectedId = selectedId;
+        }),
+      selectPoseFigure: (id) =>
+        set((s) => {
+          if (s.pose !== null) s.pose.selectedId = id;
+        }),
+      stepPose: (action) =>
+        set((s) => {
+          const { pose } = s;
+          if (pose === null) return;
+          const [from, to] = action === 'undo' ? [pose.steps, pose.undone] : [pose.undone, pose.steps];
+          const scene = from.pop();
+          if (scene === undefined) return;
+          to.push(pose.scene);
+          pose.scene = scene;
+        }),
       openHistoryPanel: (nodeId, focus) =>
         get().guardRecording(() => set((s) => {
           openPanel(s, nodeId, 'history');
