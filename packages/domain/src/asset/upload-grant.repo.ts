@@ -21,7 +21,7 @@
 
 import { and, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, uploadGrants, type DbTx } from "@breatic/core";
-import type { StudioAssetEntity } from "@breatic/shared";
+import { poseSceneOf, type PoseScene, type StudioAssetEntity } from "@breatic/shared";
 
 /**
  * The uploads that never become an asset row: `"transfer"`, a request body
@@ -115,6 +115,8 @@ export interface UploadGrant {
   generationTaskId: string | null;
   /** The 3D object part a picture upload is for, and the picture it held at the start (inner#1693). */
   sceneLook: SceneLookTarget | null;
+  /** The figures of a pose image (inner#1827); null for every other upload. */
+  pose: PoseScene | null;
   /** Where the result lands once registered; null for an ordinary upload. */
   landing?: UploadLanding | null;
   createdAt: Date;
@@ -167,6 +169,7 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
     sceneLook: row.sceneObjectId !== null && row.scenePart !== null
       ? { objectId: row.sceneObjectId, part: row.scenePart, startMap: row.sceneStartMap }
       : null,
+    pose: poseSceneOf(row.pose) ?? null,
     // Only our own ticket code writes this column, with the shape above.
     landing: (row.landing ?? null) as UploadLanding | null,
     createdAt: row.createdAt,
@@ -198,6 +201,7 @@ function toEntity(row: typeof uploadGrants.$inferSelect): UploadGrant {
  * @param input.context.generationTaskId - The generation that produced these
  *   bytes, when one did.
  * @param input.context.sceneLook - The 3D object part a picture upload is for.
+ * @param input.context.pose - The figures of a pose image.
  * @param input.context.landing - Where the result lands once registered.
  * @param tx - Optional enclosing upload admission transaction.
  * @returns The persisted grant.
@@ -222,6 +226,7 @@ export async function issueGrant(input: {
     assetSource?: GrantAssetSource | null;
     generationTaskId?: string | null;
     sceneLook?: SceneLookTarget | null;
+    pose?: PoseScene | null;
     landing?: UploadLanding | null;
   };
 }, tx?: DbTx): Promise<UploadGrant> {
@@ -247,6 +252,7 @@ export async function issueGrant(input: {
       sceneObjectId: input.context.sceneLook?.objectId ?? null,
       scenePart: input.context.sceneLook?.part ?? null,
       sceneStartMap: input.context.sceneLook?.startMap ?? null,
+      pose: input.context.pose ?? null,
       landing: input.context.landing ?? null,
     })
     .returning();

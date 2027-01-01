@@ -14,7 +14,7 @@
 import { randomUUID } from "node:crypto";
 import { tasksQueue } from "@breatic/domain";
 import { admitGeneration } from "@breatic/domain";
-import { ConflictError, currentConsent, defaultJobOpts, logger, validate } from "@breatic/core";
+import { ConflictError, currentConsent, defaultJobOpts, GenerationPausedError, logger, validate } from "@breatic/core";
 import { Hono } from "hono";
 import { acceptMiniToolExecution, quoteMiniToolExecution } from "@breatic/domain";
 import { miniToolById, miniToolPlannedRequestSchema, miniToolSubmissionSchema, outputTemplateOf } from "@breatic/shared/mini-tools";
@@ -80,6 +80,8 @@ miniTools.post(
         (taskId, credits, tx) => reserveForRunIn(tx, body.project_id, user.id, taskId, credits), c.get("accountIdentity").accessVersion);
       return c.json({ data: { task_id: record.taskId, status: record.status } }, 201);
     } catch (thrown) {
+      // A paused deployment's refusal is intended and answered as it is (inner#2522).
+      if (thrown instanceof GenerationPausedError) throw thrown;
       const err = await explainHoldRefusal(thrown);
       logger.error({ err, ctx: { userId: user.id, projectId: body.project_id, spaceId: body.space_id, runId: body.run_id, tool: body.tool } },
         err instanceof ConflictError ? "mini_tool_planned_identity_conflict" : "mini_tool_planned_admission_failed");

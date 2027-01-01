@@ -51,9 +51,11 @@ import {
   getLocale,
   isMediaAnnotationNodeType,
   newId,
+  poseSceneOf,
   type CanvasProposal,
   type ModelCatalog,
   type NodeType,
+  type PoseScene,
 } from '@breatic/shared';
 import {
   FRAME_NAME_PREFIX,
@@ -192,7 +194,7 @@ import {
   type UploadFailure,
 } from '@web/data/upload/media-upload';
 import { hashFile } from '@web/data/upload/hash';
-import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
+import type { MiniToolUploadTag, NodeUploadTag } from '@web/data/upload/ingest-upload';
 import {
   getRetryUpload,
 } from '@web/spaces/canvas/upload-retry-files';
@@ -367,6 +369,9 @@ import {
   type HistoryModality,
 } from '@web/spaces/canvas/history/NodeHistoryRow';
 import { resolveRestore } from '@web/spaces/canvas/history/restore-node-content';
+import { PosePanelContainer } from '@web/spaces/canvas/pose/PosePanelContainer';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
+import { posePng } from '@web/spaces/canvas/pose/pose-shapes';
 import type { EmptyImageExecuteOpts } from '@web/spaces/canvas/empty-image/EmptyImagePanel';
 import { generateBlankPng } from '@web/spaces/canvas/empty-image/generate-blank-png';
 import { EdgeContextMenu } from '@web/spaces/canvas/EdgeContextMenu';
@@ -739,6 +744,9 @@ function CanvasSpaceInner({
   const snapToGrid = useCanvasStore((s) => s.snapToGrid);
   const openGeneratePanel = useCanvasSession((s) => s.openGeneratePanel);
   const openEmptyImagePanel = useCanvasSession((s) => s.openEmptyImagePanel);
+  const closePanelOn = useCanvasSession((s) => s.closePanelOn);
+  const openPosePanel = useCanvasSession((s) => s.openPosePanel);
+  const poseDraft = useCanvasSession((s) => s.pose);
   const openHistoryPanel = useCanvasSession((s) => s.openHistoryPanel);
   const closeActivePanel = useCanvasSession((s) => s.closeActivePanel);
   const forceClosePanel = useCanvasSession((s) => s.forceClosePanel);
@@ -1124,16 +1132,16 @@ function CanvasSpaceInner({
   const setHistoryAvailability = useCanvasStore(
     (s) => s.setHistoryAvailability,
   );
-  // While a drawing tool is open the buttons act on the drawing (inner#1302 §6.3); a held recording stops both (inner#1697 §6).
+  // While a drawing tool or the pose panel is open the buttons act on what it holds (inner#1302 §6.3, inner#1827); a held recording stops both (inner#1697 §6).
   React.useEffect(() => {
     const shown = historyAvailability(
-      miniToolDraft?.drawing ?? null,
+      miniToolDraft?.drawing ?? poseDraft,
       recordingHeld || (miniToolDraft?.drawing != null && miniToolDraft.exporting),
       canUndo,
       canRedo,
     );
     setHistoryAvailability(shown.canUndo, shown.canRedo);
-  }, [canUndo, canRedo, setHistoryAvailability, miniToolDraft, recordingHeld]);
+  }, [canUndo, canRedo, setHistoryAvailability, miniToolDraft, poseDraft, recordingHeld]);
 
   const pendingHistoryCommand = useCanvasStore((s) => s.pendingHistoryCommand);
   const consumeHistoryCommand = useCanvasStore(
@@ -1154,14 +1162,15 @@ function CanvasSpaceInner({
 
   // Keyboard undo / redo — double-platform (Cmd on mac, Ctrl on windows; see
   // matchHistoryShortcut) — and, while a drawing tool is open, [ and ] for the
-  // brush size; undo / redo then act on the drawing (routeHistoryCommand).
+  // brush size; undo / redo then act on the drawing, and on the figures while
+  // the pose panel is open (routeHistoryCommand).
   // Gated like the clipboard handlers: no-op while a field / node body is
   // being edited (let the input's native undo win) or the user is read-only (viewer, commenter).
   React.useEffect(() => {
     /**
      * Document keydown handler: [ and ] step the brush size while a drawing
-     * tool is open; undo / redo act on the drawing then, on the canvas history
-     * otherwise.
+     * tool is open; undo / redo act on the drawing then, on the figures while
+     * the pose panel is open, on the canvas history otherwise.
      * @param event - The keyboard event.
      */
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -4229,7 +4238,7 @@ function CanvasSpaceInner({
       nodeId: string,
       file: File,
       modality: UploadNodeSpec['nodeType'],
-      tag?: MiniToolUploadTag,
+      tag?: NodeUploadTag,
       continuing?: string,
     ): Promise<void> | undefined =>
       startUploadIntoNode({ projectId, spaceId, nodeId }, file, {
@@ -4302,6 +4311,31 @@ function CanvasSpaceInner({
     const nodeId = nodeMenu.nodeId;
     openOn(nodeId, () => openEmptyImagePanel(nodeId));
   }, [nodeMenu.nodeId, openEmptyImagePanel, openOn]);
+  // Node menu "pose image" (inner#1827): opens on the figures the node's picture was made from, or on the default
+  // one. Gate-free like the reset above; Create reads the lock.
+  const poseFromMenu = React.useCallback((): void => {
+    const nodeId = nodeMenu.nodeId;
+    const scene = poseSceneOf(nodeDataMap(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId)?.get('pose')) ?? freshScene();
+    openOn(nodeId, () => openPosePanel(nodeId, scene));
+  }, [nodeMenu.nodeId, openPosePanel, openOn, projectId, spaceId]);
+  // The pose panel's Create: the picture goes up like any upload and carries its figures. Whatever stops it leaves the
+  // panel open, so the poses set up in it are not lost.
+  const createPoseImage = React.useCallback(
+    async (nodeId: string, scene: PoseScene): Promise<void> => {
+      const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
+      if (gateBlock) {
+        warnNodeGate(t(gateBlock.toastKey));
+        return;
+      }
+      try {
+        const file = await posePng(scene);
+        if (fillUpload(nodeId, file, 'image', { pose: scene }) !== undefined) closePanelOn(nodeId, 'pose');
+      } catch {
+        toast.error(t('canvas.emptyImage.generateFailed'));
+      }
+    },
+    [projectId, spaceId, t, closePanelOn, fillUpload],
+  );
   // Restore a past result onto the node (#1619): gate 2 (execute, fresh Yjs) +
   // a media-aware, lease-safe write-back that records NO new history row
   // (restore re-points to an existing result). A successful restore CLOSES the
@@ -5681,6 +5715,7 @@ function CanvasSpaceInner({
                 nodes={nodes}
                 onReset={resetNodeToEmptyImage}
               />
+              <PosePanelContainer nodes={nodes} onCreate={createPoseImage} />
               {/* Node-history panel: shares the host + lifecycle with Generate /
               reset (panelHostId + panelKind), mutually exclusive, floats below
               its node via NodeToolbar. */}
@@ -5840,6 +5875,9 @@ function CanvasSpaceInner({
                 ? resetImageFromMenu
                 : undefined;
             })()}
+            onPose={
+              !readOnly && nodes.some((n) => n.id === nodeMenu.nodeId && n.type === 'image') ? poseFromMenu : undefined
+            }
             onOpenHistory={menuHasHistory ? openHistoryFromMenu : undefined}
             // Replace takes its old content back from the history, so it is
             // offered on exactly the nodes History is (inner#2329 design 7.4).

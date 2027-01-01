@@ -132,6 +132,9 @@ afterAll(async () => {
 
 let seq = 0;
 
+/** The figures of a pose image. */
+const POSE = { v: 1, w: 1024, h: 1024, figures: [{ id: 1, kind: "dog", facing: "right", preset: "stand", build: 1, size: 1, x: 0.5, y: 0.5, bones: { body: [0, 1], neck: [0, 1], head: [0, 1], tail: [0, 1], rF1: [0, 1], rF2: [0, 1], lF1: [0, 1], lF2: [0, 1], rH1: [0, 1], rH2: [0, 1], lH1: [0, 1], lH2: [0, 1] } }] };
+
 /** A fresh user, their personal studio, a project in it, and a session. */
 async function seedEditor(): Promise<{
   userId: string;
@@ -862,6 +865,33 @@ describe("POST /assets/upload-ticket", () => {
     );
 
     expect(await eventsFor(canvasSpaceDocName(projectId, spaceId))).toEqual([]);
+  });
+
+  it("hands the node a pose image's figures on a dedup hit, and keeps them on its history row (inner#1827)", async () => {
+    const { projectId, cookie, studioId, userId } = await seedEditor();
+    const hash = crypto.randomBytes(32).toString("hex");
+    await registerAsset(studioId, userId, hash, 4096);
+    const nodeId = crypto.randomUUID();
+    const spaceId = crypto.randomUUID();
+    await requestTicket(cookie, body({ project_id: projectId, filename: "pose.png", content_type: "image/png", client_hash: hash, size: 4096, node_id: nodeId, space_id: spaceId, pose: POSE }));
+
+    const events = (await eventsFor(canvasSpaceDocName(projectId, spaceId))).filter((e) => e.nodeId === nodeId);
+    expect(events[0]!.result).toMatchObject({ pose: POSE });
+    const rows = await sql`SELECT metadata FROM node_history WHERE node_id = ${nodeId}`;
+    expect(rows[0]!.metadata).toMatchObject({ filename: "pose.png", pose: POSE });
+  });
+
+  it.each([
+    ["on no node", { node_id: undefined }],
+    ["with a video", { filename: "a.mp4", content_type: "video/mp4" }],
+    ["for a project cover", { node_id: undefined, space_id: undefined, purpose: "project_cover" }],
+    ["that is no pose", { pose: { ...POSE, figures: [] } }],
+  ])("refuses a pose %s, minting nothing (inner#1827)", async (_name, over) => {
+    const { projectId, cookie, userId } = await seedEditor();
+    const res = await requestTicket(cookie, body({ project_id: projectId, filename: "pose.png", content_type: "image/png", size: 4096, node_id: crypto.randomUUID(), space_id: crypto.randomUUID(), pose: POSE, ...over }));
+    expect(res.status).toBe(422);
+    const grants = await sql`SELECT id FROM upload_grants WHERE user_id = ${userId}`;
+    expect(grants).toHaveLength(0);
   });
 
   // `source` decides how the ledger files what is stored, and the only value

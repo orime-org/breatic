@@ -109,6 +109,9 @@ export function applyNodeTaskCounts(
         // The draft the shown result is, for the node's badge and its final strip; none when it is no draft (inner#2410).
         if (result.draft === undefined) data.delete("draft");
         else data.set("draft", structuredClone(result.draft));
+        // The figures of a pose image, for its panel and the words sent with it; none for any other picture (inner#1827).
+        if (result.pose === undefined) data.delete("pose");
+        else data.set("pose", structuredClone(result.pose));
       }
       // The original numeric watermark advances only when media actually lands.
       data.set(TASK_RESULT_EVENT_ID_KEY, at.version);

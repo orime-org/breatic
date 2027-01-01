@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { admitGeneration, admitGenerationRequest, reportRefusal, tasksQueue } from "@breatic/domain";
 import { logLines } from "@server/utils/log-lines.js";
 import {
+  GenerationPausedError,
   currentConsent,
   validate,
   defaultJobOpts,
@@ -305,6 +306,8 @@ canvas.post(
       throw await explainHoldRefusal(refusal.error);
     }
     if (admitted.outcome === "failed") {
+      // A pause that came between its hold and its row is a refusal, not a failure; the hold is already released.
+      if (admitted.error instanceof GenerationPausedError) throw admitted.error;
       logger.error({ err: admitted.error, userId: user.id, projectId }, "canvas_task_run_failed");
       throw admitted.error;
     }

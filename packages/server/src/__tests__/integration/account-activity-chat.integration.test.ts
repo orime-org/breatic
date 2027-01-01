@@ -298,7 +298,10 @@ describe("Agent activity acceptance and card transactions (inner#1893)", () => {
       }
       const refused = await second;
       expect(refused.status).toBe(409);
-      expect((refused.json as { error: { reason?: string } }).error.reason).toBe("turn_busy");
+      // Refused either while the first still holds the conversation, or once its turn ended with the card answered,
+      // told how the call stands; which one depends on when the second gets past its own admission.
+      const error = (refused.json as { error: { reason?: string; call?: { status: string } } }).error;
+      expect(error.reason === "turn_busy" || error.call?.status === "success").toBe(true);
       expect((await first).status).toBe(200);
       expect(await cardStatus(chat, card.callId)).toBe("success");
       expect((await activityRows(sql, chat.userId)).map((row) => row.kind)).toEqual(["agent_started"]);

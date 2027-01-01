@@ -192,7 +192,7 @@ jobs:
 
       - name: Test maintenance command arguments
         if: matrix.shard == 1
-        run: node --import tsx --test scripts/__tests__/backfill-project-media-options.test.ts scripts/__tests__/activity-coverage-options.test.ts scripts/__tests__/commerce-requeue-dead-letters-options.test.ts scripts/__tests__/tier-snapshot-options.test.ts scripts/__tests__/instant-option.test.ts
+        run: node --import tsx --test scripts/__tests__/backfill-project-media-options.test.ts scripts/__tests__/activity-coverage-options.test.ts scripts/__tests__/commerce-requeue-dead-letters-options.test.ts scripts/__tests__/tier-snapshot-options.test.ts scripts/__tests__/instant-option.test.ts scripts/__tests__/generation-admission-options.test.ts
 
       - name: Test provider scripts
         if: matrix.shard == 1

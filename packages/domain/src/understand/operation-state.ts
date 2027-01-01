@@ -30,7 +30,10 @@ export type UnderstandOperationEvent =
   | { type: "fatal"; expectedRevision: number; atMs: number; hasUsableEvidence: boolean }
   | { type: "user-retry"; expectedRevision: number; atMs: number; approved: boolean };
 
-const TERMINAL = new Set<UnderstandOperationStatus>(["ready", "partial", "failed", "cancelled", "expired"]);
+/** The statuses that end an operation for good; every other status is still open. */
+export const TERMINAL_UNDERSTAND_STATUSES = ["ready", "partial", "failed", "cancelled", "expired"] as const satisfies readonly UnderstandOperationStatus[];
+
+const TERMINAL = new Set<UnderstandOperationStatus>(TERMINAL_UNDERSTAND_STATUSES);
 
 /**
  * Reduce a lifecycle event without mutating the persisted state snapshot.

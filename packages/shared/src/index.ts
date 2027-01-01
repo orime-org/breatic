@@ -590,7 +590,7 @@ export {
 } from "@shared/sync-receipt.js";
 export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-receipt.js";
 
-export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
+export { GENERATION_PAUSED_REASON, REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
   DOCUMENT_STYLES_MAX,
   DOCUMENT_STYLE_NAME_MAX,
@@ -861,6 +861,7 @@ export { ceilToCreditCent } from "@shared/credit-cent.js";
 export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, outputCountFor, outputCountsFor, requestsFor, type ModelOutputCounts, type OutputCount } from "@shared/output-count.js";
 export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export { draftInfoSchema, draftOfSchema, finalModelOf, finalParamsOf, type DraftOf } from "@shared/draft.js";
+export { POSE_BUILD, POSE_HEIGHT, POSE_MAX_FIGURES, POSE_SIDE, POSE_SIZE, poseSceneOf, poseSceneSchema, type PoseFigure, type PoseScene } from "@shared/canvas/pose.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the

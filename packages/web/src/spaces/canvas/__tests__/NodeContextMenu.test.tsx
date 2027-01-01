@@ -190,6 +190,20 @@ describe('NodeContextMenu', () => {
     expect(onResetImage).toHaveBeenCalledTimes(1);
   });
 
+  // inner#1827: on exactly the nodes that can be reset, right after it.
+  it('offers the pose image after the reset item, only when onPose is supplied', () => {
+    const onPose = vi.fn();
+    setup({ target: 'node', onUpload: () => {}, onResetImage: () => {}, onPose });
+    expect(screen.getByTestId('node-menu-reset-image').nextElementSibling).toBe(screen.getByTestId('node-menu-pose'));
+    fireEvent.click(screen.getByTestId('node-menu-pose'));
+    expect(onPose).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no pose image item without onPose', () => {
+    setup({ target: 'node', onUpload: () => {} });
+    expect(screen.queryByTestId('node-menu-pose')).toBeNull();
+  });
+
   it('group target: never shows generate / upload / tools', () => {
     setup({
       target: 'group',

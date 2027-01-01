@@ -17,7 +17,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { logger, withActorAdmission } from "@breatic/core";
+import { generationAdmissionRepo, logger, withActorAdmission } from "@breatic/core";
 import {
   RowOpenFailed,
   failOpenedRows,
@@ -121,7 +121,8 @@ export async function holdRowedRun<T>(opts: {
   create: () => Promise<T>;
 }): Promise<T> {
   const credits = await opts.credits();
-  return withActorAdmission(opts.userId, async () => {
+  return withActorAdmission(opts.userId, async (tx) => {
+    await generationAdmissionRepo.assertOpen(tx);
     if (credits !== null) await reserveForRun(opts.projectId, opts.userId, opts.taskId, credits);
     return opts.create();
   }, opts.accessVersion ?? 0);
@@ -243,7 +244,8 @@ export async function admitSceneGeneration<T>(opts: {
   const checked = await opts.check();
   const taskId = randomUUID();
   const credits = await opts.credits(checked);
-  return withActorAdmission(opts.userId, async (_tx, identity) => {
+  return withActorAdmission(opts.userId, async (tx, identity) => {
+    await generationAdmissionRepo.assertOpen(tx);
     if (credits !== null) await reserveForRun(opts.projectId, opts.userId, taskId, credits);
     return { taskId, checked, accessVersion: identity.accessVersion };
   }, opts.accessVersion ?? 0);

@@ -356,6 +356,10 @@
     "spend_cap": {
       "member": "Você atingiu seu limite de gastos mensal neste estúdio (créditos: {limit}). Entre em contato com o administrador do estúdio se precisar de mais.",
       "studio": "Este estúdio atingiu o limite de gastos mensal. Entre em contato com o administrador do estúdio."
+    },
+    "generation": {
+      "paused": "O Breatic está prestes a ser atualizado e não está aceitando novas gerações no momento. O que você já iniciou será concluído normalmente. Tente novamente em alguns minutos.",
+      "operator_invalid": "O nome do operador deve ter de 1 a 128 caracteres visíveis."
     }
   },
   "chat": {
@@ -952,6 +956,7 @@
       "lock": "Bloquear nó",
       "unlock": "Desbloquear nó",
       "resetEmpty": "Redefinir para imagem vazia",
+      "pose": "Fazer imagem de poses",
       "history": "Histórico",
       "annotate": "Anotações",
       "snapshot": "Salvar instantâneo",
@@ -1502,6 +1507,101 @@
         "ratio": "Proporção",
         "resolution": "Resolução",
         "color": "Cor"
+      }
+    },
+    "pose": {
+      "title": "Imagem de poses",
+      "addPerson": "Adicionar pessoa",
+      "addAnimal": "Adicionar animal",
+      "forward": "Trazer para a frente",
+      "backward": "Enviar para trás",
+      "empty": "Ainda não há pessoas nem animais",
+      "choose": "Clique em uma pessoa ou um animal para ajustar",
+      "full": "Uma imagem comporta no máximo {max}",
+      "pose": "Pose",
+      "facing": "Direção",
+      "flip": "Espelhar na horizontal",
+      "gender": "Gênero",
+      "female": "Feminino",
+      "male": "Masculino",
+      "age": "Idade",
+      "height": "Altura",
+      "build": "Porte",
+      "preset": {
+        "run": "Correndo",
+        "squat": "Agachado",
+        "kneel": "De joelhos",
+        "rear": "Empinando",
+        "lieAnimal": "Deitado"
+      },
+      "facings": {
+        "front": "Frente",
+        "back": "Costas",
+        "left": "Esquerda",
+        "right": "Direita"
+      },
+      "ages": {
+        "child": "Criança",
+        "teen": "Adolescente",
+        "adult": "Adulto",
+        "elder": "Idoso"
+      },
+      "builds": {
+        "slim": "Magro",
+        "ordinary": "Normal",
+        "sturdy": "Robusto",
+        "heavy": "Gordo"
+      },
+      "kinds": {
+        "person": "Pessoa",
+        "dog": "Cachorro",
+        "cat": "Gato",
+        "horse": "Cavalo"
+      },
+      "note": "Enviado ao modelo junto com a imagem",
+      "words": {
+        "image": "{image} é um esquema de poses que serve apenas para indicar a composição e as poses. {people, select, yes {Cada figura humana colorida representa uma pessoa real. As cores só diferenciam as partes do corpo (tronco cinza, braço direito azul, braço esquerdo vermelho, perna direita verde, perna esquerda roxa{animals, select, yes {; em um animal, as patas dianteiras têm as cores dos braços} other {}}) e não têm relação com a pele nem com as roupas, e o branco também não é o fundo; crie de novo o estilo e as cores das roupas de acordo com o prompt e a cena, com as duas mangas da mesma cor e as duas pernas da calça da mesma cor.} other {As cores só diferenciam as partes do corpo (tronco cinza, pata dianteira direita azul, pata dianteira esquerda vermelha, pata traseira direita verde, pata traseira esquerda roxa) e não têm relação com a pelagem, e o branco também não é o fundo.}} {several, select, yes {Da esquerda para a direita há {count}: {figures}} other {A imagem mostra {figures}}}. Siga a imagem nas posições, poses, direções, alturas e portes.{people, select, yes { Se o prompt disser quem são as pessoas, que idade têm ou o que vestem, siga o prompt.} other {}}",
+        "person": "{who}, com cerca de {height} de altura{build, select, slim {, de porte magro} sturdy {, de porte robusto} heavy {, de porte gordo} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, de porte magro} sturdy {, de porte robusto} heavy {, de porte gordo} other {}}, {pose}, {facing}",
+        "nth": "número {n}, {figure}",
+        "between": "; ",
+        "placed": "{pose}, com as mãos e os pés exatamente onde a imagem mostra",
+        "placedAnimal": "{pose}, com as patas exatamente onde a imagem mostra",
+        "drawn": "na pose que a imagem mostra",
+        "who": {
+          "femaleChild": "uma menina",
+          "femaleTeen": "uma garota adolescente",
+          "femaleAdult": "uma mulher adulta",
+          "femaleElder": "uma mulher idosa",
+          "maleChild": "um menino",
+          "maleTeen": "um garoto adolescente",
+          "maleAdult": "um homem adulto",
+          "maleElder": "um homem idoso",
+          "dog": "um cachorro",
+          "cat": "um gato",
+          "horse": "um cavalo"
+        },
+        "pose": {
+          "stand": "em pé",
+          "sit": "em posição sentada em uma cadeira ou um banco",
+          "walk": "andando",
+          "run": "correndo",
+          "squat": "em posição agachada",
+          "kneel": "de joelhos",
+          "lie": "em posição deitada",
+          "wave": "acenando com a mão",
+          "sitAnimal": "em posição sentada",
+          "lieAnimal": "em posição deitada",
+          "rear": "empinando com as patas dianteiras no ar"
+        },
+        "facing": {
+          "front": "de frente para a câmera",
+          "back": "de costas para a câmera, sem mostrar o rosto",
+          "left": "de perfil, olhando para a esquerda da imagem",
+          "right": "de perfil, olhando para a direita da imagem",
+          "lieLeft": "em vista lateral, com o rosto para cima e a cabeça à direita da imagem",
+          "lieRight": "em vista lateral, com o rosto para cima e a cabeça à esquerda da imagem"
+        }
       }
     },
     "history": {

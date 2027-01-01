@@ -356,6 +356,10 @@
     "spend_cap": {
       "member": "Bu stüdyodaki aylık harcama limitinize ulaştınız ({limit, select, 1 {1 kredi} other {{limit} kredi}}). Daha fazlası gerekiyorsa stüdyo yöneticisiyle iletişime geçin.",
       "studio": "Bu stüdyo aylık harcama limitine ulaştı. Stüdyo yöneticisiyle iletişime geçin."
+    },
+    "generation": {
+      "paused": "Breatic birazdan güncellenecek ve şu anda yeni üretim kabul etmiyor. Başlattığınız işler normal şekilde tamamlanacak. Lütfen birkaç dakika sonra tekrar deneyin.",
+      "operator_invalid": "Operatör adı 1 ile 128 arasında görünür karakterden oluşmalıdır."
     }
   },
   "chat": {
@@ -952,6 +956,7 @@
       "lock": "Düğümü kilitle",
       "unlock": "Düğümün kilidini aç",
       "resetEmpty": "Boş görsele sıfırla",
+      "pose": "Poz görseli hazırla",
       "history": "Geçmiş",
       "annotate": "Notlar",
       "snapshot": "Anlık görüntü kaydet",
@@ -1502,6 +1507,101 @@
         "ratio": "Oran",
         "resolution": "Çözünürlük",
         "color": "Renk"
+      }
+    },
+    "pose": {
+      "title": "Poz görseli",
+      "addPerson": "Kişi ekle",
+      "addAnimal": "Hayvan ekle",
+      "forward": "Öne getir",
+      "backward": "Arkaya gönder",
+      "empty": "Henüz kişi ya da hayvan yok",
+      "choose": "Ayarlamak için bir kişiye ya da hayvana tıklayın",
+      "full": "Bir görselde en fazla {max} tane olabilir",
+      "pose": "Poz",
+      "facing": "Yön",
+      "flip": "Yatay çevir",
+      "gender": "Cinsiyet",
+      "female": "Kadın",
+      "male": "Erkek",
+      "age": "Yaş",
+      "height": "Boy",
+      "build": "Yapı",
+      "preset": {
+        "run": "Koşan",
+        "squat": "Çömelen",
+        "kneel": "Diz çöken",
+        "rear": "Şahlanan",
+        "lieAnimal": "Yatan"
+      },
+      "facings": {
+        "front": "Ön",
+        "back": "Arka",
+        "left": "Sol",
+        "right": "Sağ"
+      },
+      "ages": {
+        "child": "Çocuk",
+        "teen": "Genç",
+        "adult": "Yetişkin",
+        "elder": "Yaşlı"
+      },
+      "builds": {
+        "slim": "Zayıf",
+        "ordinary": "Normal",
+        "sturdy": "Güçlü",
+        "heavy": "Kilolu"
+      },
+      "kinds": {
+        "person": "Kişi",
+        "dog": "Köpek",
+        "cat": "Kedi",
+        "horse": "At"
+      },
+      "note": "Görselle birlikte modele gönderilir",
+      "words": {
+        "image": "{image} bir poz şemasıdır ve yalnızca kompozisyonu ve pozları gösterir. {people, select, yes {İçindeki her renkli insan figürü gerçek bir kişiyi temsil eder. Renkler yalnızca vücut bölümlerini ayırır (gri gövde, mavi sağ kol, kırmızı sol kol, yeşil sağ bacak, mor sol bacak{animals, select, yes {; hayvanlarda ön bacaklar kolların renklerindedir} other {}}); ten ya da kıyafetle ilgisi yoktur ve beyaz zemin de arka plan değildir. Kıyafetlerin tarzını ve renklerini prompta ve sahneye göre yeniden tasarla; iki kol aynı renkte, iki paça da aynı renkte olsun.} other {Renkler yalnızca vücut bölümlerini ayırır (gri gövde, mavi sağ ön bacak, kırmızı sol ön bacak, yeşil sağ arka bacak, mor sol arka bacak); tüylerin rengiyle ilgisi yoktur ve beyaz zemin de arka plan değildir.}} {several, select, yes {Soldan sağa toplam {count}: {figures}} other {Görselde şu var: {figures}}}. Konumlarda, pozlarda, yönlerde, boylarda ve vücut yapılarında görseli izle.{people, select, yes { Kişilerin kim olduğu, kaç yaşında olduğu ya da ne giydiği promptta yazıyorsa promptu izle.} other {}}",
+        "person": "{who}, yaklaşık {height} boyunda{build, select, slim {, zayıf yapılı} sturdy {, güçlü yapılı} heavy {, kilolu} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, zayıf yapılı} sturdy {, güçlü yapılı} heavy {, kilolu} other {}}, {pose}, {facing}",
+        "nth": "{n} numara, {figure}",
+        "between": "; ",
+        "placed": "{pose}, eller ve ayaklar tam olarak görseldeki yerinde",
+        "placedAnimal": "{pose}, bacaklar tam olarak görseldeki yerinde",
+        "drawn": "pozu görseldeki gibi",
+        "who": {
+          "femaleChild": "küçük bir kız",
+          "femaleTeen": "genç bir kız",
+          "femaleAdult": "yetişkin bir kadın",
+          "femaleElder": "yaşlı bir kadın",
+          "maleChild": "küçük bir erkek çocuk",
+          "maleTeen": "genç bir erkek",
+          "maleAdult": "yetişkin bir erkek",
+          "maleElder": "yaşlı bir erkek",
+          "dog": "bir köpek",
+          "cat": "bir kedi",
+          "horse": "bir at"
+        },
+        "pose": {
+          "stand": "ayakta duruyor",
+          "sit": "sandalyede ya da taburede oturuyor",
+          "walk": "yürüyor",
+          "run": "koşuyor",
+          "squat": "çömeliyor",
+          "kneel": "diz çöküyor",
+          "lie": "uzanıyor",
+          "wave": "el sallıyor",
+          "sitAnimal": "oturuyor",
+          "lieAnimal": "yatıyor",
+          "rear": "ön ayaklarını kaldırıp şahlanıyor"
+        },
+        "facing": {
+          "front": "yüzü kameraya dönük",
+          "back": "sırtı kameraya dönük, yüzü görünmüyor",
+          "left": "yandan görünüm, görselin soluna dönük",
+          "right": "yandan görünüm, görselin sağına dönük",
+          "lieLeft": "yandan görünüm, yüzü yukarı dönük, başı görselin sağında",
+          "lieRight": "yandan görünüm, yüzü yukarı dönük, başı görselin solunda"
+        }
       }
     },
     "history": {

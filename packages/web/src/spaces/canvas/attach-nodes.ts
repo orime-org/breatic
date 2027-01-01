@@ -13,6 +13,7 @@ import {
   RETIRED_NODE_FIELDS,
   mentionPlainText,
   type ModelCatalog,
+  poseSceneOf,
   storedParagraphWords,
   templateStyleEdited,
   type TemplateStyleIdentity,
@@ -31,6 +32,7 @@ import type { KeyPlan } from '@web/data/api/byok';
 import { toAbsolutePosition } from '@web/spaces/canvas/group-geometry';
 import { currentGeneration } from '@web/spaces/canvas/generate/current-generation';
 import { deriveReferences } from '@web/spaces/canvas/generate/derive-references';
+import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 import { annotationsForAgent } from '@web/spaces/canvas/media-annotation/media-annotation-agent';
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import {
@@ -318,6 +320,10 @@ export function snapshotOfPick(
         });
       }
     }
+    // A pose image's figures go over as the words sent with the picture; bone angles say nothing to the agent (inner#1827).
+    const pose = poseSceneOf(data.pose);
+    if (pose === undefined) delete data.pose;
+    else data.pose = poseWords(pose, nodeNameOf(node.type, data));
     // A media node's threads go over as its annotations, read and marked
     // against the picture it shows now (inner#2222 design §4.2).
     if (isMediaAnnotationNodeType(node.type)) {
