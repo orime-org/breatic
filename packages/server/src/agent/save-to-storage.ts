@@ -4,10 +4,10 @@
 /**
  * The agent's save, as one turn runs it (inner#1315; inner#2072 design 4.6).
  *
- * The same gates the canvas paste of a link goes through, in its order --
- * address, rate, access, storage -- and then the pull: an ft_ instance on the ingest
- * Worker, waited for on the process inbox, whose `fetch_finished` message is
- * registered here. Each refusal is handed to the tool as the kind it tells the
+ * The address is checked first, then the gates the canvas paste of a link goes
+ * through -- rate, access, storage -- and then comes the pull: an ft_ instance
+ * on the ingest Worker, waited for on the process inbox, whose
+ * `fetch_finished` message is registered here. Each refusal is handed to the tool as the kind it tells the
  * model about. The address, rate-limit and link refusals are logged here, where the
  * turn's project and user are known; the storage gate logs its own, and an
  * access refusal is not logged.
