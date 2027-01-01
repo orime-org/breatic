@@ -12,7 +12,7 @@ import {
   type SceneEditableField, type SceneLook, type SceneLookField, type SceneLookPart, type SceneModel, type SceneObject, type SceneObjectValues, type ScenePose,
 } from '@breatic/shared';
 
-import { strongestKind, writeSpaceDoc, type SpaceRefusalReason, type SpaceWriteKind } from '@web/data/yjs/space-write';
+import { strongestKind, writeSpaceDoc, type SpaceRefusal, type SpaceRefusalReason, type SpaceWriteKind } from '@web/data/yjs/space-write';
 import { withDestroyListenerCleanup } from '@web/data/yjs/undo-manager-cleanup';
 
 /** Fields a `patch` command may write; a pose and a look are written by their own commands, a number and the lock by theirs. */
@@ -389,6 +389,38 @@ function planKind(plan: Extract<ScenePlan, { ok: true }>): SpaceWriteKind {
 }
 
 /**
+ * Whether a plan writes nothing.
+ * @param plan - The accepted plan.
+ * @returns True when it does.
+ */
+function planIsEmpty(plan: Extract<ScenePlan, { ok: true }>): boolean {
+  return plan.creates.length + plan.writes.length + plan.unsets.length + plan.deletes.length + plan.keyWrites.length + plan.rootWrites.length === 0;
+}
+
+/**
+ * Write a plan into a document.
+ * @param doc - The document it was planned on, or one that holds the same.
+ * @param plan - The accepted plan.
+ */
+function writePlan(doc: Y.Doc, plan: Extract<ScenePlan, { ok: true }>): void {
+  const objects = doc.getMap<unknown>('objects');
+  const root = doc.getMap<unknown>('scene');
+  for (const creation of plan.creates) {
+    const { pose, look, ...values } = creation.values;
+    objects.set(creation.id, new Y.Map<unknown>(Object.entries({ ...values, ...expandScenePose(pose ?? {}), ...expandSceneLook(look ?? {}) })));
+  }
+  for (const write of plan.writes) (objects.get(write.id) as Y.Map<unknown>).set(write.field, write.value);
+  for (const unset of plan.unsets) (objects.get(unset.id) as Y.Map<unknown>).delete(unset.field);
+  for (const write of plan.keyWrites) {
+    const record = objects.get(write.id) as Y.Map<unknown>;
+    if (write.value === undefined) record.delete(write.key);
+    else record.set(write.key, write.value);
+  }
+  for (const id of plan.deletes) objects.delete(id);
+  for (const write of plan.rootWrites) root.set(write.key, write.value);
+}
+
+/**
  * Apply a validated command in one local transaction, which is one personal undo item, if the Space's size allows
  * what it writes; a size refusal shows its toast once.
  * @param doc - Live collaborative scene document.
@@ -404,25 +436,45 @@ export function applySceneCommand(doc: Y.Doc, command: SceneCommand, origin: sym
   const plan = planSceneCommand(doc, name, command, canEdit, limits);
   if (!plan.ok) return plan;
   // A command that changes nothing leaves no transaction, so no empty undo item.
-  if (plan.creates.length + plan.writes.length + plan.unsets.length + plan.deletes.length + plan.keyWrites.length + plan.rootWrites.length === 0) {
-    return { ok: true, ids: plan.ids };
-  }
-  const objects = doc.getMap<unknown>('objects');
-  const root = doc.getMap<unknown>('scene');
-  const written = writeSpaceDoc(name, { kind: planKind(plan) }, () => doc.transact(() => {
-    for (const creation of plan.creates) {
-      const { pose, look, ...values } = creation.values;
-      objects.set(creation.id, new Y.Map<unknown>(Object.entries({ ...values, ...expandScenePose(pose ?? {}), ...expandSceneLook(look ?? {}) })));
-    }
-    for (const write of plan.writes) (objects.get(write.id) as Y.Map<unknown>).set(write.field, write.value);
-    for (const unset of plan.unsets) (objects.get(unset.id) as Y.Map<unknown>).delete(unset.field);
-    for (const write of plan.keyWrites) {
-      const record = objects.get(write.id) as Y.Map<unknown>;
-      if (write.value === undefined) record.delete(write.key);
-      else record.set(write.key, write.value);
-    }
-    for (const id of plan.deletes) objects.delete(id);
-    for (const write of plan.rootWrites) root.set(write.key, write.value);
-  }, origin));
+  if (planIsEmpty(plan)) return { ok: true, ids: plan.ids };
+  const written = writeSpaceDoc(name, { kind: planKind(plan) }, () => doc.transact(() => writePlan(doc, plan), origin));
   return written.ok ? { ok: true, ids: plan.ids } : written;
+}
+
+/** Commands worked out from the scene as the ones before them left it. */
+export type SceneCommandStep = (scene: SceneDocumentSnapshot) => readonly SceneCommand[];
+
+/**
+ * Apply several steps as one: each is tried in turn on a copy of the document, and only when all of them hold are
+ * they written, in one transaction, which is one undo item. Nobody is told of a refusal but the caller.
+ * @param doc - Live collaborative scene document.
+ * @param steps - The steps, in order.
+ * @param origin - Origin tracked by the history the step belongs to.
+ * @param name - Its canonical document name, whose size gates the write.
+ * @param limits - What the commands are checked against.
+ * @returns Done, or the first step that does not hold and why, or why the Space takes no write.
+ * @throws {unknown} What a step throws; nothing is written.
+ */
+export function applySceneCommands(doc: Y.Doc, steps: readonly SceneCommandStep[], origin: symbol, name: string,
+  limits: SceneCommandLimits): { ok: true } | { ok: false; at: number; reason: SceneCommandFailure } | SpaceRefusal {
+  const copy = new Y.Doc();
+  const plans: Extract<ScenePlan, { ok: true }>[] = [];
+  try {
+    Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+    for (const [at, step] of steps.entries()) {
+      for (const command of step(readSceneDocument(copy))) {
+        const plan = planSceneCommand(copy, name, command, true, limits);
+        if (!plan.ok) return { ok: false, at, reason: plan.reason };
+        writePlan(copy, plan);
+        plans.push(plan);
+      }
+    }
+  } finally {
+    copy.destroy();
+  }
+  const changing = plans.filter((plan) => !planIsEmpty(plan));
+  if (changing.length === 0) return { ok: true };
+  return writeSpaceDoc(name, { kind: strongestKind(...changing.map(planKind)), notify: false }, () => doc.transact(() => {
+    for (const plan of changing) writePlan(doc, plan);
+  }, origin));
 }
