@@ -41,7 +41,7 @@ import { asAgentStep, undoAgentStep } from '@web/pages/agent-host/agent-steps';
 import { landInDocument } from '@web/pages/agent-host/land-in-document';
 import { landOnCanvas } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
-import { assertSpace, changed, folderFile, hearingUploads, pageTool, spacesNow, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { assertSpace, changed, folderFile, pageTool, spacesNow, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { generateModel, SCENE_TOOLS } from '@web/pages/agent-host/scene-tools';
 import { ToolRefusal } from '@web/pages/agent-host/space-hold';
 import { WATCH_TOOL } from '@web/pages/project/chat/local-steps';
@@ -101,7 +101,8 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
     read_documents: [...reads.documents.values()].filter((one) => one.spaceId === aim?.space_id),
   }, signal);
   // What a run has read of a Space may be too large for a request and go up as a file.
-  const answer = await (aim === undefined ? ask() : hearingUploads(deps, ask));
+  if (aim !== undefined) await deps.hold.open(docName.projectMeta(projectId), false);
+  const answer = await ask();
   const cost = answer.credits === undefined ? {} : { credits: answer.credits };
   if ('error' in answer) return { text: answer.error, error: true, ...cost };
   if (answer.proposal === undefined) return { text: answer.output, ...cost };
@@ -147,13 +148,14 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
       'use that address as a node\'s `material` in propose_canvas_action to put it on a canvas, or in the Markdown of propose_document_edit to put it in a document. ' +
       'Nothing shows in any Space until then. Pictures, video, sound and text files can be brought in; it takes the studio\'s storage.',
     z.object({ path: z.string().min(1) }).strict(),
-    (deps, { path }, signal) => hearingUploads(deps, async () => {
+    async (deps, { path }, signal) => {
+      await deps.hold.open(docName.projectMeta(deps.projectId), false);
       const file = await folderFile(deps, path);
       const stored = await uploadMedia(file, { projectId: deps.projectId, derived: true }, undefined, signal).catch((err: unknown) => {
         throw err instanceof UploadFailedError ? uploadRefusal(err, file.name) : err;
       });
       return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
-    }),
+    },
   ),
 
   move_or_rename_nodes: pageTool(

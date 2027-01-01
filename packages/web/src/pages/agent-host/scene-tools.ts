@@ -15,7 +15,7 @@ import { runMediaUpload, type UploadFailure } from '@web/data/upload/media-uploa
 import { docName } from '@web/data/yjs/manager';
 import { applySceneCommands, readSceneDocument, type SceneDocumentSnapshot } from '@web/data/yjs/scene-document';
 import { AGENT_SCENE_ORIGIN, asAgentStep } from '@web/pages/agent-host/agent-steps';
-import { assertSpace, changed, folderFile, hearingUploads, pageTool, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { assertSpace, changed, folderFile, pageTool, uploadRefusal, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
 import { planSceneChanges, SCENE_CHANGES_DESCRIPTION, sceneChangesSchema, sceneRefusal, thingOf, type PlaceableModel, type SceneChange } from '@web/pages/agent-host/scene-edit';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
 import type { SceneLookout } from '@web/pages/agent-host/scene-view';
@@ -334,7 +334,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       '"three/addons/utils/BufferGeometryUtils.js" and nothing else, has no network and no page, and draws textures on an OffscreenCanvas. Model in metres, Y up, facing +Z, standing at y = 0; use MeshStandardMaterial or MeshPhysicalMaterial. ' +
       'Answers the address edit_scene adds the model by, and the corners `min` and `max` of the box around it. It shows in the scene once edit_scene has added it.',
     z.object({ ...space, path: z.string().min(1), name: z.string().trim().min(1).max(SCENE_OBJECT_NAME_MAX).optional() }).strict(),
-    (deps, { space_id: spaceId, path, name }, signal) => hearingUploads(deps, async () => {
+    async (deps, { space_id: spaceId, path, name }, signal) => {
       const { projectId } = deps;
       const { held } = await openScene(deps, spaceId, true);
       const source = await folderFile(deps, path);
@@ -355,7 +355,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       } finally {
         ready.dispose();
       }
-    }),
+    },
   ),
 
   view_scene: pageTool(

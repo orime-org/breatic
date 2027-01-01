@@ -26,7 +26,6 @@ import { byokApi } from '@web/data/api/byok';
 import { canvasApi } from '@web/data/api/canvas';
 import { modelsApi } from '@web/data/api';
 import { uploadMedia } from '@web/data/upload/media-upload';
-import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
@@ -642,26 +641,21 @@ describe('the other tools of the page', () => {
     expect(document.querySelector('input')).toBeNull();
   });
 
-  it('hears on the Project document that its upload ended, and only while it uploads', async () => {
-    const heard = new Set<(data: { payload: string }) => void>();
-    const provider = { on: (_event: string, listen: never) => heard.add(listen), off: (_event: string, listen: never) => heard.delete(listen) };
+  it('holds the Project document, which tells how the upload ended, before it uploads', async () => {
     const opened: string[] = [];
-    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => {
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name, writes) => {
       opened.push(name);
-      return { name, doc: getDoc(name), provider: provider as never };
+      return hold.open(name, writes);
     } } };
     vi.mocked(uploadMedia).mockImplementationOnce(async () => {
-      const ending = waitForUploadEnding('uploads/k.png');
-      for (const listen of heard) listen({ payload: JSON.stringify({ t: 'upload:ended', key: 'uploads/k.png', status: { key: 'uploads/k.png', state: 'completed', result: { fileUrl: 'https://cdn/k.png' } } }) });
-      return (await ending as unknown as { result: never }).result;
+      expect(opened).toEqual([docName.projectMeta(PID)]);
+      return { fileUrl: 'https://cdn/k.png' } as never;
     });
     fillFileInput.mockImplementationOnce(async (_run: string, _path: string, id: string) => {
       Object.defineProperty(document.getElementById(id), 'files', { value: [new File(['x'], 'k.png')] });
       return true;
     });
     expect((await call(deps, 'upload_file', { path: 'k.png' })).text).toContain('https://cdn/k.png');
-    expect(opened).toEqual([docName.projectMeta(PID)]);
-    expect(heard.size).toBe(0);
   });
 
   it('replies to a sticky note', async () => {
@@ -700,16 +694,17 @@ describe('a tool of the server', () => {
     expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'A bird.' });
   });
 
-  it('hears how an upload ended while it works on a Space, since what it read may go up as one', async () => {
-    const heard = new Set<unknown>();
-    const provider = { on: (_event: string, listen: unknown) => heard.add(listen), off: (_event: string, listen: unknown) => heard.delete(listen) };
-    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => ({ name, doc: getDoc(name), provider: provider as never }) } };
+  it('holds the Project document before it works on a Space, since what it read may go up as a file', async () => {
+    const opened: string[] = [];
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name, writes) => {
+      opened.push(name);
+      return hold.open(name, writes);
+    } } };
     callTool.mockImplementationOnce(async () => {
-      expect(heard.size).toBe(1);
+      expect(opened).toEqual([docName.projectMeta(PID)]);
       return { output: 'That was refused.' };
     });
     await call(deps, 'propose_canvas_action', { space_id: CANVAS });
     expect(callTool.mock.calls[0]?.[0]).toEqual({ runId: 'r1', projectId: PID });
-    expect(heard.size).toBe(0);
   });
 });

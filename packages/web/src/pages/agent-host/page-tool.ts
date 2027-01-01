@@ -8,7 +8,6 @@ import type { z } from 'zod';
 
 import type { localAgentApi } from '@web/data/api/local-agent';
 import type { UploadFailure } from '@web/data/upload/media-upload';
-import { hearUploadEndings } from '@web/data/upload/upload-status';
 import { docName } from '@web/data/yjs/manager';
 import { readSpaces, type ProjectSpace } from '@web/data/yjs/project-meta';
 import type { AgentHand } from '@web/pages/agent-host/land-on-canvas';
@@ -82,25 +81,6 @@ export async function assertSpace(hand: AgentHand, spaceId: string, type: keyof 
   if (spaces.find((one) => one.id === spaceId)?.type === type) return;
   const fitting = spaces.filter((one) => one.type === type).map((one) => `${JSON.stringify(one.name)} (${one.id})`);
   throw new ToolRefusal(`${spaceId} is not ${SPACE_WORDS[type]} of this Project. ${fitting.length === 0 ? 'It has none; create_space makes one.' : `It has: ${fitting.join(', ')}.`}`);
-}
-
-/**
- * Do something while the Project's document tells how uploads ended, which
- * this page holds only while a run needs it.
- * @param deps - What the run works with.
- * @param deps.hold - Its documents.
- * @param deps.projectId - Its Project.
- * @param work - What to do.
- * @returns What it came to.
- */
-export async function hearingUploads<T>({ hold, projectId }: PageToolDeps, work: () => Promise<T>): Promise<T> {
-  const { provider } = await hold.open(docName.projectMeta(projectId), false);
-  const stopHearing = hearUploadEndings(provider);
-  try {
-    return await work();
-  } finally {
-    stopHearing();
-  }
 }
 
 /**

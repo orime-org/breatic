@@ -5,14 +5,16 @@
  * The documents one run of a local Agent works on (inner#2487): each is
  * connected the first time the run needs it and let go when the run ends,
  * since collab lets these connections write without a seat only while a run
- * goes on.
+ * goes on. The Project's own document also tells how uploads ended, so what
+ * uploads holds it first.
  */
 
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type * as Y from 'yjs';
 
+import { hearUploadEndings } from '@web/data/upload/upload-status';
 import { acquireDocProvider, releaseDocProvider } from '@web/data/yjs/collab-socket';
-import { getDoc, hasDoc } from '@web/data/yjs/manager';
+import { docName, getDoc, hasDoc } from '@web/data/yjs/manager';
 import { waitForFirstSync, waitForWriteAccess } from '@web/data/yjs/wait-for-first-sync';
 import { waitForReceipt } from '@web/data/yjs/wait-for-receipt';
 
@@ -52,6 +54,7 @@ export interface SpaceHold {
  */
 export function holdSpaces(projectId: string, syncTimeoutMs: number): SpaceHold {
   const held = new Map<string, HeldDoc>();
+  let stopHearing: (() => void) | undefined;
   /**
    * Hold a document, once for the run.
    * @param name - Its name.
@@ -64,6 +67,10 @@ export function holdSpaces(projectId: string, syncTimeoutMs: number): SpaceHold 
     if (known?.doc === doc) return known;
     const next = { name, doc, provider: acquireDocProvider(name, doc) };
     held.set(name, next);
+    if (name === docName.projectMeta(projectId)) {
+      stopHearing?.();
+      stopHearing = hearUploadEndings(next.provider);
+    }
     return next;
   };
   return {
@@ -87,6 +94,7 @@ export function holdSpaces(projectId: string, syncTimeoutMs: number): SpaceHold 
       }
     },
     release: () => {
+      stopHearing?.();
       for (const { name, doc } of held.values()) releaseDocProvider(name, doc);
       held.clear();
     },
