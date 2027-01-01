@@ -71,12 +71,12 @@ async function buildScene() {
     { do: "add", what: "camera", name: "Wide", position: [0, 1.6, 6], lookAt: [0, 0.9, 0], focalLength: 35 },
   ] });
   const built = await json("read_scene", { space_id });
-  const { picture } = await call("view_scene", { space_id, camera_id: built.objects.find(({ name }) => name === "Wide").id });
+  const { text: looked, picture } = await call("view_scene", { space_id, camera_id: built.objects.find(({ name }) => name === "Wide").id, keep: true });
   writeFileSync("scene.png", Buffer.from(picture, "base64"));
   await call("edit_scene", { space_id, changes: [{ do: "delete", ids: [built.objects.find(({ name }) => name === "Guest").id] }] });
   await call("undo_last_step", {});
   const after = await json("read_scene", { space_id });
-  return { lamp: lamp.box, names: after.objects.map(({ name }) => name) };
+  return { lamp: lamp.box, kept: /Saved as (\S+)\.$/.exec(looked)?.[1], names: after.objects.map(({ name }) => name) };
 }
 
 createInterface({ input: process.stdin }).on("line", async (line) => {

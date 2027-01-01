@@ -836,9 +836,11 @@ test("a local Agent builds a 3D scene with a model it wrote, sees it, and takes 
     await expect.poll(async () => existsSync(join(folder, "scene.json")) || (await ending.count()) > 0, { timeout: 150_000 }).toBe(true);
     expect(await ending.allTextContents()).toEqual([]);
 
-    const { lamp, names } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")) as { lamp: { min: number[]; max: number[] }; names: string[] };
+    const { lamp, kept, names } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")) as { lamp: { min: number[]; max: number[] }; kept?: string; names: string[] };
     expect(lamp.min[1]).toBeCloseTo(0, 2);
     expect(lamp.max[1]).toBeCloseTo(1.95, 2);
+    // The picture it kept for a canvas has an address.
+    expect(kept).toMatch(/^https?:/);
     // The figure it deleted is back.
     expect(names.sort()).toEqual(["Guest", "Lamp", "Table", "Wide"]);
     // The red table top, drawn in a window nobody sees.
