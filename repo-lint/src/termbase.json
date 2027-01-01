@@ -5251,6 +5251,7 @@
     "keys": [
       "activity.type.assetUploadedModel",
       "canvas.nodePlaceholder.3d",
+      "chat.local.step.generatingModel",
       "spaces.sizeCap.noticeOver",
       "spaces.sizeCap.over",
       "spaces.threeD.generateDialog.descriptionBlank",
