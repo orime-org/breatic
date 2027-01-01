@@ -6,6 +6,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -184,13 +185,15 @@ describe('the membership panel', () => {
     expect(await screen.findByRole('dialog', { name: '会员' })).toBeInTheDocument();
   });
 
-  it('goes with the page it stands over, so the next one starts without it', () => {
-    const { unmount } = draw();
-    act(() => useMembershipPanel.setState({ open: true }));
-    reach({ limit: 'projects', max: 3, remedy: 'upgrade' });
-    unmount();
-    expect(useMembershipPanel.getState().open).toBe(false);
-    expect(useTierLimitPrompt.getState().prompt).toBeNull();
+  it('shows the panel asked for before its own code arrived', async () => {
+    useMembershipPanel.setState({ open: true });
+    // Strict Mode mounts, unmounts and mounts what arrives, as the development page does.
+    render(
+      <StrictMode>
+        <QueryClientProvider client={new QueryClient()}><MemoryRouter><TierLimitHost /></MemoryRouter></QueryClientProvider>
+      </StrictMode>,
+    );
+    expect(await screen.findByRole('dialog', { name: '会员' })).toBeInTheDocument();
   });
 
   it('leaves the credits parameter to the account menu', () => {

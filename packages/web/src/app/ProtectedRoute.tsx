@@ -8,9 +8,11 @@ import { lazyRoute } from '@web/app/lazy-route';
 import { routeImports } from '@web/app/route-imports';
 import { LoadingScreen } from '@web/components/LoadingScreen';
 import { ResourceLoadError } from '@web/components/ResourceLoadError';
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 // The store's own module and not the `@web/stores` barrel — see the same
 // import in `AuthBootstrap` for what the barrel drags into the entry chunk.
 import { useCurrentUserStore } from '@web/stores/current-user';
+import { useMembershipPanel } from '@web/stores/membership-panel';
 
 /**
  * The plan-ceiling prompt and the membership panel, over whichever page is open (inner#1040). Fetched after the page
@@ -85,6 +87,13 @@ export default function ProtectedRoute({
   const bootFailed = useCurrentUserStore((s) => s.bootFailed);
   const retryBoot = useCurrentUserStore((s) => s.retryBoot);
   const location = useLocation();
+  const signedIn = user !== null;
+  // Neither the plan prompt nor the membership panel outlives the page it stands over: another address, or a sign-out
+  // from another tab. Cleared here, as `TierLimitHost` arrives later and shows what was asked for meanwhile.
+  React.useEffect(() => () => {
+    useTierLimitPrompt.setState({ prompt: null });
+    useMembershipPanel.setState({ open: false });
+  }, [location.pathname, signedIn]);
 
   if (!bootstrapped) {
     return <LoadingScreen />;

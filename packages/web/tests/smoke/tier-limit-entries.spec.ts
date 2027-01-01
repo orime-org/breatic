@@ -291,3 +291,30 @@ test('a change charged on the saved card shows the new tier over the page as it 
   await expect(box).toHaveText('draft');
   expect(loads).toBe(0);
 });
+
+test('Delete after leaving the purchase confirmation takes nothing from the canvas under the membership panel', async ({ page }) => {
+  await openSmokeProject(page);
+  const spaceId = await createSpace(page, 'canvas', `confirm ${Date.now()}`);
+  try {
+    await page.route('**/api/v1/account/membership', (route) => route.fulfill({ json: { data: membership('base') } }));
+    await page.route('**/api/v1/account/subscription/quote', (route) => route.fulfill({ json: { data: quote(false) } }));
+    await expect(page.getByTestId('chat-composer-box')).toHaveAttribute('contenteditable', 'true', PAGE_LOAD);
+    await seedNode(page, { projectId: smokeProjectId(), spaceId }, 'confirm-node', 'image', 0, { content: `data:image/png;base64,${PIXEL}`, mimeType: 'image/png' });
+    const node = visibleSpace(page).locator('.react-flow__node[data-id="confirm-node"]');
+    await node.click();
+    await expect(node).toHaveClass(/(^|\s)selected(\s|$)/);
+    await pasteIntoFullStorage(page);
+    await page.getByTestId('tier-limit-upgrade').click();
+    await page.getByTestId('membership-choose-pro').click();
+    await expect(page.getByTestId('membership-pay')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('membership-pay')).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Membership' }).and(page.locator(':focus-within'))).toBeVisible();
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('membership-choose-pro')).toHaveCount(0);
+    await expect(node).toHaveCount(1);
+  } finally {
+    await deleteSpace(page, spaceId);
+  }
+});

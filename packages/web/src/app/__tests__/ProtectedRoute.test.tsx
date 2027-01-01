@@ -208,8 +208,20 @@ describe('ProtectedRoute', () => {
     );
   });
 
+  it('closes the plan prompt and the membership panel as the user is signed out', () => {
+    useCurrentUserStore.setState({ user: { id: 'u1', name: 'Alice', email: 'a@b.com', personalStudio: studio, membershipTier: 'base' }, bootstrapped: true });
+    renderAt('/protected', <div />);
+    act(() => {
+      useMembershipPanel.setState({ open: true });
+      useTierLimitPrompt.setState({ prompt: { reached: { limit: 'projects', max: 3, remedy: 'upgrade' }, doing: 'upload', everyStudio: false } });
+    });
+    act(() => useCurrentUserStore.setState({ user: null }));
+    expect(screen.getByTestId('login-page')).toBeInTheDocument();
+    expect(useMembershipPanel.getState().open).toBe(false);
+    expect(useTierLimitPrompt.getState().prompt).toBeNull();
+  });
 
-  // One host serves every page, so it closes both when the address changes (inner#1040 L4).
+  // One guard serves every page, so it closes both when the address changes (inner#1040 L4).
   it.each([
     ['a project to a studio', '/studio/alice', '/project/p1'],
     ['one studio to another', '/studio/alice', '/studio/bob'],

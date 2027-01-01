@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 
 import { Button } from '@web/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@web/components/ui/dialog';
@@ -41,19 +41,11 @@ export default function TierLimitHost(): React.JSX.Element {
   const t = useTranslation();
   const prompt = useTierLimitPrompt((s) => s.prompt);
   const panelOpen = useMembershipPanel((s) => s.open);
-  const { pathname } = useLocation();
   const [params, setParams] = useSearchParams();
   useMembershipCheckoutReturn();
-  // The prompt can come up while the user types, and the panel after it: the caret goes back to where it was.
+  // The prompt can come up while the user types, and the panel after it: the caret goes back to where it was. One that
+  // comes up over the open panel, for a file refused only now, leaves it to the dialog, which goes back to the panel.
   const returnFocus = useReturnFocus(prompt !== null || panelOpen);
-  // A prompt can also come up over the open panel, for a file refused only now: it hands the caret back to the panel.
-  const returnToPanel = useReturnFocus(prompt !== null && panelOpen);
-  // Neither outlives the page it stands over: another address, with one host serving them all, or a sign-out from
-  // another tab.
-  React.useEffect(() => () => {
-    closePrompt();
-    setPanel(false);
-  }, [pathname]);
 
   const fromAddress = params.get(MEMBERSHIP_PANEL_PARAM) === 'membership';
   React.useEffect(() => {
@@ -76,7 +68,7 @@ export default function TierLimitHost(): React.JSX.Element {
   return (
     <>
       <Dialog open={prompt !== null} onOpenChange={onOpenChange}>
-        <DialogContent className='max-w-[420px]' data-testid='tier-limit-dialog' onCloseAutoFocus={panelOpen ? returnToPanel : returnFocus}>
+        <DialogContent className='max-w-[420px]' data-testid='tier-limit-dialog' onCloseAutoFocus={panelOpen ? undefined : returnFocus}>
           <DialogHeader>
             <DialogTitle>{words?.title}</DialogTitle>
           </DialogHeader>
