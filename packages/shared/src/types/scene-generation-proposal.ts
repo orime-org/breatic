@@ -6,10 +6,10 @@
  * generation was started. The dialog's request and the server's answer are
  * HTTP shapes, in `schemas/api.ts`.
  *
- * The agent's tool answers with a proposal; the card in the chat column draws it, and
- * the 3D Space in front opens its generate dialog filled with it. It names no
- * Space: the user opens it in whichever 3D Space they have open, the way a
- * Canvas proposal lands on whichever Canvas is in front.
+ * The agent's tool answers with a proposal, which names no Space. An online
+ * Agent's is drawn by the card in the chat column, and the user opens it in
+ * whichever 3D Space is in front, whose generate dialog it fills. A local
+ * Agent's (inner#2488) starts at once in the 3D Space its call names.
  */
 
 import { z } from "zod";

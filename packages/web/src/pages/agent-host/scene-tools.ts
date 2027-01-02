@@ -168,7 +168,7 @@ function modelFault(fault: ModelImportError): string {
 }
 
 /**
- * A row of a 3D Space's task list, once it has ended. The server writes a
+ * A row of a 3D Space's task list, once it has ended. Collab writes a
  * change version into the Space's document after each change of a row, as
  * SpaceTasksWatcher reads it.
  * @param projectId - The Project.

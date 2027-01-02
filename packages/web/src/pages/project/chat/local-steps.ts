@@ -44,9 +44,9 @@ export interface LandedStep {
   nodeIds?: string[];
   /** The name of a model brought in. */
   file?: string;
-  /** How many of them were not on the canvas before. */
+  /** How many of the nodes were not on the canvas before. */
   placed?: number;
-  /** The nodes generate, at these estimates. */
+  /** The nodes, or a 3D model, generate at these estimates; empty when no credits are charged. */
   generating?: ProposalPrice[];
 }
 

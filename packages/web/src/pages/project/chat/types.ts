@@ -146,7 +146,7 @@ export interface ChatLocalStep {
   /** The sentence, as a translation key, and the words of the program's it holds. */
   key: string;
   params?: Record<string, string | number>;
-  /** Where the change it made is; the sentence names that Space. */
+  /** Where it changed or looked at something; the sentence names that Space. */
   landed?: LandedStep;
   /** What it cost, for a step that costs credits by itself. */
   credits?: number;

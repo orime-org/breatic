@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The two proposal tools as a local Agent is lent them (inner#2487): what it
- * sends lands without a card, so it says itself where new nodes go and
- * whether they generate, and is told what was done rather than what the user
+ * The three proposal tools as a local Agent is lent them (inner#2487,
+ * inner#2488): what it sends lands or starts without a card, so it names the
+ * Space itself and, on a canvas, says where new nodes go and whether they
+ * generate, and is told what was done rather than what the user
  * may press. The checks are the online tools' own, which have their suites.
  */
 
@@ -179,12 +180,13 @@ describe("what a local Agent reads about them", () => {
     expect(description).not.toMatch(/as a card|the card|user presses|user opens|save_image/i);
   });
 
-  /** The server's tools a local Agent is lent, and the page's that the online Agent has as well. */
+  /** The server's tools a local Agent is lent. */
   const LOCAL = ["get_canvas_capabilities", "list_generation_models", "get_model_usage", "get_product_guide", "get_generation_template", "get_skill", "understand_media",
     PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION, "search_conversations", "read_conversation", "read_node_history", "list_project_activity",
     "save_memory", "delete_memory", "read_memory"];
 
   it.each(LOCAL)("%s names no tool only an online Agent has, arguments included", async (name) => {
+    // request_space_content is the page's own, and both Agents have it.
     const online = Object.keys(TOOL_MAP).filter((one) => !LOCAL.includes(one) && one !== "request_space_content");
     expect(online).toContain("save_image");
     const { description, inputSchema } = lent(name);
