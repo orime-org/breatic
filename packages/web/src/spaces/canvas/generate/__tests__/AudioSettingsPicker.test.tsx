@@ -59,7 +59,6 @@ const ELEVENLABS = model({
     default: 0.5,
     value_labels: { 0: 'Creative', 0.5: 'Natural', 1: 'Robust' },
   },
-  similarity: { description: '', min: 0, max: 1, step: 0.05, default: 0.75 },
 });
 // As minimax-speech-2.8-hd declares them: volume is a gain, 1 unchanged.
 const MINIMAX = model({
@@ -93,7 +92,7 @@ function open(
 
 describe('AudioSettingsPicker — the pill', () => {
   it('reads the whole summary on hover, where the pill cuts it short', async () => {
-    render(<AudioSettingsPicker mode='tts' model={ELEVENLABS} value={resolveParamsForModel(ELEVENLABS, { stability: 0.5, similarity: 0.75 })} onChange={() => {}} voice={NO_VOICE} />);
+    render(<AudioSettingsPicker mode='tts' model={ELEVENLABS} value={resolveParamsForModel(ELEVENLABS, { stability: 0.5 })} onChange={() => {}} voice={NO_VOICE} />);
     const trigger = screen.getByTestId('generate-audio-settings-trigger');
     fireEvent.pointerMove(trigger, { pointerType: 'mouse' });
     const summary = trigger.querySelector('span.truncate')?.textContent ?? '';
@@ -120,7 +119,7 @@ describe('AudioSettingsPicker — the pill', () => {
 
 describe('AudioSettingsPicker — the speaking params the active model declares', () => {
   it('offers stability as a slider carrying the model\'s own bounds', () => {
-    open(ELEVENLABS, { stability: 0.5, similarity: 0.75 });
+    open(ELEVENLABS, { stability: 0.5 });
     const slider = screen.getByRole('slider', { name: 'Stability' });
     expect(slider).toHaveAttribute('aria-valuemin', '0');
     expect(slider).toHaveAttribute('aria-valuemax', '1');
@@ -130,7 +129,7 @@ describe('AudioSettingsPicker — the speaking params the active model declares'
   it('names the three positions the vendor described, under the slider', () => {
     // Nothing about 0.50 says what it will sound like, and the vendor
     // describes exactly three points on that scale (user 2026-09-03).
-    open(ELEVENLABS, { stability: 0.5, similarity: 0.75 });
+    open(ELEVENLABS, { stability: 0.5 });
     for (const [at, name] of [
       ['0', 'Creative'],
       ['0.5', 'Natural'],
@@ -143,7 +142,7 @@ describe('AudioSettingsPicker — the speaking params the active model declares'
   });
 
   it('marks the stop the value is sitting on', () => {
-    open(ELEVENLABS, { stability: 0.5, similarity: 0.75 });
+    open(ELEVENLABS, { stability: 0.5 });
     expect(screen.getByTestId('generate-audio-stability-stop-0.5')).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -157,7 +156,7 @@ describe('AudioSettingsPicker — the speaking params the active model declares'
   it('marks none of them between two stops', () => {
     // The value is continuous and 0.35 is not a position anyone described;
     // lighting the nearest would name it something the vendor did not.
-    open(ELEVENLABS, { stability: 0.35, similarity: 0.75 });
+    open(ELEVENLABS, { stability: 0.35 });
     for (const at of ['0', '0.5', '1']) {
       expect(screen.getByTestId(`generate-audio-stability-stop-${at}`)).toHaveAttribute(
         'aria-pressed',
@@ -168,31 +167,27 @@ describe('AudioSettingsPicker — the speaking params the active model declares'
 
   it('jumps to a stop when it is pressed', () => {
     const onChange = vi.fn();
-    open(ELEVENLABS, { stability: 0.5, similarity: 0.75 }, onChange);
+    open(ELEVENLABS, { stability: 0.5 }, onChange);
     fireEvent.click(screen.getByTestId('generate-audio-stability-stop-1'));
     expect(onChange).toHaveBeenCalledWith({ stability: 1 });
   });
 
-  it('leaves similarity without stops — nobody named a position on it', () => {
-    open(ELEVENLABS, { stability: 0.5, similarity: 0.75 });
-    expect(
-      screen.queryByTestId('generate-audio-similarity-stop-0'),
-    ).not.toBeInTheDocument();
+  it('leaves speed without stops, as nobody named a position on it', () => {
+    open(MINIMAX, { speed: 1, volume: 1 });
+    expect(screen.queryByTestId('generate-audio-speed-stop-1')).not.toBeInTheDocument();
   });
 
-  it('offers similarity as a slider carrying the model\'s own bounds', () => {
-    open(ELEVENLABS, { stability: 0.5, similarity: 0.75 });
-    const slider = screen.getByRole('slider', { name: 'Similarity' });
-    expect(slider).toHaveAttribute('aria-valuemin', '0');
-    expect(slider).toHaveAttribute('aria-valuemax', '1');
-    expect(slider).toHaveAttribute('aria-valuenow', '0.75');
+  it('shows one slider on a node that still stores a similarity (inner#1873)', () => {
+    open(ELEVENLABS, { stability: 0.35, similarity: 0.75 });
+    expect(screen.getAllByRole('slider')).toEqual([screen.getByRole('slider', { name: 'Stability' })]);
+    expect(screen.getByTestId('generate-audio-settings-trigger')).toHaveTextContent(/^No voice chosen · 0\.35$/);
   });
 
-  it('shows MiniMax\'s pair and neither of ElevenLabs\'', () => {
+  it('shows MiniMax\'s pair and not ElevenLabs\' stability', () => {
     open(MINIMAX, { speed: 1, volume: 1 });
     expect(screen.getByRole('slider', { name: 'Speed' })).toBeInTheDocument();
     expect(screen.getByRole('slider', { name: 'Volume' })).toBeInTheDocument();
-    expect(screen.queryByRole('slider', { name: 'Similarity' })).toBeNull();
+    expect(screen.queryByRole('slider', { name: 'Stability' })).toBeNull();
     expect(screen.queryByTestId('generate-audio-stability-option-0')).toBeNull();
   });
 
@@ -229,9 +224,9 @@ describe('AudioSettingsPicker — the speaking params the active model declares'
 
   it('shows the model default a node that holds nothing resolves to', () => {
     open(ELEVENLABS, {});
-    expect(screen.getByRole('slider', { name: 'Similarity' })).toHaveAttribute(
+    expect(screen.getByRole('slider', { name: 'Stability' })).toHaveAttribute(
       'aria-valuenow',
-      '0.75',
+      '0.5',
     );
   });
 
@@ -392,12 +387,12 @@ describe('AudioSettingsPicker trigger carries the values, like the video panel',
       <AudioSettingsPicker mode='tts'
         voice={NO_VOICE}
         model={ELEVENLABS}
-        value={{ stability: 0.5, similarity: 0.75 }}
+        value={{ stability: 0.5 }}
         onChange={() => {}}
       />,
     );
     const trigger = screen.getByTestId('generate-audio-settings-trigger');
-    expect(trigger).toHaveTextContent('0.50 · 0.75');
+    expect(trigger).toHaveTextContent(/^No voice chosen · 0\.50$/);
   });
 
   it('prints MiniMax\'s pair in their own units', () => {

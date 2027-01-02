@@ -1117,7 +1117,6 @@
       "audioLegacyNoPrompt": "이 노드는 너무 오래되었습니다. 오디오 노드를 새로 만드세요.",
       "audioParams": "매개변수",
       "voiceStability": "안정성",
-      "voiceSimilarity": "유사도",
       "voiceSpeed": "속도",
       "voiceVolume": "볼륨",
       "sfxDuration": "길이",

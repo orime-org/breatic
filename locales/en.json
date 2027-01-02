@@ -1141,7 +1141,6 @@
       "audioLegacyNoPrompt": "This node is too old. Create a new audio node.",
       "audioParams": "Parameters",
       "voiceStability": "Stability",
-      "voiceSimilarity": "Similarity",
       "voiceSpeed": "Speed",
       "voiceVolume": "Volume",
       "sfxDuration": "Duration",

@@ -1141,7 +1141,6 @@
       "audioLegacyNoPrompt": "โหนดนี้เก่าเกินไป สร้างโหนดเสียงใหม่",
       "audioParams": "พารามิเตอร์",
       "voiceStability": "ความเสถียร",
-      "voiceSimilarity": "ความคล้ายคลึง",
       "voiceSpeed": "ความเร็ว",
       "voiceVolume": "ระดับเสียง",
       "sfxDuration": "ระยะเวลา",

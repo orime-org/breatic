@@ -5,7 +5,6 @@
   "runs": [
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Alicia"
       },
@@ -14,7 +13,6 @@
         "model": "elevenlabs-v3",
         "input": {
           "prompt": "a red fox running through fresh snow at dawn",
-          "similarity": 1,
           "stability": 0.5,
           "voice_id": "Alicia"
         }
