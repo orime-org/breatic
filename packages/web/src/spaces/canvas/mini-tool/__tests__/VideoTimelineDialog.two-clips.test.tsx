@@ -38,6 +38,8 @@ vi.mock('@web/spaces/canvas/mini-tool/video/VideoTimelinePreview', async (import
 }));
 
 import { TooltipProvider } from '@web/components/ui/tooltip';
+import { ApiException } from '@web/data/api/types';
+import { toast } from '@web/lib/toast';
 import { useCanvasStore } from '@web/stores/canvas';
 import { directionAt, turnPageRightToLeft } from '@web/test-utils/right-to-left';
 import { TIMELINE_TRACK_HEADER_PX } from '@web/spaces/timeline/timeline-zoom';
@@ -329,6 +331,25 @@ describe('a transition length out of its bounds is said under its field', () => 
     const message = screen.getByTestId('video-clip-overlap-message');
     expect(message).toHaveTextContent(t('canvas.miniTool.videoUI.overlapLimit', { limit: '2.00 s' }));
     expect(message).not.toHaveClass('text-status-error-foreground');
+  });
+});
+
+describe('a refused export', () => {
+  it.each([
+    ['says nothing more when the plan prompt has told it', 'tier_limit_reached', []],
+    ['says any other reason in one toast', undefined, [['Storage is full.']]],
+  ])('keeps the Dialog open and %s', async (_says, reason, toasts) => {
+    vi.mocked(toast.error).mockClear();
+    const error = new ApiException({ status: 507, message: 'Storage is full.', fromServer: true, ...(reason !== undefined && { reason }) });
+    const onRun = vi.fn(async () => ({ kind: 'failed', error }));
+    const onOpenChange = vi.fn();
+    open(twoClips().draft, undefined, { onRun, onOpenChange });
+
+    await userEvent.setup().click(screen.getByRole('button', { name: ui('export') }));
+
+    expect(onRun).toHaveBeenCalledOnce();
+    expect(vi.mocked(toast.error).mock.calls).toEqual(toasts);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });
 

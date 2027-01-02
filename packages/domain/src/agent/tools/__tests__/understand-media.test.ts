@@ -65,10 +65,12 @@ vi.mock("@breatic/core", async (importOriginal) => {
 });
 
 const { getAgentConfig } = await import("@breatic/core");
-const { AUDIO_FORMAT_NAMES, IMAGE_FORMAT_NAMES, MediaUnavailable, UnderstandRefused, VIDEO_FORMAT_NAMES } =
+const { AccountKeyFailure, UnderstandInterrupted } = await import("@breatic/provider");
+const { AUDIO_FORMAT_NAMES, IMAGE_FORMAT_NAMES, LongMediaBatchFailureError, LongMediaBatchIncompleteError, MediaUnavailable, UnderstandRefused, VIDEO_FORMAT_NAMES } =
   await import("@domain/understand/index.js");
 const { TOOL_MAP, BASELINE_TOOLS, buildToolSet } = await import("@domain/agent/tools/index.js");
 const { UNDERSTAND_PINS } = await import("@domain/understand/index.js");
+const { SaveRefused } = await import("@domain/agent/tools/save-image.js");
 const { understandMediaInBatches, advanceLongMediaSegmentation, cancelLongMediaSegmentation, openLongMediaBatchOperation } =
   await import("@domain/understand/index.js");
 const { toolOptions, usageSpy } = await import("@domain/agent/__tests__/helpers/usage-spy.js");
@@ -433,6 +435,65 @@ describe("understand_media — a call that worked", () => {
     }
   });
 
+  /**
+   * Ask about one stored recording too long for a single reading, and read how the call failed.
+   * @returns What the model and the user are told.
+   */
+  async function longFailure(): Promise<Awaited<ReturnType<typeof failureOf>>> {
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+    return failureOf(execute(
+      { items: [{ url: "https://assets.example/audio/source.wav" }], question: "What is said?" },
+      toolOptions({ context: {
+        usage: usageSpy().recorder,
+        studioId: "studio-1",
+        projectId: "project-1",
+        actorUserId: "user-1",
+        resolveCanonicalMediaSource: async () => ({
+          key: "audio/source.wav",
+          sha256: "a".repeat(64),
+          sizeBytes: getAgentConfig().understand_media_max_bytes + 1,
+          mimeType: "audio/wav",
+        }),
+        completionWaits: idleWaits(),
+      } }) as never,
+    ) as Promise<unknown>);
+  }
+
+  it.each([
+    ["the account's own key has no balance", new AccountKeyFailure("m", "account_key_failed", { upstream: "openrouter", reason: "no_balance" }), FAILURE_LINES.accountKey, "no balance left"],
+    ["the service declines the content", new UnderstandRefused(403, "flagged", "content-filter"), FAILURE_LINES.declined, "declined to answer"],
+    ["a content filter stops the answer", new LongMediaBatchIncompleteError("content-filter"), FAILURE_LINES.declined, "content filter"],
+    ["the answer stops at its length", new LongMediaBatchIncompleteError("length"), FAILURE_LINES.badAnswer, "stopped before"],
+    ["no upstream can serve it", new UnderstandRefused(401, "no key", "deployment"), FAILURE_LINES.unavailable, "not available right now"],
+    ["the service is busy", new UnderstandRefused(503, "busy", "transient"), FAILURE_LINES.busy, "did not answer"],
+    ["the service gives no answer", new UnderstandInterrupted("m", [], new TypeError("fetch failed")), FAILURE_LINES.noConnection, "did not answer"],
+    ["a part we stored cannot be read", new MediaUnavailable("unreachable", { status: 500 }), FAILURE_LINES.ourFault, "on our side"],
+    ["our own record of the reading fails", new Error("The long-media operation lease changed."), FAILURE_LINES.ourFault, "on our side"],
+  ])("says why a part of a long recording failed when %s, and which parts were read (inner#1040)", async (_when, cause, line, words) => {
+    vi.mocked(advanceLongMediaSegmentation).mockResolvedValue({
+      kind: "ready",
+      segments: [{ url: "https://assets.example/audio/part.mp3", ledgerType: "audio/mpeg", sizeBytes: 900, startUs: "0", endUs: "60000000" }],
+    });
+    const failure = new LongMediaBatchFailureError([{ startUs: "0", endUs: "60000000" }], { startUs: "60000000", endUs: "120000000" }, cause);
+    vi.mocked(understandMediaInBatches).mockRejectedValue(failure);
+
+    const { userKey, forModel } = await longFailure();
+
+    expect(userKey).toBe(line);
+    expect(forModel).toContain(words);
+    expect(forModel).toContain(failure.message);
+  });
+
+  it("says a fault of ours as ours when a long recording could not be cut into parts (inner#1040)", async () => {
+    vi.mocked(advanceLongMediaSegmentation).mockRejectedValue(new Error("Could not start the long-media job: ingest answered 500."));
+
+    const { userKey, forModel } = await longFailure();
+
+    expect(userKey).toBe(FAILURE_LINES.ourFault);
+    expect(forModel).not.toContain("ingest");
+  });
+
   it("cancels the durable long-media job when the caller aborts during understanding", async () => {
     const config = getAgentConfig();
     const controller = new AbortController();
@@ -580,6 +641,39 @@ describe("understand_media — a call that worked", () => {
     } }) as never);
     await failureOf(call);
     expect(saveToStorage).toHaveBeenCalledExactlyOnceWith(original, signal, { toolCallId: "original-media-call" });
+  });
+
+  it.each([
+    ["storage_full", undefined, FAILURE_LINES.storageFull, "no storage left"],
+    ["rate_limited", undefined, FAILURE_LINES.tooFrequent, "Wait a minute"],
+    ["no_access", undefined, FAILURE_LINES.noPermission, "cannot add material"],
+    ["link", "source_unreachable", FAILURE_LINES.linkUnreachable, "The file at that address could not be saved (source_unreachable)"],
+  ] as const)("says why a long recording behind a link could not be stored (%s), as saving a picture does (inner#1040)", async (kind, detail, line, words) => {
+    understandMediaAtMock.mockRejectedValue(new MediaUnavailable("too-large", { declaredType: "video/mp4", limit: 20_000_000 }));
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+    const { userKey, forModel } = await failureOf(execute({ items: [{ url: "https://example.com/long.mp4" }], question: "What happens?" }, toolOptions({ context: {
+      usage: usageSpy().recorder, saveToStorage: async () => { throw new SaveRefused(kind, detail); }, resolveCanonicalMediaSource: async () => null,
+    } }) as never) as Promise<unknown>);
+    expect(userKey).toBe(line);
+    expect(forModel).toContain(words);
+  });
+
+  it.each([
+    ["storing it", async () => { throw new Error("ft_ errored"); }, async () => null],
+    ["reading what was stored", async () => ({ url: "https://assets.test/long.mp4", mimeType: "video/mp4", width: null, height: null }), async (url: string) => {
+      if (url.startsWith("https://assets.test")) throw new Error("connection lost");
+      return null;
+    }],
+  ])("says a fault of ours as ours when %s fails for a long recording behind a link (inner#1040)", async (_step, saveToStorage, resolveCanonicalMediaSource) => {
+    understandMediaAtMock.mockRejectedValue(new MediaUnavailable("too-large", { declaredType: "video/mp4", limit: 20_000_000 }));
+    const execute = TOOL_MAP.understand_media?.().execute;
+    if (!execute) throw new Error("understand_media has no execute");
+    const { userKey, forModel } = await failureOf(execute({ items: [{ url: "https://example.com/long.mp4" }], question: "What happens?" }, toolOptions({ context: {
+      usage: usageSpy().recorder, saveToStorage, resolveCanonicalMediaSource,
+    } }) as never) as Promise<unknown>);
+    expect(userKey).toBe(FAILURE_LINES.ourFault);
+    expect(forModel).toBe("Storing the file failed on our side. Trying once more may work.");
   });
 
   it("keeps the direct path available when the canonical source lookup fails", async () => {
@@ -750,10 +844,14 @@ describe("understand_media — one at a time within a turn", () => {
 });
 
 describe("understand_media — a call that came back with nothing", () => {
-  it("tells the model the answer was empty, and that rewording may help", async () => {
+  it.each([
+    ["content-filter", FAILURE_LINES.declined],
+    ["stop", FAILURE_LINES.badAnswer],
+    ["error", FAILURE_LINES.badAnswer],
+  ])("tells the model the answer was empty and that rewording may help, and the user why, when it stopped for %s", async (finishReason, line) => {
     understandMediaAtMock.mockResolvedValue({
       text: "",
-      finishReason: "content-filter",
+      finishReason,
       kind: "video",
       });
 
@@ -761,9 +859,9 @@ describe("understand_media — a call that came back with nothing", () => {
       run({ url: "https://example.com/talk.mp3", question: "Transcribe this word for word." }),
     );
 
-    expect(forModel).toContain("content-filter");
+    expect(forModel).toContain(finishReason);
     expect(forModel.toLowerCase()).toContain("differently");
-    expect(userKey).toBe("chat.tool.failure.badAnswer");
+    expect(userKey).toBe(line);
   });
 });
 
@@ -1142,7 +1240,7 @@ describe("understand_media — naming which side failed", () => {
     // unreadable sends the model to blame a url that was fine, and it puts the
     // vendor endpoint into the conversation on its way to the user.
     understandMediaAtMock.mockRejectedValue(
-      new Error("http request to https://openrouter.ai/api/v1/chat/completions timed out"),
+      new UnderstandInterrupted("m", [], new Error("http request to https://openrouter.ai/api/v1/chat/completions timed out")),
     );
 
     const { forModel, userKey } = await failureOf(

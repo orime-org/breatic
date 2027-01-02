@@ -205,7 +205,7 @@ describe("createTeamStudio", () => {
     await expect(
       studioService.createTeamStudio(user.id, "Over Limit", uniqueSlug()),
     ).rejects.toMatchObject({
-      message: "Your plan allows 1 team studio. Upgrade to create more.",
+      message: "You can have 1 team studio.",
     });
   });
 

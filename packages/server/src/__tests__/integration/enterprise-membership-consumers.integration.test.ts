@@ -179,9 +179,9 @@ describe("saved enterprise information reaches actual consumers", () => {
     const a = await account(); const next = await account(); await save(a, { ...negotiated, projects_per_studio: 20, storage_bytes: 2 * getMembershipLimits("base").storage_bytes }); await save(next, { ...negotiated, projects_per_studio: 0 }, past);
     await suite.sql`update studios set type='team' where id=${a.studioId}`;
     const source = await seedProject(a); await bytes(a, getMembershipLimits("base").storage_bytes);
-    await expect(assertStorageAllowance(source, "upload")).resolves.toBeUndefined();
+    await expect(assertStorageAllowance(source, "upload", a.id)).resolves.toBeUndefined();
     await transfer(a, next);
-    await expect(assertStorageAllowance(source, "generate")).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(source, "generate", a.id)).rejects.toMatchObject({ statusCode: 507 });
     for (let n = 1; n < 10; n++) await seedProject(a);
     await expect(createProject(a)).rejects.toMatchObject({ statusCode: 409 });
     expect(await getLimitsForStudio(a.studioId)).toEqual(getMembershipLimits("base"));
@@ -228,12 +228,12 @@ describe("saved enterprise information reaches actual consumers", () => {
   // caps storage; only an account without an agreement is uncapped.
   it("caps active enterprise storage at saved storage=1, then refuses both write purposes after expiry", async () => {
     const a = await account(); await save(a); const project = await seedProject(a); await bytes(a, getMembershipLimits("base").storage_bytes);
-    await expect(assertStorageAllowance(project, "upload")).rejects.toMatchObject({ statusCode: 507 });
-    await expect(assertStorageAllowance(project, "generate")).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(project, "upload", a.id)).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(project, "generate", a.id)).rejects.toMatchObject({ statusCode: 507 });
     expect(await readAccountMembership(a.id)).toMatchObject({ tier: "enterprise", limits: null, storageLimitBytes: 1, usage: { storageBytes: getMembershipLimits("base").storage_bytes } });
     await save(a, negotiated, past, 1, "enterprise");
-    await expect(assertStorageAllowance(project, "upload")).rejects.toMatchObject({ statusCode: 507 });
-    await expect(assertStorageAllowance(project, "generate")).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(project, "upload", a.id)).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(project, "generate", a.id)).rejects.toMatchObject({ statusCode: 507 });
     expect(await readAccountMembership(a.id)).toMatchObject({ tier: "base", limits: getMembershipLimits("base") });
   });
 
@@ -251,13 +251,13 @@ describe("saved enterprise information reaches actual consumers", () => {
     const project = await seedProject(a); await bytes(a, getMembershipLimits("base").storage_bytes);
     expect(await readAccountMembership(a.id)).toMatchObject({ tier: "self_hosted", limits: getMembershipLimits("self_hosted") });
     await expect(studioService.createTeamStudio(a.id, "Self hosted", randomUUID())).resolves.toMatchObject({ type: "team" });
-    await expect(assertStorageAllowance(project, "upload")).resolves.toBeUndefined();
+    await expect(assertStorageAllowance(project, "upload", a.id)).resolves.toBeUndefined();
   });
 
   it("retains legacy display and storage while refusing unresolved quotas, then consumes completed information", async () => {
     const a = await account("enterprise"); const project = await seedProject(a); await bytes(a, getMembershipLimits("base").storage_bytes);
     expect(await readAccountMembership(a.id)).toMatchObject({ tier: "enterprise", limits: null });
-    await expect(assertStorageAllowance(project, "upload")).resolves.toBeUndefined();
+    await expect(assertStorageAllowance(project, "upload", a.id)).resolves.toBeUndefined();
     await expect(createProject(a)).rejects.toThrow(/enterprise/i);
     await expect(studioService.createTeamStudio(a.id, "Legacy", randomUUID())).rejects.toThrow(/enterprise/i);
     await save(a, negotiated, future, null, "enterprise");

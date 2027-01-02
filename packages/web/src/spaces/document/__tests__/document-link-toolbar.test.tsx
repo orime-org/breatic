@@ -32,6 +32,7 @@
 import * as React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
+  act,
   render,
   screen,
   cleanup,
@@ -47,6 +48,7 @@ import { documentBodyFragment } from '@breatic/shared';
 
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import { DocumentLinkToolbar } from '@web/spaces/document/DocumentLinkToolbar';
+import { interrupt } from '@web/test-utils/interrupt';
 
 const HREF = 'https://a.example/docs';
 const OTHER = 'https://b.example/more';
@@ -488,6 +490,21 @@ describe('dismissing the field', () => {
     fireEvent(field, event);
 
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('keeps the address being changed under a dialog that came up by itself, a press in that dialog included', async () => {
+    openToolbar();
+    await screen.findByTestId('doc-link-toolbar');
+    await userEvent.click(screen.getByTestId('doc-link-edit'));
+    fireEvent.change(screen.getByTestId('doc-link-input'), { target: { value: 'half' } });
+
+    const over = interrupt();
+    fireEvent.pointerDown(document.activeElement!);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    expect(screen.getByTestId('doc-link-input')).toHaveValue('half');
+    over();
   });
 
   it('takes the toolbar away on a press outside', async () => {

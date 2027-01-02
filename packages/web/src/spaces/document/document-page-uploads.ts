@@ -85,12 +85,12 @@ function runnerFor(target: UploadTarget): UploadControllerDeps['run'] {
   if (run === undefined) {
     const name = docName.documentSpace(target.projectId, target.spaceId);
     const sources = createUploadSources({
-      uploadFile: (file, uploadId, onProgress) => handOffSpaceMedia(file, { ...target, uploadId, uploadTarget: 'document' }, onProgress),
-      ingest: async (url, uploadId) => {
-        await assetsApi.ingestUrl({ url, project_id: target.projectId, space_id: target.spaceId, upload_id: uploadId });
+      uploadFile: (file, uploadId, onProgress, press) => handOffSpaceMedia(file, { ...target, uploadId, uploadTarget: 'document', press }, onProgress),
+      ingest: async (url, uploadId, press) => {
+        await assetsApi.ingestUrl({ url, project_id: target.projectId, space_id: target.spaceId, upload_id: uploadId }, press);
       },
-      register: async ({ urls, pairs }) =>
-        (await canvasApi.paste({ project_id: target.projectId, urls, pairs, history: [] })).map,
+      register: async ({ urls, pairs }, press) =>
+        (await canvasApi.paste({ project_id: target.projectId, urls, pairs, history: [] }, press)).map,
       assetUrlPrefix: () =>
         assetsApi
           .fetchUploadConfig()

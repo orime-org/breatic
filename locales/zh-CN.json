@@ -64,14 +64,14 @@
     },
     "studio": {
       "slug_taken": "该网址名已被使用，请换一个。",
-      "team_limit_reached": "{limit, plural, =0 {你当前的会员等级不支持创建团队工作室，升级后即可创建。} other {你当前的会员等级最多可创建 # 个团队工作室，升级可创建更多。}}",
+      "team_limit_reached": "{limit, plural, =0 {你不能创建团队工作室。} other {你最多可以创建 # 个团队工作室。}}",
       "email_not_registered": "没有用该邮箱注册的账号。",
       "already_member": "该用户已是成员。",
       "already_invited": "该用户已有一个待确认的邀请。",
       "cannot_modify_personal": "个人工作室不能管理成员。",
       "remove_last_admin": "移除前请先转让管理员角色。",
       "cannot_change_admin_role": "管理员角色只能通过转让变更。",
-      "member_limit_reached": "{limit, plural, =0 {这个工作室的会员等级不支持添加成员，升级后即可添加。} other {这个工作室的会员等级最多可有 # 位成员，升级可添加更多。}}",
+      "member_limit_reached": "{limit, plural, =0 {这个工作室不能添加成员。} other {这个工作室最多可以有 # 位成员。}}",
       "member_limit_reached_for_invitee": "这个工作室的成员名额已满，请联系它的管理员腾出名额。",
       "leave_last_admin": "退出这个工作室前请先转让管理员角色。",
       "transfer_credits_designated": "还有积分包指定给这个工作室。请先在头像菜单 →「积分」→「指定」里解除指定，再发起转让。",
@@ -85,11 +85,11 @@
       "email_not_registered": "没有用该邮箱注册的账号。",
       "already_member": "该用户已有访问权限。",
       "already_invited": "该用户已有一个待确认的邀请。",
-      "limit_reached": "{limit, plural, =0 {这个工作室的会员等级不支持创建项目，升级后即可创建。} other {这个工作室的会员等级最多可创建 # 个项目，升级可创建更多。}}",
+      "limit_reached": "{limit, plural, =0 {这个工作室不能创建项目。} other {这个工作室最多可以有 # 个项目。}}",
       "already_archived": "这个项目已归档。",
       "not_archived": "这个项目未归档。",
-      "restore_limit_reached": "{limit, plural, other {这个工作室的会员等级最多可有 # 个项目，归档其他项目或升级后才能恢复。}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {这个项目不支持添加协作者，升级后即可添加。} other {这个项目最多可有 # 位协作者，升级可添加更多。}}",
+      "restore_limit_reached": "{limit, plural, other {这个工作室的会员等级最多可有 # 个项目，归档其他项目后才能恢复。}}",
+      "collaborator_limit_reached": "{limit, plural, =0 {这个项目不支持添加协作者。} other {这个项目最多可以有 # 位协作者。}}",
       "collaborator_limit_reached_for_invitee": "这个项目的协作者名额已满，请联系它的所有者腾出名额。",
       "only_viewer_can_request_upgrade": "只有查看者或评论者可以申请角色升级",
       "no_active_owner": "这个项目没有在任的所有者",
@@ -5863,7 +5863,6 @@
         "avatarRemoved": "头像已移除",
         "avatarUploading": "上传中…",
         "avatarUploadError": {
-          "storage": "存储空间已满，头像没有上传。",
           "upload": "头像没有更新，请重试。"
         },
         "avatarCropTitle": "裁剪头像",
@@ -5916,7 +5915,8 @@
         "slugRequired": "请输入网址名。",
         "emailRequired": "请输入邮箱。",
         "slugUnverified": "暂时无法检查，提交时由服务器判断。",
-        "slugLabelOptional": "网址名（选填）"
+        "slugLabelOptional": "网址名（选填）",
+        "studioFull": "项目已满"
       },
       "toolbar": {
         "sortLabel": "排序",
@@ -5950,7 +5950,6 @@
         "upload": "上传",
         "uploading": "上传中…",
         "error": {
-          "storage": "存储空间已满，封面没有上传。",
           "upload": "封面没有更新，请重试。"
         }
       },
@@ -6289,6 +6288,23 @@
       "confirmYearly": "确认改为年付",
       "quoteFailed": "没能算出今天要扣多少，请重试。",
       "retry": "重试"
+    },
+    "limit": {
+      "teamStudios": "团队工作室数量已达上限",
+      "projects": "项目数量已达上限",
+      "studioMembers": "成员名额已满",
+      "projectMembers": "协作者名额已满",
+      "storage": "存储已满",
+      "noTeamStudios": "当前会员不能创建团队工作室",
+      "noTeamStudiosBody": "升级会员后就能创建。",
+      "remedyUpgrade": "升级会员可以增加上限。",
+      "remedyAskAdmin": "请联系工作室管理员升级会员。",
+      "remedyContact": "额度由协议约定，联系我们调整。",
+      "withRemedy": "{fact}{remedy}",
+      "storageUpload": "你管理的所有工作室合计已用满 {size} 存储，当前无法上传。",
+      "storageGenerate": "你管理的所有工作室合计已用满 {size} 存储，当前无法生成。",
+      "gotIt": "知道了",
+      "everyStudio": "你能创建项目的工作室都已经满了。"
     }
   },
   "promoter": {

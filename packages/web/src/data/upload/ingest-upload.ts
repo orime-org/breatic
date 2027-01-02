@@ -13,7 +13,7 @@
  * with, which only the browser asks for.
  */
 
-import type { PoseScene } from '@breatic/shared';
+import type { PoseScene, TierLimitReached } from '@breatic/shared';
 
 /**
  * What the ticket endpoint hands back when bytes have to move: an upload our
@@ -90,6 +90,10 @@ export type UploadContext = UploadTargetParams & {
   startMap?: string | null;
   /** The figures a pose image was drawn from, with its node (inner#1827). */
   pose?: PoseScene;
+  /** The mark the uploads of one press share (`thisPress`), when it was taken before this one started; it stays in the page. */
+  press?: string;
+  /** Made by a press that generates rather than uploads, for the words of a full storage; it stays in the page. */
+  generating?: boolean;
 };
 
 /**
@@ -170,7 +174,7 @@ export function isOpenFailed(res: UploadTicketResponse): res is OpenFailedAnswer
 
 /** The batch form's other answer: this file was turned down before any bytes moved. */
 export interface UploadRefused {
-  refused: { reason: 'storage' | 'too_large' };
+  refused: { reason: 'too_large' } | { reason: 'storage'; full: TierLimitReached };
 }
 
 /** What the batch form answers for each file, in the order asked. */

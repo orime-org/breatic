@@ -11,8 +11,14 @@ vi.mock('@web/data/api/projects', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@web/data/api/projects')>()),
   projectsApi: { create: vi.fn() },
 }));
+vi.mock('@web/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 import { projectsApi } from '@web/data/api/projects';
+import { ApiException } from '@web/data/api/types';
+import { toast } from '@web/lib/toast';
 import { useCreateProject } from '@web/pages/studio/container/dialogs/use-create-project';
+
+/** Told when the dialog gets the refusal it stays open on. */
+const rejected = vi.fn();
 
 function Harness(): React.JSX.Element {
   const create = useCreateProject([]);
@@ -21,14 +27,14 @@ function Harness(): React.JSX.Element {
     <div>
       <button
         type='button'
-        onClick={() =>
-          create({
+        onClick={() => {
+          void create({
             name: 'My Project',
             slug: 'my-proj',
             spaceType: 'canvas',
             studioId: 's-1',
-          })
-        }
+          }).catch(rejected);
+        }}
       >
         go
       </button>
@@ -81,6 +87,17 @@ describe('useCreateProject — navigates INTO the new project (decision B)', () 
       expect.objectContaining({ studioId: 's-1', slug: 'my-proj' }),
       expect.any(String),
     );
+  });
+
+  it('leaves a full Studio to the plan prompt, and toasts any other refusal', async () => {
+    const full = new ApiException({ status: 409, message: 'Studio is full', reason: 'tier_limit_reached', fromServer: true });
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(full).mockRejectedValueOnce(new ApiException({ status: 409, message: 'Not now', fromServer: true }));
+    setup();
+    screen.getByRole('button', { name: 'go' }).click();
+    await waitFor(() => expect(rejected).toHaveBeenCalledWith(full));
+    expect(toast.error).not.toHaveBeenCalled();
+    screen.getByRole('button', { name: 'go' }).click();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
   });
 
   // inner#1490: one press, one project, however often it is pressed while

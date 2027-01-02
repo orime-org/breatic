@@ -1149,6 +1149,22 @@ describe('the Agent menu', () => {
     expect(vi.mocked(chatApi.updateConversation).mock.calls[0]![2]).toEqual({ title: 'Kai' });
   });
 
+  it('leaves a full storage to the plan prompt, the avatar kept', async () => {
+    const user = userEvent.setup();
+    vi.mocked(uploadMedia).mockRejectedValue(new UploadFailedError('storage'));
+    opensWith(FIVE, 'c-1');
+    await openRail();
+    await openMenu(user, 'c-3');
+    await user.click(screen.getByTestId('rail-menu-avatar'));
+
+    await uploadThroughPicker(user);
+
+    await waitFor(() => expect(uploadMedia).toHaveBeenCalledOnce());
+    await waitFor(() => expect(within(item('c-3')!).queryByTestId('avatar-uploading')).toBeNull());
+    expect(toastSpy.error).not.toHaveBeenCalled();
+    expect(within(item('c-3')!).getByTestId('agent-avatar')).toHaveTextContent('🎬');
+  });
+
   it('keeps the avatar and says so in a toast when the upload fails', async () => {
     const user = userEvent.setup();
     vi.mocked(uploadMedia).mockRejectedValue(new UploadFailedError('upload'));

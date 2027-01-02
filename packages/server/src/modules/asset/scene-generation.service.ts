@@ -227,7 +227,7 @@ export async function startSceneGeneration(
   let rowId: string | undefined;
   let queued: { rowId: string; jobId: string | undefined };
   try {
-    await assertStorageAllowance(projectId, "generate");
+    await assertStorageAllowance(projectId, "generate", userId);
     const task = await admitGeneration(userId, projectId, spaceId, "three_d", "append", params, plan.entry.name, "task", taskId, keys === undefined ? undefined : taskKeyRows(keys), held.accessVersion ?? 0);
     const opened = await runningSlotService.withPendingTask(task.id, () => sceneTaskService.openGeneration({
       projectId,

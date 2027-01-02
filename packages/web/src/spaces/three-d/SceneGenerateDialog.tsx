@@ -19,6 +19,7 @@ import { Textarea } from '@web/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@web/components/ui/tooltip';
 import { assetsApi } from '@web/data/api/assets';
 import { projectImagesQueryKey, submitSceneGeneration } from '@web/data/api/scene';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { hashFile } from '@web/data/upload/hash';
 import { runMediaUpload } from '@web/data/upload/media-upload';
@@ -266,9 +267,11 @@ function SceneGenerateForm({ projectId, spaceId, fill, intent, submitting, onClo
   const fileInput = React.useRef<HTMLInputElement>(null);
   const uploadSlot = React.useRef(0);
   const chooseFile = React.useCallback((index: number): void => {
-    uploadSlot.current = index;
-    fileInput.current?.click();
-  }, []);
+    void withTierRoom({ limit: 'storage', projectId }, () => {
+      uploadSlot.current = index;
+      fileInput.current?.click();
+    });
+  }, [projectId]);
   const fileChosen = React.useCallback((event: React.ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
     event.target.value = '';

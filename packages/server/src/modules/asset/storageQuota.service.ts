@@ -6,7 +6,8 @@
  * permission to write bytes, and is either allowed to continue or thrown out
  * of with a 507.
  *
- * It gates the server's own writes: uploads, URL ingest, paste, save-to-storage, 3D generation and Motion executions.
+ * It gates the server's own writes: uploads, URL ingest, paste, save-to-storage, mini-tools, 3D generation and Motion
+ * executions.
  * A canvas generation and a proposal card's run steps are judged in their admission in domain
  * (`storageFullFor`), which hands the refusal back for its caller to tell the admin through `reportRefusal`.
  *
@@ -32,8 +33,6 @@
 import { assetService, reportStorageFull, studioStorageFull, storageFullError, type StorageWritePurpose } from "@breatic/domain";
 import { logLines } from "@server/utils/log-lines.js";
 
-export { INSUFFICIENT_STORAGE, type StorageWritePurpose } from "@breatic/domain";
-
 /**
  * Let a write proceed, or refuse it because the owning account's storage is
  * full.
@@ -50,15 +49,17 @@ export { INSUFFICIENT_STORAGE, type StorageWritePurpose } from "@breatic/domain"
  * @param projectId - The project the bytes are being written into; decides
  *   which studio's pool they land in, and therefore whose account is judged.
  * @param purpose - Upload or generate; only picks the wording of the refusal.
- * @throws {AppError} 507 when the account has no storage left.
+ * @param userId - Who is writing; decides what the refusal offers them.
+ * @throws {TierLimitReachedError} 507 when the account has no storage left.
  * @throws {NotFoundError} when the project does not exist.
  */
 export async function assertStorageAllowance(
   projectId: string,
   purpose: StorageWritePurpose,
+  userId: string,
 ): Promise<void> {
   const studioId = await assetService.resolveOwnerStudioId(projectId);
-  await assertStudioStorageAllowance(studioId, purpose);
+  await assertStudioStorageAllowance(studioId, purpose, userId);
 }
 
 /**
@@ -66,14 +67,16 @@ export async function assertStorageAllowance(
  * @param studioId - The studio whose pool the bytes land in; its current admin
  *   is the account judged.
  * @param purpose - Upload or generate; only picks the wording of the refusal.
- * @throws {AppError} 507 when the account has no storage left.
+ * @param userId - Who is writing; decides what the refusal offers them.
+ * @throws {TierLimitReachedError} 507 when the account has no storage left.
  */
 export async function assertStudioStorageAllowance(
   studioId: string,
   purpose: StorageWritePurpose,
+  userId: string,
 ): Promise<void> {
   const full = await studioStorageFull(studioId);
   if (full === null) return;
   logLines(await reportStorageFull(full, purpose), {});
-  throw storageFullError(purpose);
+  throw storageFullError(full, purpose, userId);
 }

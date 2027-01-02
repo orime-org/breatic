@@ -9,7 +9,6 @@
  */
 
 import type { UploadFailure } from '@web/data/upload/media-upload';
-import { STORAGE_FULL_STATUS } from '@web/data/upload/upload-retry';
 
 /**
  * What to do about a failed upload.
@@ -80,7 +79,7 @@ const REFUSALS: ReadonlySet<UploadFailure['reason']> = new Set([
 const TOAST_KEY: Readonly<
   Record<Exclude<UploadFailure['reason'], 'transfer'>, string>
 > = {
-  // Nobody frees room in the seconds a retry takes.
+  // Nobody frees room in the seconds a retry takes. Said on the node; the toast's part is the plan prompt's.
   storage: 'canvas.upload.storageFull',
   // The hashing worker is what broke; the remedy is a reload.
   hash: 'canvas.upload.hashUnavailable',
@@ -94,20 +93,6 @@ const TOAST_KEY: Readonly<
   tooLarge: 'canvas.upload.tooLarge',
   upload: 'canvas.upload.failed',
 };
-
-/**
- * What a refused request to fetch an address into a node says.
- *
- * A refusal on the checks (400 / 403 / 429 / 507) arrives before any task row
- * is opened, so the node has no failure of its own to show and a toast is the
- * only place it can be said. A failure to queue after the row was opened (500)
- * also settles that row as failed.
- * @param status - The refusal's HTTP status, when the server answered.
- * @returns The toast's message key.
- */
-export function ingestRefusalToastKey(status: number | undefined): string {
-  return status === STORAGE_FULL_STATUS ? TOAST_KEY.storage : TOAST_KEY.upload;
-}
 
 /**
  * Whether sending the same file again can end differently.

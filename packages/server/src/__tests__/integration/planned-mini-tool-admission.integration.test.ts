@@ -13,7 +13,7 @@ import type { Hono } from "hono";
 import { Queue, type Job, type JobsOptions } from "bullmq";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import {
-  createPgClient, createQueue, generationAdmissionRepo, getNodeTaskConfig, getRedis, getStorageAdapter, initCore, initLogger,
+  createPgClient, createQueue, generationAdmissionRepo, getMembershipLimits, getNodeTaskConfig, getRedis, getStorageAdapter, initCore, initLogger,
   loadLocales, logger, revokeSession, sessionCookieName, setSession,
 } from "@breatic/core";
 import type * as shared from "@breatic/shared";
@@ -418,6 +418,52 @@ describe("planned admission failure shares the original task lock and settlement
     try { await expect(miniToolExecutionService.failMiniToolExecutionAdmission(f.taskId, { code: "internal" })).rejects.toMatchObject({ cause: { message: expect.stringContaining("fixture_admission_failure_write_failed") } }); }
     finally { await pg.unsafe("DROP TRIGGER reject_planned_admission_failure ON tasks"); await pg.unsafe("DROP FUNCTION reject_planned_admission_failure()"); }
     expect(await executionSnapshot(pg, f)).toEqual(before); const [hold] = await pg`SELECT status FROM credit_holds WHERE reference_id=${f.taskId}`; expect(hold).toEqual({ status: "held" });
+  });
+});
+
+describe("a mini-tool on a full storage (inner#1040 L2)", () => {
+  /**
+   * Fill the storage of the Studio that owns the run's Project.
+   * @param f - The scene.
+   */
+  async function fill(f: Fixture): Promise<void> {
+    const key = `video/full/${randomUUID()}.mp4`;
+    await pg`INSERT INTO studio_assets (studio_id,content_hash,storage_key,file_url,size_bytes,mime_type,kind,source,produced_by_user_id)
+      VALUES (${f.studioId},${randomUUID()},${key},${publicUrl(key)},${getMembershipLimits("base").storage_bytes},'video/mp4','video','upload',${f.userId})`;
+  }
+  /**
+   * What a refusal leaves behind in the Project.
+   * @param f - The scene.
+   * @returns How many tasks, holds and storage notices there are.
+   */
+  async function left(f: Fixture): Promise<{ tasks: number; holds: number; notices: number }> {
+    const [row] = await pg<{ tasks: number; holds: number; notices: number }[]>`SELECT
+      (SELECT count(*)::int FROM tasks WHERE project_id=${f.projectId}) AS tasks,
+      (SELECT count(*)::int FROM credit_holds WHERE studio_id=${f.studioId}) AS holds,
+      (SELECT count(*)::int FROM notifications WHERE user_id=${f.userId} AND type='storage.quota_exceeded') AS notices`;
+    return row!;
+  }
+
+  it.each(["a planned run", "a run on one source"])("refuses %s before it holds or queues anything, and tells the admin", async (which) => {
+    const f = await seed();
+    await fill(f);
+    const body = which === "a planned run" ? f.body : {
+      project_id: f.projectId, space_id: f.body.space_id, tool: "image.upscale", source: { url: "https://assets.example.test/fox.png" }, slots: {}, params: {}, node_ids: [randomUUID()],
+    };
+    const res = await post(f, body);
+    expect(res.status).toBe(507);
+    expect(((await res.json()) as { error: object }).error).toMatchObject({ reason: "tier_limit_reached", limit: "storage" });
+    expect(await left(f)).toEqual({ tasks: 0, holds: 0, notices: 1 });
+  });
+
+  it("answers a run accepted before the storage filled up as it stands", async () => {
+    const f = await seed();
+    const first = await post(f);
+    expect(first.status).toBe(201);
+    await fill(f);
+    const again = await post(f);
+    expect(again.status).toBe(201);
+    expect(await again.json()).toEqual(await first.json());
   });
 });
 

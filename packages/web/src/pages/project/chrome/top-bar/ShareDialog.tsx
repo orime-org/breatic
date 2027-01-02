@@ -30,10 +30,15 @@ import { projectInvitationsApi } from '@web/data/api/project-invitations';
 import { studiosApi } from '@web/data/api/studios';
 import type { Member } from '@web/data/api/members';
 import { ApiException } from '@web/data/api/types';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
+import { readTierLimits } from '@web/data/tier-limit/tier-room';
 import { refetchProjectRoster } from '@web/data/use-project-members';
+import { TierLimitAction, tierLimitWords } from '@web/features/membership/TierLimitNotice';
 import { useUIStore } from '@web/stores';
 import { useTranslation } from '@web/i18n/use-translation';
-import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole } from '@breatic/shared';
+import { interrupted } from '@web/lib/overlay-focus';
+import { normalizeEmail, type InvitableProjectRole, type PendingProjectInvitationSummary, type ProjectRole, type TierLimitReached } from '@breatic/shared';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
 import { renderSlottedText, slotMarker, withNames } from '@web/lib/slotted-text';
 import {
@@ -52,12 +57,35 @@ interface ShareDialogProps {
 }
 
 /**
+ * What stands where the invite form does in a Project with no seat left (inner#1040).
+ * It fills the popover without widening it: the rows below decide the width, and with none the popover's minimum does.
+ * @param props - The reached ceiling.
+ * @param props.reached - The ceiling.
+ * @returns What the ceiling is and the step the owner can take.
+ */
+function InviteLimit({ reached }: { reached: TierLimitReached }): React.JSX.Element {
+  const t = useTranslation();
+  const { title, body } = tierLimitWords({ reached, doing: 'upload', everyStudio: false }, t);
+  return (
+    <div className='mx-2 mb-2 flex w-0 min-w-[calc(100%-1rem)] flex-col items-start gap-3 rounded-content-sm border border-border p-3' data-testid='share-full'>
+      <div className='flex flex-col gap-1'>
+        <p className='text-sm font-semibold'>{title}</p>
+        <p className='text-pretty text-sm text-muted-foreground'>{body}</p>
+      </div>
+      <TierLimitAction remedy={reached.remedy} />
+    </div>
+  );
+}
+
+/**
  * Project invitation popover. The Owner picks members of the Project's Studio,
  * several at once, or types an address for someone outside it. Registered
  * accounts receive a notification; unregistered recipients receive a
  * registration email and claim the invitation after verifying that address.
  * The Owner can inspect and revoke live pending invitations. Membership starts
- * when the recipient confirms.
+ * when the recipient confirms. The form waits until it is known whether a seat
+ * is left; a Project with none says so in its place, and the pending
+ * invitations stay (inner#1040).
  * @param root0 - Share dialog props.
  * @param root0.projectId - Id of the project being shared; the invite call targets it.
  * @param root0.currentUserRole - The acting role read from this Project.
@@ -87,6 +115,19 @@ export function ShareDialog({
     queryFn: () => studiosApi.listMembers(studioSlug),
     enabled: open && isOwner,
   });
+  const [opening, setOpening] = React.useState({ open, count: 0 });
+  if (opening.open !== open) setOpening({ open, count: opening.count + (open ? 1 : 0) });
+  // Read on every opening, and again when the plan changes under it; the form stays while that read is out. Its key
+  // stays out of the Project's, which is read again under an open form, and it is read offline too, where it answers
+  // at once that nothing is full, instead of waiting for the connection to come back.
+  const seats = useQuery({
+    queryKey: [...PLAN_QUERY_ROOT, 'project-seats', projectId, opening.count],
+    queryFn: () => readTierLimits({ limit: 'project_members', projectId }),
+    enabled: open && isOwner,
+    gcTime: 0,
+    networkMode: 'always',
+  });
+  const noSeat = seats.data?.[0];
   const revokeKey = React.useMemo(() => ['project', projectId, 'revoke-invitation'], [projectId]);
   const revokeMutation = useMutation({
     mutationKey: revokeKey,
@@ -173,7 +214,7 @@ export function ShareDialog({
    * Invites every recipient (the picks, plus a complete address left in the
    * box) with the chosen role, one request each. All sent closes the popover;
    * any refusal keeps it open with each refused recipient still picked and its
-   * reason under its row.
+   * reason under its row; no seat left is told once by the plan prompt.
    * @returns once every invite has settled (or the error surfaced inline).
    */
   async function handleSendInvite(): Promise<void> {
@@ -194,7 +235,7 @@ export function ShareDialog({
       await queryClient.invalidateQueries({ queryKey: invitationsKey });
       const sent = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
       const refused = results.flatMap((r, i) => (r.status === 'rejected'
-        ? [[recipients[i] ?? '', r.reason instanceof ApiException ? r.reason.message : t('share.inviteFailed')] as const]
+        ? [[recipients[i] ?? '', isTierLimitRefusal(r.reason) ? null : r.reason instanceof ApiException ? r.reason.message : t('share.inviteFailed')] as const]
         : []));
       if (refused.length === 0) {
         const only = recipients.length === 1 ? recipients[0] : undefined;
@@ -208,7 +249,7 @@ export function ShareDialog({
       }
       if (sent.length > 0) toast.success(t('share.invitesSent', { count: sent.length }));
       setPicked(refused.map(([email]) => email));
-      setRowErrors(Object.fromEntries(refused));
+      setRowErrors(Object.fromEntries(refused.flatMap(([email, reason]) => (reason === null ? [] : [[email, reason]]))));
     } finally {
       setInviteSubmitting(false);
     }
@@ -232,74 +273,85 @@ export function ShareDialog({
         align='end'
         collisionPadding={8}
         className='grid max-h-[var(--radix-popover-content-available-height)] w-max min-w-80 max-w-[calc(100vw-1rem)] grid-rows-[auto_minmax(0,1fr)] p-1'
+        onOpenAutoFocus={focusPopover}
         data-testid='share-popover'
       >
         <div>
           <SectionTitle>{t('share.inviteSection')}</SectionTitle>
-          <div className='flex items-center gap-2 px-2 pb-2'>
-            <Input
-            // The box also takes names typed with an input method, which an email field switches off in some browsers.
-              type='text'
-              autoComplete='off'
-              value={invite}
-              onChange={(e) => {
-                setInvite(e.target.value);
-                if (inviteError) setInviteError(null);
-              }}
-              placeholder={t('share.invitePlaceholder')}
-              className='flex-1 text-sm'
-              data-testid='share-invite-input'
-              disabled={inviteSubmitting}
-              aria-invalid={!!inviteError || undefined}
-            />
-            <RoleSelect
-              value={inviteRole}
-              onChange={setInviteRole}
-              disabled={inviteSubmitting}
-              testId='share-invite-role'
-            />
-          </div>
-          {inviteError ? (
-            <p
-              className='px-2 pb-1 text-xs text-status-error-foreground'
-              role='alert'
-            >
-              {inviteError}
-            </p>
-          ) : null}
+          {seats.isLoading ? <Loading /> : noSeat !== undefined ? <InviteLimit reached={noSeat} /> : (
+            <>
+              <div className='flex items-center gap-2 px-2 pb-2'>
+                <Input
+                // The box also takes names typed with an input method, which an email field switches off in some browsers.
+                  type='text'
+                  autoComplete='off'
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- the popover hands focus out as it opens, before the form is there; the user opened it to type an address. Under a plan dialog the keyboard is that dialog's, which hands it here as it closes.
+                  autoFocus={!interrupted()}
+                  value={invite}
+                  onChange={(e) => {
+                    setInvite(e.target.value);
+                    if (inviteError) setInviteError(null);
+                  }}
+                  placeholder={t('share.invitePlaceholder')}
+                  className='flex-1 text-sm'
+                  data-testid='share-invite-input'
+                  disabled={inviteSubmitting}
+                  aria-invalid={!!inviteError || undefined}
+                />
+                <RoleSelect
+                  value={inviteRole}
+                  onChange={setInviteRole}
+                  disabled={inviteSubmitting}
+                  testId='share-invite-role'
+                />
+              </div>
+              {inviteError ? (
+                <p
+                  className='px-2 pb-1 text-xs text-status-error-foreground'
+                  role='alert'
+                >
+                  {inviteError}
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
         <ScrollArea scrollbars='vertical' className='min-h-0'>
-          <StudioMemberList
-            status={studioMembers.isPending ? 'loading' : studioMembers.isError ? 'error' : 'ready'}
-            error={studioMembers.error}
-            retrying={studioMembers.isFetching}
-            onRetry={retryStudioMembers}
-            candidates={candidates}
-            picked={picked}
-            rowErrors={rowErrors}
-            disabled={inviteSubmitting}
-            nobodyElse={nobodyElse}
-            searching={invite.trim() !== ''}
-            onToggle={togglePick}
-          />
-          {/* Stays at the popover's bottom edge while a long member list scrolls under it. */}
-          <div className='sticky bottom-0 z-10 bg-popover px-2 pb-2 pt-1'>
-            <Button
-              size='form'
-              className='w-full'
-              disabled={(recipients.length === 0 && invite.trim().length === 0) || inviteSubmitting}
-              loading={inviteSubmitting}
-              icon={<Send className='me-2 h-4 w-4 rtl:-scale-x-100' />}
-              onClick={handleSendInvite}
-              data-testid='share-send-invite'
-            >
-              {inviteSubmitting
-                ? t('share.inviteSending')
-                : recipients.length > 0
-                  ? t('share.inviteButtonCount', { count: recipients.length })
-                  : t('share.inviteButton')}
-            </Button>
-          </div>
+          {seats.isLoading || noSeat !== undefined ? null : (
+            <>
+              <StudioMemberList
+                status={studioMembers.isPending ? 'loading' : studioMembers.isError ? 'error' : 'ready'}
+                error={studioMembers.error}
+                retrying={studioMembers.isFetching}
+                onRetry={retryStudioMembers}
+                candidates={candidates}
+                picked={picked}
+                rowErrors={rowErrors}
+                disabled={inviteSubmitting}
+                nobodyElse={nobodyElse}
+                searching={invite.trim() !== ''}
+                onToggle={togglePick}
+              />
+              {/* Stays at the popover's bottom edge while a long member list scrolls under it. */}
+              <div className='sticky bottom-0 z-10 bg-popover px-2 pb-2 pt-1'>
+                <Button
+                  size='form'
+                  className='w-full'
+                  disabled={(recipients.length === 0 && invite.trim().length === 0) || inviteSubmitting}
+                  loading={inviteSubmitting}
+                  icon={<Send className='me-2 h-4 w-4 rtl:-scale-x-100' />}
+                  onClick={handleSendInvite}
+                  data-testid='share-send-invite'
+                >
+                  {inviteSubmitting
+                    ? t('share.inviteSending')
+                    : recipients.length > 0
+                      ? t('share.inviteButtonCount', { count: recipients.length })
+                      : t('share.inviteButton')}
+                </Button>
+              </div>
+            </>
+          )}
           {isOwner ? (
             <ReadState
               status={invitations.isPending ? 'loading' : invitations.isError ? 'error' : 'ready'}
@@ -328,6 +380,16 @@ export function ShareDialog({
       </PopoverContent>
     </Popover>
   );
+}
+
+/**
+ * Focuses the popover itself on opening: the invite input takes the caret when it comes, and until then Radix would
+ * focus the first pending invitation, whose tooltip opens on focus.
+ * @param event - Radix's focus-on-open event, whose current target is the popover.
+ */
+function focusPopover(event: Event): void {
+  event.preventDefault();
+  (event.currentTarget as HTMLElement).focus();
 }
 
 /** The Studio member list and the states it can be in. */
@@ -405,6 +467,15 @@ interface ReadStateProps {
 }
 
 /**
+ * The line a part of the popover shows while it is read.
+ * @returns The line.
+ */
+function Loading(): React.JSX.Element {
+  const t = useTranslation();
+  return <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>;
+}
+
+/**
  * The loading line, or the read error with a retry button; nothing once the data is in.
  * @param props - The read's status, its error and the retry.
  * @param props.status - Whether the read is loading, failed or done.
@@ -416,7 +487,7 @@ interface ReadStateProps {
  */
 function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateProps): React.JSX.Element | null {
   const t = useTranslation();
-  if (status === 'loading') return <p className='px-2 pb-2 text-xs text-muted-foreground'>{t('common.loading')}</p>;
+  if (status === 'loading') return <Loading />;
   if (status === 'ready') return null;
   return (
     <div className='flex items-center gap-2 px-2 pb-2'>
@@ -598,7 +669,7 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
         </TooltipTrigger>
         <TooltipContent portal dir='ltr' className='max-w-sm break-all'>{invitation.email}</TooltipContent>
       </Tooltip>
-      <Badge variant='outline' className='shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
+      <Badge variant='outline' className='ms-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
         {invitation.awaitingSignup ? `${role} · ${t('share.awaitingSignup')}` : t('share.pendingBadge', { role })}
       </Badge>
       <Button variant='outline' size='sm' loading={revoking} onClick={handleRevoke}>

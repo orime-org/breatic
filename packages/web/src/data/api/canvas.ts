@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { RetakeLimits } from '@breatic/shared/mini-tools';
-import type { CanvasPasteAnswer, CanvasPasteInput, CanvasRunCreateInput, NodeResultCell, NodeTaskCounts, NodeTaskEntry, TaskCreateInput } from '@breatic/shared';
+import type { CanvasPasteAnswer, CanvasPasteInput, CanvasRunCreateInput, NodeResultCell, NodeTaskCounts, NodeTaskEntry, TaskCreateInput, TierLimitReached } from '@breatic/shared';
 
 import { NO_CLIENT_TIMEOUT } from '@web/data/api/assets';
-import { apiDelete, apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
+import { apiDelete, apiGet, apiPost, generationRequest, runOnceRequest } from '@web/data/api/request';
+import { tellTierLimit, thisPress } from '@web/data/tier-limit/tier-limit-prompt';
 import { bodyOrTransfer } from '@web/data/upload/transfer-body';
 
 export interface CanvasTask {
@@ -253,19 +254,21 @@ export const canvasApi = {
    * @throws {import('@web/data/api/types').ApiException} On 402 / 409 / 503 etc.
    */
   createTask(body: TaskCreateInput, key: string): Promise<CanvasTask> {
-    return apiPost<CanvasTask>('/canvas/tasks', body, runOnceRequest(key));
+    return apiPost<CanvasTask>('/canvas/tasks', body, generationRequest(key));
   },
   /**
    * Run every generation of a placed proposal card (inner#2193): the server admits each step with no upstream and
-   * runs the rest once the steps they wait on have results.
+   * runs the rest once the steps they wait on have results. Steps refused for storage are told by the one prompt.
    * @param body - The `POST /canvas/runs` request body.
    * @param key - The press's `Idempotency-Key`; a re-send with it runs nothing new.
    * @returns Each step's task.
    * @throws {import('@web/data/api/types').ApiException} On 404 / 403 without edit access to the Project, 409 while the
    *   same press is still in flight, 429 from the rate limit; a step refused for credits ends on its node, not as a 402.
    */
-  createRun(body: CanvasRunCreateInput, key: string): Promise<{ steps: { node_id: string; task_id: string }[] }> {
-    return apiPost<{ steps: { node_id: string; task_id: string }[] }>('/canvas/runs', body, runOnceRequest(key));
+  async createRun(body: CanvasRunCreateInput, key: string): Promise<{ steps: { node_id: string; task_id: string }[] }> {
+    const run = await apiPost<{ steps: { node_id: string; task_id: string }[]; full?: TierLimitReached }>('/canvas/runs', body, generationRequest(key));
+    if (run.full !== undefined) tellTierLimit(run.full, { doing: 'generate' });
+    return run;
   },
   /**
    * Start a run that reads one node's media into a text node the browser has
@@ -348,7 +351,7 @@ export const canvasApi = {
       node_id: string;
     },
   ): Promise<{ task_id: string }> {
-    return apiPost<{ task_id: string }>('/canvas/ingest-url', body);
+    return apiPost<{ task_id: string }>('/canvas/ingest-url', body, { press: thisPress() });
   },
   /**
    * Keep a copy of what a text node says right now (#2175).
@@ -380,14 +383,15 @@ export const canvasApi = {
    * write each copy's history (inner#1349). One paste is one request, whatever it names: the server checks the
    * Studio's storage once, before it files anything (inner#2467).
    * @param body - The project, the addresses the copies name, and their history.
+   * @param press - The mark the requests of one press share (`thisPress`), when it sends others.
    * @returns Old address → address in this Studio (null for a cover that could not be filed), and what
    *   this Studio's ledger holds for each address it maps to.
    * @throws {import('@web/data/api/types').ApiException} On a refused request (400 / 403 / 404 / 413 / 429 / 502 / 507), or when the transfer ticket is refused.
    * @throws {Error} When a body over the request limit could not be moved through storage.
    */
-  async paste(body: CanvasPasteInput): Promise<CanvasPasteAnswer> {
+  async paste(body: CanvasPasteInput, press?: string): Promise<CanvasPasteAnswer> {
     // Long text history goes through storage when it is over the request limit (inner#1006).
-    return apiPost<CanvasPasteAnswer>('/canvas/paste', await bodyOrTransfer(body.project_id, body), NO_CLIENT_TIMEOUT);
+    return apiPost<CanvasPasteAnswer>('/canvas/paste', await bodyOrTransfer(body.project_id, body), { ...NO_CLIENT_TIMEOUT, press });
   },
 
   listTasks(projectId: string, params: { page?: number; limit?: number } = {}) {

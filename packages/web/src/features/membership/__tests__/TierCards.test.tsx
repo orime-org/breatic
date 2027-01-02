@@ -210,10 +210,10 @@ describe('TierCards — four cards, two periods, seven situations', () => {
           expect(shown(card), `${card} card`).toBe(MATRIX[period][situation][card]);
         }
         // The fourth card never sells anything, so no situation changes it.
-        expect(screen.getByTestId('membership-contact-sales')).toHaveAttribute(
-          'href',
-          'mailto:contact@breatic.ai',
-        );
+        const contact = screen.getByTestId('membership-contact-sales');
+        expect(contact).toHaveAttribute('href', 'mailto:contact@breatic.ai');
+        // Beside the page: in it, the Project page would ask the user to leave (inner#1040).
+        expect(contact).toHaveAttribute('target', '_blank');
       });
     }
   }

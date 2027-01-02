@@ -352,7 +352,7 @@ describe('nothing used, nothing read (U10)', () => {
     show(client);
     await screen.findByText('20 GiB');
     fetchStorage.mockRejectedValueOnce(new Error('down'));
-    await act(() => client.invalidateQueries({ queryKey: ['studio-usage', 'acme', 'storage'] }));
+    await act(() => client.invalidateQueries({ queryKey: ['plan', 'studio-storage', 'acme'] }));
     const failed = await screen.findByRole('alert');
     fetchStorage.mockReturnValueOnce(new Promise(() => {}));
     await userEvent.click(within(failed).getByRole('button', { name: '重试' }));

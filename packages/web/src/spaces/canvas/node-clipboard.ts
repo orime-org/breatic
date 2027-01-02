@@ -21,6 +21,7 @@ import { validResultCells } from '@web/data/yjs/node-view';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import { MENTION_LABEL_ATTR } from '@web/spaces/canvas/generate/reference-mention';
 import { regionOf, regionOwnsKeyboard } from '@web/features/active-region/keyboard-scope';
+import { modalOpen } from '@web/lib/overlay-focus';
 
 import {
   createEmptyNode,
@@ -266,14 +267,15 @@ export function parseClipboard(text: string): ClipboardPayload | null {
  * The canvas takes a paste while the space holds the keyboard. Its own nodes
  * it also takes after a click in another region: copying a picture in the
  * agent column leaves the keyboard there, and canvas nodes have nowhere else
- * to go. A paste inside an open overlay stays the overlay's.
+ * to go. A paste inside an open overlay stays the overlay's, and under a modal the
+ * canvas takes none.
  * @param target - The paste event's target.
  * @param text - The clipboard's plain text.
  * @returns Whether the canvas handles this paste.
  */
 export function canvasTakesPaste(target: EventTarget | null, text: string): boolean {
   if (regionOwnsKeyboard(target, 'space')) return true;
-  if (!text.startsWith(CLIPBOARD_MARKER) || !(target instanceof Element)) return false;
+  if (!text.startsWith(CLIPBOARD_MARKER) || !(target instanceof Element) || modalOpen()) return false;
   return target === document.body || regionOf(target) !== null;
 }
 

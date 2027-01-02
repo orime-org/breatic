@@ -245,6 +245,11 @@ export class ModelImportController {
       } });
       return null;
     }
+    // A full storage is told by the plan prompt; the model stays here to confirm again.
+    if (answer.kind === 'refused' && answer.reason === 'storage') {
+      this.publish({ phase: 'ready' });
+      return null;
+    }
     const error = answer.kind === 'refused' ? new UploadFailedError(answer.reason) : new Error('Upload did not start');
     this.publish({ phase: 'failed', error, uploadFailure: modelUploadFailure(error, prepared.file.name) });
     return null;

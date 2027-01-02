@@ -194,6 +194,7 @@ import {
   type UploadFailure,
 } from '@web/data/upload/media-upload';
 import { hashFile } from '@web/data/upload/hash';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import type { MiniToolUploadTag, NodeUploadTag } from '@web/data/upload/ingest-upload';
 import {
   getRetryUpload,
@@ -4210,13 +4211,19 @@ function CanvasSpaceInner({
       if (!accept || !input) return; // 3d / web have no picker yet
       // Only modalities present in UPLOAD_ACCEPT reach here, so the narrowing
       // cast is safe; the modality rides along for the fill's type gate.
-      uploadTargetRef.current = {
-        nodeId,
-        modality: modality as UploadNodeSpec['nodeType'],
+      /** Open the picker, filtered to the node's kind. */
+      const open = (): void => {
+        uploadTargetRef.current = {
+          nodeId,
+          modality: modality as UploadNodeSpec['nodeType'],
+        };
+        input.accept = accept;
+        input.value = '';
+        input.click();
       };
-      input.accept = accept;
-      input.value = '';
-      input.click();
+      // A text node's file is read into the node; every other kind is stored.
+      if (modality === 'text') open();
+      else void withTierRoom({ limit: 'storage', projectId }, open);
     },
     [sessionStore, readOnly, projectId, spaceId, t],
   );
@@ -4733,7 +4740,7 @@ function CanvasSpaceInner({
         fillUploads,
         exportDrawing,
         exportExpand,
-        uploadImage: (file) => uploadDerivedImage(file, { projectId, spaceId }),
+        uploadImage: (file) => uploadDerivedImage(file, { projectId, spaceId, generating: true }),
         setExporting: (exporting) => sessionStore.getState().setMiniToolExporting(exporting, session),
         stillOpen: () => sessionStore.getState().panelSession === session,
         onBuilt: (built, group) => showMiniToolResults(nodeId, built, group),

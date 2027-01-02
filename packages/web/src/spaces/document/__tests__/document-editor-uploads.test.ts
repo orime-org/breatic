@@ -134,7 +134,7 @@ describe('a file pasted into a body built for a Space', () => {
       expect(upload.media).toHaveBeenCalledTimes(1);
     });
     expect(upload.media.mock.calls[0]![0]).toBe(file);
-    expect(upload.media.mock.calls[0]![1]).toEqual({ projectId: 'p1', spaceId: 's1', uploadId: expect.any(String), uploadTarget: 'document' });
+    expect(upload.media.mock.calls[0]![1]).toEqual({ projectId: 'p1', spaceId: 's1', uploadId: expect.any(String), uploadTarget: 'document', press: expect.any(String) });
   });
 
   it('refused, is named apart from the sentence that refuses it (inner#2466)', async () => {

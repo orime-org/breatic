@@ -41,8 +41,9 @@ export type DocumentProposalCardState = 'working' | 'applied';
  * showed where the proposal points. `left`: the user switched away from, or
  * closed, the document a locate or "View" press was waiting on (inner#1646).
  * `refused`: not written, and the user was already told why: the Space's size
- * left no room (with a refusal, inner#1790), or collab refused the annotation write
- * and its client said so (no refusal, inner#2291).
+ * left no room (with a refusal, inner#1790), or, with no refusal, collab refused the
+ * annotation write and its client said so (inner#2291) or the plan prompt told a full
+ * storage (inner#1040).
  * `stylesFailed`: a setting card's film style words could not be read (inner#2322).
  */
 export type DocumentProposalOutcome =
@@ -98,7 +99,7 @@ const FAILED_KEY: Readonly<Record<PressKind, string>> = {
  */
 function tell(proposal: DocumentProposal, action: LandingAction, outcome: DocumentProposalOutcome, leftOut: number, refusal: SpaceRefusal | undefined): void {
   if (outcome === 'refused') {
-    // A rebuild, or a refusal the annotation write already announced, said its own sentence.
+    // A rebuild, or a refusal already announced (the annotation write's, a full storage's), said its own sentence.
     if (refusal !== undefined && refusal.reason !== 'resyncing') toast.warning(t('spaces.sizeCap.proposal'));
   } else if (outcome === 'failed') {
     toast.error(t(FAILED_KEY[pressKind(proposal, action)]));

@@ -16,6 +16,7 @@ import { LeaveProjectDialog } from '@web/features/project-manage/LeaveProjectDia
 import { useLeaveProject } from '@web/features/project-manage/use-leave-project';
 import { useProjectActions } from '@web/features/project-manage/use-project-actions';
 import { ProjectUsageDialog } from '@web/features/usage/ProjectUsageDialog';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { useRenameProject } from '@web/features/project-manage/use-rename-project';
@@ -109,7 +110,9 @@ export function ProjectCardMenu({ project, placement = 'card' }: ProjectCardMenu
     [reset, t],
   );
 
-  const openPicker = React.useCallback((): void => inputRef.current?.click(), []);
+  const openPicker = React.useCallback((): void => {
+    void withTierRoom({ limit: 'storage', projectId: project.id }, () => inputRef.current?.click());
+  }, [project.id]);
   const openRename = React.useCallback((): void => setRenaming(true), []);
   const openArchive = React.useCallback((): void => setConfirmingArchive(true), []);
   const openUsage = React.useCallback((): void => setShowingUsage(true), []);

@@ -34,7 +34,8 @@ export interface ProjectActions {
  * refetches every studio's project lists (live and archived; the banner does
  * not know the studio's slug), the Recent landing, and the project's own
  * detail for anyone who has it open. A failure toasts the server's sentence,
- * which names the reason (a full studio, an already-archived project).
+ * which names the reason (an already-archived project); a full studio is told
+ * by the plan prompt.
  * @param projectId - The project.
  * @returns The three actions and whether one is running.
  */

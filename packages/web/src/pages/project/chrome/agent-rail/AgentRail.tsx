@@ -216,7 +216,7 @@ export function AgentRail({ projectId, projectName }: { projectId: string; proje
         </ScrollArea>
       </div>
       {dialog === null ? (
-        <AvatarFilePicker ref={filePicker} onCropped={cropped} />
+        <AvatarFilePicker ref={filePicker} projectId={projectId} onCropped={cropped} />
       ) : dialog.mode === 'edit' && editing === undefined ? null : (
         <AgentDialog
           key={dialog.mode === 'edit' ? dialog.id : 'create'}

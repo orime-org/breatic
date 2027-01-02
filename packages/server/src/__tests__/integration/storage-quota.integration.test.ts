@@ -208,7 +208,7 @@ describe("assertStorageAllowance", () => {
     await seedAsset(personalStudioId, userId, 1024);
 
     await expect(
-      assertStorageAllowance(projectId, "upload"),
+      assertStorageAllowance(projectId, "upload", userId),
     ).resolves.toBeUndefined();
   });
 
@@ -219,7 +219,7 @@ describe("assertStorageAllowance", () => {
 
     // Exactly at the ceiling is already refused: the rule is "more than zero
     // left", so zero left is full (user 2026-08-19).
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject({
+    await expect(assertStorageAllowance(projectId, "upload", userId)).rejects.toMatchObject({
       statusCode: 507,
     });
   });
@@ -241,7 +241,7 @@ describe("assertStorageAllowance", () => {
 
     // 判操作者的话这里会抛：editor 自己那份正好压满 base 的上限。
     await expect(
-      assertStorageAllowance(projectId, "upload"),
+      assertStorageAllowance(projectId, "upload", editor.userId),
     ).resolves.toBeUndefined();
   });
 
@@ -255,7 +255,7 @@ describe("assertStorageAllowance", () => {
     const projectId = await insertProject(teamStudioId, admin.userId);
     await seedAsset(admin.personalStudioId, admin.userId, BASE_STORAGE);
 
-    await expect(assertStorageAllowance(projectId, "generate")).rejects.toMatchObject({
+    await expect(assertStorageAllowance(projectId, "generate", admin.userId)).rejects.toMatchObject({
       statusCode: 507,
     });
   });
@@ -278,7 +278,7 @@ describe("assertStorageAllowance", () => {
     // the assertion cannot be satisfied by either number alone.
     await seedAsset(personalStudioId, userId, BASE_STORAGE + 1);
 
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject({
+    await expect(assertStorageAllowance(projectId, "upload", userId)).rejects.toMatchObject({
       statusCode: 507,
     });
   });
@@ -293,7 +293,7 @@ describe("assertStorageAllowance", () => {
     await seedAsset(personalStudioId, userId, PRO_STORAGE * 10);
 
     await expect(
-      assertStorageAllowance(projectId, "generate"),
+      assertStorageAllowance(projectId, "generate", userId),
     ).resolves.toBeUndefined();
   });
 });
@@ -310,8 +310,8 @@ describe("assertStorageAllowance — the refusal's log line", () => {
     const projectId = await insertProject(personalStudioId, userId);
     await seedAsset(personalStudioId, userId, BASE_STORAGE);
 
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject({ statusCode: 507 });
-    await expect(assertStorageAllowance(projectId, "upload")).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(projectId, "upload", userId)).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(projectId, "upload", userId)).rejects.toMatchObject({ statusCode: 507 });
 
     const lines = logged.filter((l) => l.line === "storage_quota_exceeded");
     expect(lines).toHaveLength(2);

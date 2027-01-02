@@ -59,6 +59,23 @@ describe('LeaveProjectGuard (#1787)', () => {
     resetRunOnceForTests();
   });
 
+  // The browser asks the page inside `location.assign` itself, before the press's `onDone` has returned (inner#1040 L4).
+  it('lets a press that is taking the page to the payment site leave without asking', async () => {
+    render(<LeaveProjectGuard />);
+    let asked: boolean | undefined;
+    await runOnce('membership', {
+      scope: 'credits-checkout', prepare: async () => ({}), send: async () => ({ url: 'https://pay.example' }),
+      onDone: () => {
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        asked = unload.defaultPrevented;
+        return 'leaving';
+      },
+    });
+    expect(asked).toBe(false);
+    expect(getRunning('membership')).toBeDefined();
+  });
+
   it('renders nothing (no dialog) while not blocked', () => {
     render(<LeaveProjectGuard />);
     expect(screen.queryByText('project.leaveGuard.title')).toBeNull();

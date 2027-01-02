@@ -14,7 +14,7 @@
 import type { ChatAttachedChip } from '@breatic/shared';
 
 import { chatAttachments, readyItem } from '@web/stores/chat-attachments';
-import { keepAcrossUpdate } from '@web/stores/reload-for-update';
+import { keepAcrossReload } from '@web/stores/reload-for-update';
 
 /** A message the user sent, as it went out. */
 export interface SentMessage {
@@ -34,9 +34,9 @@ interface Standing {
   kept: Record<string, string>;
 }
 
-/** Each conversation's, from what an update reload carried. */
+/** Each conversation's, from what the page before kept. */
 const standings: Map<string, Standing> = new Map(
-  Object.entries((keepAcrossUpdate('composerHistory', (): unknown => Object.fromEntries(standings)) ?? {}) as Record<string, Standing>),
+  Object.entries((keepAcrossReload('composerHistory', (): unknown => Object.fromEntries(standings)) ?? {}) as Record<string, Standing>),
 );
 
 /** What this page sent and the conversation has not been seen to hold, oldest first. */

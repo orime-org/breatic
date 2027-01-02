@@ -151,16 +151,30 @@ describe("understandMedia — what a refusal is about", () => {
     understand.mockRejectedValueOnce(new UpstreamRequestRejected("m", "openrouter", "the words", [], { status }));
     const err = await thrown(understandMedia({ ...base, media: [...media] }));
     expect(err).toBeInstanceOf(UnderstandRefused);
-    expect(err).toMatchObject({ status, kind, detail: "the words", blocked: false });
+    expect(err).toMatchObject({ status, kind, detail: "the words" });
   });
 
-  it("says when the upstream said it blocked the content", async () => {
-    understand.mockRejectedValueOnce(new UpstreamRequestRejected("m", "openrouter", "blocked", [], { status: 403, reason: "content_blocked" }));
-    expect(await thrown(understandMedia({ ...base, media: [AUDIO] }))).toMatchObject({ kind: "deployment", blocked: true });
+  it.each([200, 403, 500])("calls a %s the upstream said was a content block a content filter", async (status) => {
+    understand.mockRejectedValueOnce(new UpstreamRequestRejected("m", "openrouter", "blocked", [], { status, reason: "content_blocked" }));
+    expect(await thrown(understandMedia({ ...base, media: [AUDIO] }))).toMatchObject({ status, kind: "content-filter" });
   });
 
   it("calls a deployment with no upstream for the model a deployment matter", async () => {
     understand.mockRejectedValueOnce(new NoUpstreamAvailable("m", [{ upstream: "openrouter", kind: "missing_key", envVar: "OPENROUTER_API_KEY" }]));
+    expect(await thrown(understandMedia({ ...base, media: [AUDIO] }))).toMatchObject({ kind: "deployment" });
+  });
+
+  it.each([
+    ["overloaded", { upstream: "openrouter", kind: "failed", failure: "http_status", status: 503 }],
+    ["asked too often", { upstream: "openrouter", kind: "failed", failure: "http_status", status: 429 }],
+    ["not to be reached", { upstream: "openrouter", kind: "failed", failure: "not_sent" }],
+  ] as const)("calls a call no upstream served because each was %s a passing matter", async (_, reason) => {
+    understand.mockRejectedValueOnce(new NoUpstreamAvailable("m", [reason]));
+    expect(await thrown(understandMedia({ ...base, media: [AUDIO] }))).toMatchObject({ kind: "transient" });
+  });
+
+  it("calls a call no upstream served because our key was refused a deployment matter", async () => {
+    understand.mockRejectedValueOnce(new NoUpstreamAvailable("m", [{ upstream: "openrouter", kind: "failed", failure: "insufficient_balance" }]));
     expect(await thrown(understandMedia({ ...base, media: [AUDIO] }))).toMatchObject({ kind: "deployment" });
   });
 

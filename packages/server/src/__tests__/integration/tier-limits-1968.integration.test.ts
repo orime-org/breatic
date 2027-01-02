@@ -145,8 +145,8 @@ describe("1968 tier limits at the gates", () => {
     const refused = runWithLocale("zh-CN", () => studioInviteService.createInvite(s.slug, admin.id, invitee.email, "guest"));
     await expect(refused).rejects.toMatchObject({
       statusCode: 409,
-      name: "ConflictError",
-      message: "这个工作室的会员等级最多可有 50 位成员，升级可添加更多。",
+      name: "TierLimitReachedError",
+      message: "这个工作室最多可以有 50 位成员。",
     });
     expect(await invitations(s.id)).toBe(before);
   });
@@ -168,7 +168,7 @@ describe("1968 tier limits at the gates", () => {
     const invitee = await user("base");
     await expect(studioInviteService.createInvite(s.slug, admin.id, invitee.email, "guest")).rejects.toMatchObject({
       statusCode: 409,
-      message: "This studio's plan allows up to 10 members. Upgrade to add more.",
+      message: "This studio can have up to 10 members.",
     });
   });
 
@@ -183,7 +183,7 @@ describe("1968 tier limits at the gates", () => {
     const invitee = await user("base");
     await expect(projectInviteService.createInvite(p, admin.id, invitee.email, "viewer")).rejects.toMatchObject({
       statusCode: 409,
-      message: "This project allows up to 8 collaborators. Upgrade to add more.",
+      message: "This project allows up to 8 collaborators.",
     });
   });
 
@@ -201,13 +201,13 @@ describe("1968 tier limits at the gates", () => {
     const fullStudio = await studio(full.id, "personal");
     const fullProject = await project(fullStudio.id, full.id);
     await bytes(fullStudio.id, full.id, 107374182400);
-    await expect(assertStorageAllowance(fullProject, "upload")).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(fullProject, "upload", full.id)).rejects.toMatchObject({ statusCode: 507 });
 
     const room = await user("pro");
     const roomStudio = await studio(room.id, "personal");
     const roomProject = await project(roomStudio.id, room.id);
     await bytes(roomStudio.id, room.id, 107374182399);
-    await expect(assertStorageAllowance(roomProject, "upload")).resolves.toBeUndefined();
+    await expect(assertStorageAllowance(roomProject, "upload", room.id)).resolves.toBeUndefined();
   });
 
   it("I-04 the catalog offers 2, 5 and 10 running tasks", async () => {

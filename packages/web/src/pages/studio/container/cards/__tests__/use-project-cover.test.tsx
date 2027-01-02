@@ -144,7 +144,7 @@ describe('useProjectCover', () => {
     expect(result.current.error).toBeNull();
   });
 
-  it('says the storage is full when the account has no room, and leaves the cover alone', async () => {
+  it('leaves a full storage to the plan prompt, and the cover alone', async () => {
     uploadPicture.mockRejectedValue(new UploadFailedError('storage'));
     const { result } = setup();
 
@@ -152,9 +152,9 @@ describe('useProjectCover', () => {
       result.current.upload(new Blob(['x'], { type: 'image/jpeg' }));
     });
 
-    await waitFor(() =>
-      expect(result.current.error).toBe('studio.container.cover.error.storage'),
-    );
+    await waitFor(() => expect(result.current.uploading).toBe(false));
+    expect(result.current.error).toBeNull();
+    expect(result.current.done).toBe(false);
     expect(setCover).not.toHaveBeenCalled();
   });
 

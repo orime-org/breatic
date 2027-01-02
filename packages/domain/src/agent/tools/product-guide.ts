@@ -590,8 +590,13 @@ export function renderProductGuide(): string {
       `${quoted(t("server.project.email_not_registered_no_mail"))} A delivery failure says ` +
       `${quoted(t("server.project.invite_mail_failed"))} Other refusals include ` +
       `${quoted(t("server.project.already_member"))} or ` +
-      `${quoted(t("server.project.already_invited"))} (a full project says how many collaborators its plan ` +
-      "allows: the plan of the studio's admin, so only their upgrade raises it). Next is a question-mark icon " +
+      `${quoted(t("server.project.already_invited"))} When the project already has as many collaborators as the plan of the ` +
+      `studio's admin allows, ${quoted(t("membership.limit.projectMembers"))} with that number stands in place of the box, the list ` +
+      "and the button, and the outstanding invitations stay below. If the last seat goes while the popover is open, pressing " +
+      "the button opens a dialog saying so, and those people stay ticked with nothing under their row. Where the deployment takes payments, the admin sees " +
+      `${quoted(t("membership.action.upgrade"))} with it, which opens their membership over the page, or ` +
+      `${quoted(t("membership.contactSales"))} on an enterprise agreement; anyone else is told ` +
+      `${quoted(t("membership.limit.remedyAskAdmin"))} Next is a question-mark icon ` +
       `whose menu has ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
       `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
       `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
@@ -826,7 +831,8 @@ export function renderProductGuide(): string {
       "as a small " +
       "chip in the box above the text, with a type and a name and a spinner while it uploads; hovering it " +
       "previews it and its X removes it. A " +
-      "chip that could not be uploaded or read shows a red mark and says why; it has to be removed with its X before " +
+      `chip that could not be uploaded or read shows a red mark and says why, or only ${quoted(t("chat.composer.attachmentFailed", { reason: "upload" }))} for ` +
+      "anything else that stopped the upload, a lost connection or a full storage among them; it has to be removed with its X before " +
       "the message can go. Something that cannot be attached at all -- too many items, a file too large or of a " +
       `kind that is not taken, or ${quoted(t("chat.composer.attachTooLong"))} -- is said in a short message at ` +
       "the top of the screen that goes away by itself. When a message cannot be sent at that moment, such a " +
@@ -1563,7 +1569,7 @@ export function renderProductGuide(): string {
     "Once pressed, the run can still be refused by the server with one of these (the star in the top bar " +
       "shows the credit balance):",
     `  - ${quoted(t("canvas.generatePanel.errorCredits"))}`,
-    `  - ${quoted(t("canvas.generatePanel.errorStorageFull"))}`,
+    `  - ${quoted(t("membership.limit.storage"))}, as a dialog (see the When something is wrong section)`,
     `  - ${quoted(t("canvas.generatePanel.errorUnavailable"))}`,
     `  - ${quoted(t("canvas.generatePanel.errorFailed"))}`,
     "  - when a monthly spend limit the Studio's admin set is reached, with no button, since adding credits does " +
@@ -3413,7 +3419,7 @@ export function renderProductGuide(): string {
     `- ${quoted(t("spaces.readOnlyNotice"))} at the top of a 3D or Timeline space, or ` +
       `${quoted(t("spaces.annotatedReadOnlyNotice"))} at the top of a canvas or document, with ` +
       `${quoted(t("spaces.readOnlyReconnect"))}: the space already has as many open editing connections as the ` +
-      "plan of the studio's admin allows (only their upgrade raises it), and every browser tab that has the " +
+      "plan of the studio's admin allows (where the deployment takes payments, their upgrade raises it, or on an enterprise agreement a change to the agreement), and every browser tab that has the " +
       "space open counts, the user's own included. Closing other tabs on it and reconnecting, which reloads " +
       "the page, can free one.",
     "- Going elsewhere in the site while local Canvas or Document edits have not synced, an upload or file read is unfinished, or a generation, tool run or Motion execution the server has not yet accepted is waiting, asks " +
@@ -3436,12 +3442,24 @@ export function renderProductGuide(): string {
       `closes; the project's Owner can bring the space back from ${quoted(t("activity.header"))}.`,
     `- When this chat cannot load, it is covered with ${quoted(t("chat.load.failedTitle"))} or ` +
       `${quoted(t("chat.load.refusedTitle"))} and ${quoted(t("chat.load.retry"))}.`,
-    `- ${quoted(t("canvas.upload.storageFull"))} when uploading or when pasting pictures, videos or sounds ` +
-      "into another studio, or " +
-      `${quoted(t("canvas.generatePanel.errorStorageFull"))} when generating: the storage of the studio's admin ` +
-      "is full, counted across every studio they administer. What is already there keeps working, but nothing " +
-      "new can be uploaded or generated until they upgrade; an admin on an enterprise agreement contacts us to change the agreement. The bell's " +
-      `${quoted(t("notifications.headline.storageQuotaExceeded"))} is the same thing.`,
+    `- A dialog titled ${quoted(t("membership.limit.storage"))}: the storage of the studio's admin is full, counted across every ` +
+      "studio they administer. Anything that would store a new picture, video, sound or 3D file is refused with it, uploads " +
+      "and generations alike; what is already there keeps working. Deleting nodes or spaces, or archiving projects, frees none of it; the " +
+      "admin handing a team studio to someone else does. It opens instead of the file picker when a picture, video or sound " +
+      "node, media for a document, a 3D or Timeline space or an Agent's picture asks for a file, and right after the user acts " +
+      `everywhere else, the chat box included, where the dialog says why and the chip says only ${quoted(t("chat.composer.attachmentFailed", { reason: "upload" }))}. ` +
+      "What runs without the user pressing anything opens no dialog and says it where it reports: a proposal's step that waited " +
+      "for another on its node, and whatever the Agent stores itself in the Agent's reply, be it a picture to save, a picture " +
+      "its search found and it wants to look at, or a long video or sound behind a link. Text is still read in, a Word file's too, but the pictures in that file fail. Content the studio " +
+      "already keeps takes no room, so pasting it again works. For the admin the dialog says how much storage they have; for " +
+      `anyone else it says ${quoted(t("canvas.upload.storageFull"))} or, for a generation, ` +
+      `${quoted(t("canvas.generatePanel.errorStorageFull"))} ${quoted(t("membership.limit.gotIt"))}, or ` +
+      `${quoted(t("membership.close"))} beside a next step, puts it away. The bell's ` +
+      `${quoted(t("notifications.headline.storageQuotaExceeded"))} is the same thing. ` +
+      "Where the deployment takes payments, the dialog also gives the next step: the admin gets " +
+      `${quoted(t("membership.action.upgrade"))}, which opens their membership over the page with everything on it kept, or ` +
+      `${quoted(t("membership.contactSales"))} on an enterprise agreement, whose storage only a change to the agreement raises; ` +
+      `anyone else is told ${quoted(t("membership.limit.remedyAskAdmin"))}`,
     "- Each space has a size limit. As a space nears it, a notice at the top of the space says how much it is " +
       "using and that past the limit no more content can be added. Once it is full the notice says so, and only " +
       `deleting works until it is back under the limit: anything that adds or changes content is refused with ${quoted(t("spaces.sizeCap.add"))} ` +
@@ -3509,6 +3527,10 @@ export const productGuide: Tool<z.infer<typeof inputSchema>, string> = tool({
   description:
     `How the user operates our product, in sections; name the ones you need. ${PREAMBLE} ` +
     `Sections: ${renderIndex()} ` +
+    "Whatever a section says of something that fails or is refused, what a full storage stops is told in " +
+    'a dialog, which "When something is wrong" describes, ' +
+    "except where nobody pressed anything: a proposal's step that waited for another (on its node) and whatever the Agent " +
+    "stores itself (in its reply). " +
     "Read the sections before telling the user how to do something here. " +
     "Describe only what it says. Name a control with words on it by the quoted name it gives, " +
     "which is what the user's screen shows; describe an icon-only control the way it describes it.",

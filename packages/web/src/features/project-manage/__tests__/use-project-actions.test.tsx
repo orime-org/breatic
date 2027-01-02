@@ -76,6 +76,15 @@ describe('useProjectActions', () => {
     );
   });
 
+  it('leaves a full Studio to the plan prompt', async () => {
+    vi.mocked(projectsApi.restore).mockRejectedValue(new ApiException({ status: 409, message: 'This studio is full.', reason: 'tier_limit_reached', fromServer: true }));
+    const { result } = setup();
+    await act(async () => { result.current.restore(); });
+    await waitFor(() => expect(projectsApi.restore).toHaveBeenCalledOnce());
+    await act(async () => undefined);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('toasts the server reason when restore is refused, and refreshes nothing', async () => {
     vi.mocked(projectsApi.restore).mockRejectedValue(
       new ApiException({ status: 409, message: 'This studio is full.', fromServer: true }),

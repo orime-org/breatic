@@ -14,6 +14,7 @@ import type { AgentHand } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
 import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
 import type { LandedStep } from '@web/pages/project/chat/local-steps';
+import { refusedFormatParams } from '@web/spaces/canvas/canvas-upload';
 import { uploadFailureMessageKey } from '@web/spaces/canvas/upload-failure';
 import type { SpaceReadLimits } from '@web/pages/project/chat/space-request-read';
 
@@ -113,11 +114,11 @@ export async function folderFile({ host, runId }: PageToolDeps, path: string): P
  * @param failure - How the upload ended.
  * @param failure.reason - The reason.
  * @param failure.serverMessage - The server's own sentence, when it gave one.
- * @param filename - The file.
+ * @param file - The file.
  * @returns The refusal.
  */
-export function uploadRefusal({ reason, serverMessage }: Pick<UploadFailure, 'reason' | 'serverMessage'>, filename: string): ToolRefusal {
-  return new ToolRefusal(serverMessage ?? t(uploadFailureMessageKey(reason), { filename })); // direction:allow a program reads it, not a screen
+export function uploadRefusal({ reason, serverMessage }: Pick<UploadFailure, 'reason' | 'serverMessage'>, file: File): ToolRefusal {
+  return new ToolRefusal(serverMessage ?? t(uploadFailureMessageKey(reason), { filename: file.name, ...refusedFormatParams(file) })); // direction:allow a program reads it, not a screen
 }
 
 /**
@@ -132,7 +133,7 @@ export function uploadRefusal({ reason, serverMessage }: Pick<UploadFailure, 're
  */
 export async function storeFile(file: File, where: { projectId: string; spaceId?: string }, signal: AbortSignal): Promise<string> {
   const stored = await uploadMedia(file, { ...where, derived: true }, undefined, signal).catch((err: unknown) => {
-    throw err instanceof UploadFailedError ? uploadRefusal(err, file.name) : err;
+    throw err instanceof UploadFailedError ? uploadRefusal(err, file) : err;
   });
   return stored.fileUrl;
 }

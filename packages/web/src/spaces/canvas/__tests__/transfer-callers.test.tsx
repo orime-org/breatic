@@ -33,6 +33,7 @@ vi.mock('@web/data/yjs/canvas-space', async (importOriginal) => ({
 }));
 
 import { apiPost } from '@web/data/api/request';
+import { ApiException } from '@web/data/api/types';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { toast } from '@web/lib/toast';
@@ -89,6 +90,16 @@ describe('a transfer that fails says what each caller already says (W11)', () =>
     expect(vi.mocked(toast.error).mock.calls).toEqual([[t('canvas.paste.failed')]]);
     expect(canvasSpace.readNodes(getDoc(docName.canvasSpace(P, S)))).toEqual([]);
     expect(vi.mocked(apiPost)).toHaveBeenCalledTimes(0);
+  });
+
+  it('a paste refused for a full storage is left to the plan prompt, and writes nothing (inner#1040)', async () => {
+    transfer.bodyOrTransfer.mockRejectedValue(new ApiException({ status: 507, message: 'full', reason: 'tier_limit_reached' }));
+    const { result } = renderHook(() => useNodeCreation(P, S));
+
+    expect(await result.current.pastePayload(PICTURE, { dx: 0, dy: 0 })).toBeNull();
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(canvasSpace.readNodes(getDoc(docName.canvasSpace(P, S)))).toEqual([]);
   });
 
   it('a snapshot says canvas.history.snapshotFailed', async () => {

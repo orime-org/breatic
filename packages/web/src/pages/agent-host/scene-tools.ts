@@ -259,7 +259,7 @@ async function sendModel(deps: PageToolDeps, held: HeldDoc, spaceId: string, fil
   if (failure !== undefined) {
     const plan = resolveUploadFailure(failure);
     if (plan.kind === 'reportToServer') endRow(plan.taskId);
-    throw uploadRefusal(failure, file.name);
+    throw uploadRefusal(failure, file);
   }
   // The bytes are there; the server checks them and files them by itself.
   const row = await endedRow(projectId, spaceId, held.doc, taskId, signal);

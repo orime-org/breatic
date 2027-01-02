@@ -43,7 +43,7 @@ import { RotateCcw, Sparkles, Square, X } from 'lucide-react';
 import { useSmoothText } from 'use-smooth-text';
 import * as Y from 'yjs';
 
-import { documentBodyFragment, encodeTaskFailure, TEXT_TOOL_INSTRUCTIONS_MAX } from '@breatic/shared';
+import { documentBodyFragment, encodeTaskFailure, newId, TEXT_TOOL_INSTRUCTIONS_MAX } from '@breatic/shared';
 
 import { runsRightToLeft } from '@web/lib/reading-direction';
 import { Button } from '@web/components/ui/button';
@@ -63,6 +63,7 @@ import { useTranslation } from '@web/i18n/use-translation';
 import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-end';
 import { toast } from '@web/lib/toast';
 import { canvasApi } from '@web/data/api/canvas';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { cn } from '@web/lib/utils';
 import { failureSentence } from '@web/spaces/canvas/failure-sentence';
 import { ourSentence } from '@web/data/api/server-message';
@@ -1098,23 +1099,28 @@ function useAnswerMedia({ editor, insertBlockId, result, finished, ourPrefix, pr
   const urls = React.useMemo(() => (finished
     ? [...new Set(mediaUrlsOf(aiAnswer(editor, editor.prosemirrorState, result, ourPrefix, insertBlockId).preview))]
     : []), [editor, finished, insertBlockId, ourPrefix, result]);
+  // The finished answer's mark: showing the tab again runs the effect again, and a full storage is told once an answer.
+  const press = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     if (!finished || urls.length === 0) {
+      press.current = undefined;
       mediaMap.current = {};
       return undefined;
     }
     let live = true;
+    press.current ??= newId();
     setSettled({ result, media: 'pending' });
     const registered = projectId === null
       ? Promise.reject(new Error('The body has no Project'))
-      : canvasApi.paste({ project_id: projectId, urls, pairs: [], history: [] });
+      : canvasApi.paste({ project_id: projectId, urls, pairs: [], history: [] }, press.current);
     registered.then(({ map }) => {
       if (!live) return;
       mediaMap.current = map;
       setSettled({ result, media: 'ready' });
-    }, () => {
+    }, (err: unknown) => {
       if (!live) return;
-      toast.error(t('canvas.paste.failed'));
+      // A full storage is told by the plan prompt.
+      if (!isTierLimitRefusal(err)) toast.error(t('canvas.paste.failed'));
       setSettled({ result, media: 'failed' });
     });
     return () => { live = false; };

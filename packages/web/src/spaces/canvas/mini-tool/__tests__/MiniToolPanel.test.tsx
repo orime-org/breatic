@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { cleanup as cleanupAll, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup as cleanupAll, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { ADJUST_RANGES, defaultAdjustValue, setLocale, t, type ModelEntry, type ParamDescriptor } from '@breatic/shared';
@@ -39,6 +39,7 @@ import { MiniToolPanel, type MiniToolPanelProps } from '@web/spaces/canvas/mini-
 import { canvasSessions } from '@web/stores/canvas-session';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { setApart } from '@web/test-utils/own-direction';
+import { interrupt } from '@web/test-utils/interrupt';
 import { directionAt, sliderRuns } from '@web/test-utils/right-to-left';
 
 afterEach(() => canvasSessions.clear());
@@ -180,6 +181,17 @@ describe('MiniToolPanel', () => {
     expect(props.onParams).not.toHaveBeenCalled();
     fireEvent.blur(width);
     expect(props.onParams).toHaveBeenLastCalledWith({ rect: { x: 0, y: 0, w: 500, h: 1000 } });
+  });
+
+  it('keeps a half-typed side unwritten under a dialog that came up by itself', () => {
+    const props = mount({ spec: tool('image.crop'), params: { aspect: 'free', rect: null } });
+    const width = screen.getByTestId('mini-tool-rect-w');
+    act(() => width.focus());
+    fireEvent.change(width, { target: { value: '5' } });
+    const over = interrupt();
+    expect(props.onParams).not.toHaveBeenCalled();
+    expect(width).toHaveValue('5');
+    over();
   });
 
   it('writes a typed side on Enter, and drops a side left empty', () => {

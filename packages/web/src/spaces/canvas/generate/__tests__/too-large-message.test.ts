@@ -108,7 +108,6 @@ describe('executeErrorMessage on 413 (E01, E02)', () => {
 
   it.each([
     [402, 'canvas.generatePanel.errorCredits'],
-    [507, 'canvas.generatePanel.errorStorageFull'],
     [503, 'canvas.generatePanel.errorUnavailable'],
     [500, 'canvas.generatePanel.errorFailed'],
     [undefined, 'canvas.generatePanel.errorFailed'],

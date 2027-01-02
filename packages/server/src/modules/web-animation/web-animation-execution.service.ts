@@ -266,7 +266,7 @@ export async function accept(userId: string, body: WebAnimationExecutionRequest 
   // waits for a running slot starts without a second check (design 3.10). Payments off: no check. Asked on the payer's
   // own OpenRouter key too: the containers run on ours (inner#1953).
   await precheckCredits(projectId, userId, SMALLEST_CREDIT);
-  if (sourceVersionId !== null) await assertStorageAllowance(projectId, "generate");
+  if (sourceVersionId !== null) await assertStorageAllowance(projectId, "generate", userId);
   // The key row a create's or a modification's language-model calls run on, settled at acceptance and read back by id
   // (inner#1953); an export makes no model call and runs on no key row.
   const llmKeyId = sourceVersionId === null ? (await resolveKeys({ projectId }, { kind: "llm" })).keyId : null;

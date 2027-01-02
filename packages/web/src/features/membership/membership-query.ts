@@ -5,6 +5,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { CHANGE_WENT_THROUGH_REASON } from '@breatic/shared';
 
 import { ApiException } from '@web/data/api/types';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { refreshCurrentUser } from '@web/stores/current-user';
 
 /**
@@ -29,10 +30,9 @@ export function membershipQueryKey(
 }
 
 /**
- * The address parameter that opens the membership panel on the studio page,
+ * The address parameter that opens the membership panel on any signed-in page,
  * as `?panel=membership` (inner#2158, inner#1058): the prepaid expiry reminder
- * and the automatic charge reminder, in the bell and in the mail, lead there,
- * and a completed membership change loads the page anew with it. As
+ * and the automatic charge reminder, in the bell and in the mail, lead there. As
  * `?panel=credits` it opens the credits panel where packs are assigned
  * (inner#1680).
  */
@@ -41,12 +41,14 @@ export const MEMBERSHIP_PANEL_PARAM = 'panel';
 /**
  * Reads again what the account holds, for the panel and the account menu. A
  * quote lives under the same root and is left alone: it is asked for once
- * what it is judged against is known.
+ * what it is judged against is known. What the page under the panel shows of
+ * the plan reads again on its own; nobody waits for it.
  * @param client - The query client.
  * @param userId - The signed-in account.
  * @returns Once both have answered.
  */
 export async function rereadMembership(client: QueryClient, userId: string | null): Promise<void> {
+  void client.invalidateQueries({ queryKey: PLAN_QUERY_ROOT });
   await Promise.all([
     client.invalidateQueries({ queryKey: membershipQueryKey(userId), exact: true }),
     refreshCurrentUser(),

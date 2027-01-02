@@ -21,6 +21,7 @@ import {
   checkPicked,
   PICKED_FORMATS,
 } from '@web/pages/studio/container/dialogs/crop-image';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
 import type { StudioDetail } from '@web/pages/studio/container/container-types';
 
@@ -31,7 +32,7 @@ interface AvatarSectionProps {
   uploading: boolean;
   /** The last upload failure, shown inside the crop dialog. */
   error: string | null;
-  onUpload: (image: Blob) => void;
+  onUpload: (image: Blob, options?: { onSuccess?: () => void }) => void;
   /** Whether the avatar removal is in flight. */
   removing: boolean;
   onRemove: (options?: { onSuccess?: () => void }) => void;
@@ -57,7 +58,7 @@ interface AvatarSectionProps {
  * @param props.canEdit - Whether to render the controls at all.
  * @param props.uploading - Whether an upload is in flight.
  * @param props.error - The last upload failure.
- * @param props.onUpload - Called with the cropped, encoded avatar.
+ * @param props.onUpload - Called with the cropped, encoded avatar; its `onSuccess` closes the crop dialog.
  * @param props.removing - Whether the avatar removal is in flight.
  * @param props.onRemove - Called to clear the avatar; its `onSuccess` closes the confirmation.
  * @param props.onDismissError - Called when the picker is dismissed.
@@ -105,23 +106,15 @@ export function AvatarSection({
     [onRemove],
   );
 
-  const handleConfirm = React.useCallback(
-    (image: Blob): void => onUpload(image),
-    [onUpload],
-  );
-
   // A finished upload closes the dialog; a failed one leaves it open with the
   // crop intact, so retrying does not mean cropping again.
-  //
-  // Keyed on the upload FINISHING, not on the current state: a studio that
-  // already has an avatar satisfies "not uploading, no error, avatar present"
-  // the instant a file is picked, which would slam the dialog shut before it
-  // ever appeared.
-  const wasUploading = React.useRef(false);
-  React.useEffect(() => {
-    if (wasUploading.current && !uploading && error === null) setPicked(null);
-    wasUploading.current = uploading;
-  }, [error, uploading]);
+  const handleConfirm = React.useCallback(
+    (image: Blob): void => onUpload(image, { onSuccess: () => setPicked(null) }),
+    [onUpload],
+  );
+  const openPicker = React.useCallback((): void => {
+    void withTierRoom({ limit: 'storage', studioId: studio.id }, () => inputRef.current?.click());
+  }, [studio.id]);
 
   return (
     <div className='flex items-center gap-4'>
@@ -137,7 +130,7 @@ export function AvatarSection({
             <Button
               variant='outline'
               size='sm'
-              onClick={() => inputRef.current?.click()}
+              onClick={openPicker}
               data-testid='avatar-upload-open'
             >
               {t('studio.container.settings.avatarUpload')}

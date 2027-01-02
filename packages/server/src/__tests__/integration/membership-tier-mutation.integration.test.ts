@@ -64,7 +64,7 @@ import {
   getMembershipConfig,
   getMembershipLimits,
   db,
-  lockLimitsForUser,
+  lockAccountPlan,
 } from "@breatic/core";
 import { MEMBERSHIP_TIERS } from "@breatic/shared";
 import { waitUntilBlockedOn } from "@server/__tests__/integration/lock-probe.js";
@@ -419,7 +419,7 @@ describe("the enterprise tier, which has no ceilings to give", () => {
     // the lookup fails, naming the account so it can be fixed.
     const userId = await insertUser("enterprise");
 
-    const err = await db.transaction((tx) => lockLimitsForUser(userId, tx)).then(
+    const err = await db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits)).then(
       () => null,
       (e: unknown) => e as Error,
     );

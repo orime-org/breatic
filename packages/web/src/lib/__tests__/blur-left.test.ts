@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
 import { whenBlurLeaves } from '@web/lib/blur-left';
+import { interrupt } from '@web/test-utils/interrupt';
 
 /**
  * Puts a Space outlet on the page.
@@ -45,6 +46,20 @@ describe('whenBlurLeaves', () => {
     whenBlurLeaves('s1', leave);
     await settle();
     expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('stays when a dialog that came up by itself took the focus', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    outlet('s1');
+    const over = interrupt();
+    const leave = vi.fn();
+    whenBlurLeaves('s1', leave);
+    await settle();
+    expect(leave).not.toHaveBeenCalled();
+    over();
+    whenBlurLeaves('s1', leave);
+    await settle();
+    expect(leave).toHaveBeenCalledTimes(1);
   });
 
   it('stays when its Space is hidden by a switch of Space', async () => {

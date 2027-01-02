@@ -511,6 +511,8 @@ test('link: a target at the bottom edge keeps the panel inside the body column',
   await page.setViewportSize({ width: 760, height: 950 });
   await openFreshDocument(page);
   await typeLongBody(page);
+  // This narrow, the heading outline floats over the words to select.
+  await page.locator(`${VISIBLE_SPACE} [data-testid="doc-outline-toggle"]`).click();
   await scrollBodyTo(page, 0);
   await selectParagraph(page, 2);
   await page.keyboard.press('ArrowRight');

@@ -46,7 +46,7 @@ export interface StudioSettingsActions {
    * to that field instead of a toast.
    */
   save: (patch: UpdateStudioInput, slugFieldShown?: () => boolean) => void;
-  uploadAvatar: (image: Blob) => void;
+  uploadAvatar: (image: Blob, options?: { onSuccess?: () => void }) => void;
   /** Clear the avatar; `onSuccess` runs once it is gone (the confirmation closes there). */
   removeAvatar: (options?: { onSuccess?: () => void }) => void;
   leave: () => void;
@@ -232,12 +232,7 @@ export function useStudioSettings(
     // failure so the user can retry without redoing their crop, and the reason
     // belongs next to the retry button.
     onError: (err) =>
-      setAvatarError(
-        pictureErrorMessage(err, t, {
-          storage: 'studio.container.settings.avatarUploadError.storage',
-          upload: 'studio.container.settings.avatarUploadError.upload',
-        }),
-      ),
+      setAvatarError(pictureErrorMessage(err, t, 'studio.container.settings.avatarUploadError.upload')),
   });
 
   const removeAvatarMutation = useMutation({
@@ -284,7 +279,7 @@ export function useStudioSettings(
     [mutateUpdate],
   );
   const uploadAvatar = React.useCallback(
-    (image: Blob): void => mutateAvatar(image),
+    (image: Blob, options?: { onSuccess?: () => void }): void => mutateAvatar(image, options),
     [mutateAvatar],
   );
   const removeAvatar = React.useCallback(

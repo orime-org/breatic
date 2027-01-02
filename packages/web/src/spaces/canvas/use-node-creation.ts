@@ -102,8 +102,8 @@ import {
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { canvasApi } from '@web/data/api/canvas';
 import { ApiException } from '@web/data/api/types';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { toast } from '@web/lib/toast';
-import { ingestRefusalToastKey } from '@web/spaces/canvas/upload-failure';
 
 /** A node an upload just created: its id and the top-left it was written at. */
 export interface CreatedUploadNode {
@@ -357,7 +357,7 @@ function fetchTemplateResources(
     canvasApi
       .ingestUrl({ template_resource: node.resource, project_id: projectId, space_id: spaceId, node_id: id })
       .catch((err: unknown) => {
-        refused(ingestRefusalToastKey(err instanceof ApiException ? err.status : undefined));
+        if (!isTierLimitRefusal(err)) refused('canvas.upload.failed');
       });
   });
 }
@@ -840,7 +840,7 @@ export function useNodeCreation(
           });
           nodes = fillMissingMedia(replaceAddresses(nodes, new Map(Object.entries(map))), media);
         } catch (err) {
-          toast.error(err instanceof ApiException && err.fromServer ? err.message : t('canvas.paste.failed'));
+          if (!isTierLimitRefusal(err)) toast.error(err instanceof ApiException && err.fromServer ? err.message : t('canvas.paste.failed'));
           return null;
         }
       }
@@ -868,7 +868,7 @@ export function useNodeCreation(
         canvasApi
           .ingestUrl({ url, project_id: projectId, space_id: spaceId, node_id: target })
           .catch((err: unknown) => {
-            toast.error(t(ingestRefusalToastKey(err instanceof ApiException ? err.status : undefined)));
+            if (!isTierLimitRefusal(err)) toast.error(t('canvas.upload.failed'));
           });
       }
       return placed.map((node) => node.id);

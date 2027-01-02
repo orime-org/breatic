@@ -4,15 +4,17 @@
 /**
  * What a failed Generate submit says to the user.
  *
- * The failures are the task-create service's, not any one modality's: credits,
- * full storage and an outage mean the same thing whether the user was
- * generating a picture or a video, so they read the same way.
+ * The failures are the task-create service's, not any one modality's: credits
+ * and an outage mean the same thing whether the user was generating a picture
+ * or a video, so they read the same way. A full storage is told by the prompt
+ * of a reached plan ceiling (`TierLimitHost`), never here.
  */
 
 import { assetsApi, requestBodyLimitOf } from '@web/data/api/assets';
 import { GENERATION_PAUSED_REASON } from '@breatic/shared';
 import { ApiException } from '@web/data/api/types';
 import { refusalSentence } from '@web/data/api/server-message';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { formatBytes } from '@web/lib/format-bytes';
 import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 
@@ -43,7 +45,7 @@ export async function tooLargeMessage(): Promise<{ key: string; params?: { limit
 
 /**
  * Maps a failed execute request to a user-facing message. A refusal at a
- * spend limit (inner#1968) is read off the refusal's reason first; then credits, full storage, an outage and a request
+ * spend limit (inner#1968) is read off the refusal's reason first; then credits, an outage and a request
  * over the body limit are the meaningful task-create failures.
  * @param err - What the request rejected with.
  * @param translate - The i18n translate function.
@@ -61,8 +63,6 @@ export async function executeErrorMessage(err: unknown, translate: Translate): P
       const { key, params } = await tooLargeMessage();
       return params === undefined ? translate(key) : translate(key, params);
     }
-    case 507:
-      return translate('canvas.generatePanel.errorStorageFull');
     case 503:
       return translate('canvas.generatePanel.errorUnavailable');
     default:
@@ -72,23 +72,26 @@ export async function executeErrorMessage(err: unknown, translate: Translate): P
 
 /**
  * Maps any failed execute press to what the user reads: the sentence our server refused it with (a 422 names the
- * rule, the limit or the slot, a 403 what the account may not do, in the user's language), else {@link executeErrorMessage}.
+ * rule, the limit or the slot, a 403 what the account may not do, a reached plan ceiling which one, in the user's
+ * language), else {@link executeErrorMessage}.
  * @param err - What the request threw.
  * @param translate - The i18n translate function.
  * @returns A localized error message.
  */
 export async function executeFailureMessage(err: unknown, translate: Translate): Promise<string> {
-  if (err instanceof ApiException && (err.status === 422 || err.status === 403) && err.fromServer) return err.message;
+  if (err instanceof ApiException && (err.status === 422 || err.status === 403 || isTierLimitRefusal(err)) && err.fromServer) return err.message;
   return executeErrorMessage(err, translate);
 }
 
 /**
- * Say why an execute press failed. A run our server refused for its settings or files stays long enough to read.
+ * Say why an execute press failed, unless a reached plan ceiling stopped it, which its own prompt has told. A run our
+ * server refused for its settings or files stays long enough to read.
  * @param err - What the request threw.
  * @param translate - The i18n translate function.
  * @returns Nothing, once it is on screen.
  */
 export async function sayExecuteFailure(err: unknown, translate: Translate): Promise<void> {
+  if (isTierLimitRefusal(err)) return;
   const refused = err instanceof ApiException && err.status === 422 && err.fromServer;
   toast.error(await executeFailureMessage(err, translate), refused ? { duration: LONG_TOAST_MS } : undefined);
 }

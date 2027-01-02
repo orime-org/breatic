@@ -119,7 +119,7 @@ describe('ShareDialog — Studio member list', () => {
     expect(row('u-editor')).not.toHaveAttribute('data-picked');
     expect(screen.getByTestId('share-send-invite')).toBeDisabled();
     // A picked person stays listed whatever is typed, so a search that matches neither shows whether they were picked.
-    await user.type(screen.getByTestId('share-invite-input'), 'zhou');
+    await user.type(await screen.findByTestId('share-invite-input'), 'zhou');
     expect(screen.queryByTestId('share-candidate-u-editor')).toBeNull();
     expect(screen.queryByTestId('share-candidate-u-invited')).toBeNull();
   });
@@ -152,12 +152,12 @@ describe('ShareDialog — Studio member list', () => {
     const user = userEvent.setup();
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
-    await user.type(screen.getByTestId('share-invite-input'), 'maya');
+    await user.type(await screen.findByTestId('share-invite-input'), 'maya');
     expect(screen.queryByTestId('share-candidate-u-zhou')).toBeNull();
     expect(row('u-maya')).toBeInTheDocument();
 
-    await user.clear(screen.getByTestId('share-invite-input'));
-    await user.type(screen.getByTestId('share-invite-input'), 'nobody-here');
+    await user.clear(await screen.findByTestId('share-invite-input'));
+    await user.type(await screen.findByTestId('share-invite-input'), 'nobody-here');
     expect(await screen.findByTestId('share-candidates-no-match')).toBeInTheDocument();
   });
 
@@ -206,7 +206,7 @@ describe('ShareDialog — Studio member list', () => {
     vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValue({ ok: true, pendingSignup: false });
     setup();
     await user.click(await screen.findByTestId('share-candidate-u-zhou'));
-    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'guest@outside.test');
     expect(row('email:guest@outside.test')).toHaveAttribute('data-state', 'open');
     expect(screen.getByTestId('share-send-invite')).toHaveTextContent('2');
 
@@ -220,7 +220,7 @@ describe('ShareDialog — Studio member list', () => {
     vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValue({ ok: true, pendingSignup: true });
     setup([OWNER]);
     expect(await screen.findByTestId('share-candidates-empty')).toBeInTheDocument();
-    await user.type(screen.getByTestId('share-invite-input'), 'friend@outside.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'friend@outside.test');
     await user.click(screen.getByTestId('share-send-invite'));
     await waitFor(() => expect(projectInvitationsApi.inviteMember).toHaveBeenCalledWith(PID, { email: 'friend@outside.test', role: 'viewer' }));
   });
@@ -275,11 +275,11 @@ describe('ShareDialog — Studio member list', () => {
     const user = userEvent.setup();
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
-    await user.type(screen.getByTestId('share-invite-input'), 'lin@studio.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'lin@studio.test');
     await user.click(screen.getByTestId('share-send-invite'));
     expect(screen.getByRole('alert')).toHaveTextContent(t('server.project.already_member'));
-    await user.clear(screen.getByTestId('share-invite-input'));
-    await user.type(screen.getByTestId('share-invite-input'), 'CHEN@studio.test');
+    await user.clear(await screen.findByTestId('share-invite-input'));
+    await user.type(await screen.findByTestId('share-invite-input'), 'CHEN@studio.test');
     await user.click(screen.getByTestId('share-send-invite'));
     expect(screen.getByRole('alert')).toHaveTextContent(t('server.project.already_invited'));
     expect(projectInvitationsApi.inviteMember).not.toHaveBeenCalled();
@@ -297,7 +297,7 @@ describe('ShareDialog — Studio member list', () => {
     );
     await client.resetQueries({ queryKey: ['studio', SLUG, 'members'] });
     await screen.findByText('Members unavailable');
-    await user.type(screen.getByTestId('share-invite-input'), 'new@outside.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'new@outside.test');
     await user.click(screen.getByTestId('share-send-invite'));
     expect(await screen.findByText('Not registered')).toBeInTheDocument();
   });
@@ -352,7 +352,7 @@ describe('ShareDialog — Studio member list', () => {
     const user = userEvent.setup();
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
-    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'guest@outside.test');
     await user.click(row('email:guest@outside.test'));
     expect(row('email:guest@outside.test')).toHaveAttribute('data-picked', 'true');
     expect(screen.queryByTestId('share-candidates-no-match')).toBeNull();
@@ -370,7 +370,7 @@ describe('ShareDialog — Studio member list', () => {
     vi.mocked(projectInvitationsApi.listPending).mockResolvedValue([pending(null, 'later@outside.test', 'later@outside.test')]);
     setup();
     expect(within(await screen.findByTestId('share-candidate-u-zhou')).queryByTestId('share-address-avatar')).toBeNull();
-    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'guest@outside.test');
     const outside = row('email:guest@outside.test');
     expect(within(outside).getByTestId('share-address-avatar')).toBeInTheDocument();
     expect(within(outside).getByText('guest@outside.test')).toHaveClass('font-semibold');
@@ -387,7 +387,7 @@ describe('ShareDialog — Studio member list', () => {
     const user = userEvent.setup();
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
-    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'guest@outside.test');
     const outside = row('email:guest@outside.test');
     expect(outside.textContent).toMatch(line);
     expectOnlyValueCut(outside, 'guest@outside.test', 'ltr');
@@ -397,7 +397,7 @@ describe('ShareDialog — Studio member list', () => {
     const user = userEvent.setup();
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
-    await user.type(screen.getByTestId('share-invite-input'), 'guest@outside.test');
+    await user.type(await screen.findByTestId('share-invite-input'), 'guest@outside.test');
     const text = within(row('email:guest@outside.test')).getByText('guest@outside.test').closest('.flex-1');
     expect(text?.className).toContain('w-0');
     expect(text?.className).not.toContain('max-w-56');
@@ -434,7 +434,7 @@ describe('ShareDialog — Studio member list', () => {
   it('leaves Home and End to the text box', async () => {
     setup();
     await screen.findByTestId('share-candidate-u-zhou');
-    const box = screen.getByTestId('share-invite-input');
+    const box = await screen.findByTestId('share-invite-input');
     expect(fireEvent.keyDown(box, { key: 'Home' })).toBe(true);
     expect(fireEvent.keyDown(box, { key: 'End' })).toBe(true);
   });
@@ -442,7 +442,7 @@ describe('ShareDialog — Studio member list', () => {
   it('keeps the caret in the box after a row is clicked, so typing goes on', async () => {
     const user = userEvent.setup();
     setup();
-    const box = screen.getByTestId('share-invite-input');
+    const box = await screen.findByTestId('share-invite-input');
     await user.click(box);
     await user.click(await screen.findByTestId('share-candidate-u-zhou'));
     expect(row('u-zhou')).toHaveAttribute('data-picked', 'true');
@@ -455,7 +455,7 @@ describe('ShareDialog — Studio member list', () => {
     const user = userEvent.setup();
     setup();
     await user.click(await screen.findByTestId('share-candidate-u-zhou'));
-    await user.type(screen.getByTestId('share-invite-input'), 'nobody-here');
+    await user.type(await screen.findByTestId('share-invite-input'), 'nobody-here');
     expect(row('u-zhou')).toBeInTheDocument();
     expect(await screen.findByTestId('share-candidates-no-match')).toBeInTheDocument();
   });

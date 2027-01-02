@@ -1189,11 +1189,10 @@ describe("what the guide says about each surface", () => {
     expect(wrong).toMatch(/connection banner's refresh button asks/);
     expect(wrong).toMatch(/browser's own refresh or tab close uses its native confirmation/);
     expect(wrong).toMatch(/With a document open, "[^"]+" also shows for a moment; nothing typed after it is saved/);
-    expect(wrong).toMatch(/until they upgrade/);
     // inner#1968: an active enterprise agreement caps storage too, and only a change to the agreement raises it.
-    expect(wrong).toMatch(/an admin on an enterprise agreement contacts us to change the agreement/);
+    expect(wrong).toMatch(/on an enterprise agreement, whose storage only a change to the agreement raises/);
     expect(wrong).toMatch(/press Cmd\/Ctrl\+A twice, then Cmd\/Ctrl\+C, to copy it out before signing in again or reloading/);
-    expect(wrong).toMatch(/as many open editing connections as the plan of the studio's admin allows \(only their upgrade raises it\)/);
+    expect(wrong).toMatch(/as many open editing connections as the plan of the studio's admin allows \(where the deployment takes payments, their upgrade raises it, or on an enterprise agreement a change to the agreement\)/);
   });
 
   it("says where to sign out of other devices, and what those devices then show", () => {
@@ -1541,6 +1540,51 @@ describe("the arrows in the chat box in the guide (inner#1568)", () => {
     expect(text).toContain(`up to the last ${String(getAgentConfig().composer_history_max_messages)}`);
     expect(text).toContain("the up arrow key");
     expect(text).toContain("the down arrow key");
+  });
+});
+
+describe("what the guide says about a reached plan limit (inner#1040)", () => {
+  /** The guide's two passages on it: a full storage, and a Project with no seat left. */
+  const passages = (): [string, string][] => {
+    const lines = renderProductGuide().split("\n");
+    const storage = lines.find((line) => line.includes(`A dialog titled "${t("membership.limit.storage")}"`)) ?? "";
+    const share = lines.find((line) => line.includes(t("share.pendingTitle"))) ?? "";
+    return [["storage", storage], ["seats", share.slice(share.indexOf("When the project already has as many collaborators"), share.indexOf("Next is a question-mark icon"))]];
+  };
+
+  it("offers a step only where memberships are sold, and names each person's", () => {
+    for (const [name, text] of passages()) {
+      const [fact, steps, ...rest] = text.split("Where the deployment takes payments");
+      expect(rest, name).toEqual([]);
+      expect(fact, name).not.toMatch(/upgrade|ask the|agreement/i);
+      for (const id of ["membership.action.upgrade", "membership.contactSales", "membership.limit.remedyAskAdmin"]) expect(steps, `${name}: ${id}`).toContain(`"${t(id)}"`);
+    }
+  });
+
+  it("says a full storage stops whatever would store a file, and what still goes in", () => {
+    const storage = passages()[0]?.[1] ?? "";
+    expect(storage).toContain("Anything that would store a new picture, video, sound or 3D file is refused with it, uploads and generations alike");
+    // A text node's upload and a document's Open file read text in, so they open their picker all the same.
+    expect(storage).toContain("opens instead of the file picker when a picture, video or sound node, media for a document, a 3D or Timeline space or an Agent's picture asks for a file");
+    expect(storage).toContain("right after the user acts everywhere else, the chat box included, where the dialog says why and the chip says only \"Upload failed\".");
+    expect(storage).toContain(
+      "What runs without the user pressing anything opens no dialog and says it where it reports: a proposal's step that waited for another on its node, and whatever the Agent stores itself in the Agent's reply, be it a picture to save, a picture its search found and it wants to look at, or a long video or sound behind a link.",
+    );
+    expect(section("The chat panel").replace(/\s+/g, " ")).toContain(
+      'shows a red mark and says why, or only "Upload failed" for anything else that stopped the upload, a lost connection or a full storage among them;',
+    );
+    expect(storage).toContain("Text is still read in, a Word file's too, but the pictures in that file fail");
+    expect(storage).toContain("already keeps takes no room");
+  });
+
+  it("says what frees storage and what does not", () => {
+    const fact = passages()[0]?.[1].split("Where the deployment takes payments")[0] ?? "";
+    expect(fact).toContain("Deleting nodes or spaces, or archiving projects, frees none of it; the admin handing a team studio to someone else does");
+    expect(fact).not.toContain("until there is room");
+  });
+
+  it("tells an invitation refused for the last seat from one refused for the person", () => {
+    expect(passages()[1]?.[1]).toContain("If the last seat goes while the popover is open, pressing the button opens a dialog saying so, and those people stay ticked with nothing under their row");
   });
 });
 

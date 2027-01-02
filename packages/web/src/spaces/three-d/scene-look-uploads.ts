@@ -345,7 +345,8 @@ export function createSceneLookUploads(deps: SceneLookUploadDeps): SceneLookUplo
       // A part stores its picture's address, and collab settles by it (inner#2171 design §4).
       return stored.fileUrl;
     } catch (error) {
-      deps.notify(pictureUploadFailedNotice(error, input.file.name));
+      // A full storage is told by the plan prompt.
+      if (!(error instanceof UploadFailedError && error.reason === 'storage')) deps.notify(pictureUploadFailedNotice(error, input.file.name));
       return null;
     }
   };

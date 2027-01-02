@@ -112,7 +112,7 @@ test('the Project share list shows and revokes its email invitation', async ({ p
   expect(answer.status()).toBe(201);
   await expect(page.getByTestId('share-popover')).toHaveCount(0);
   await page.getByRole('button', { name: 'Invite', exact: true }).click();
-  const email = page.getByText(person.email, { exact: true });
+  const email = page.getByTestId('share-popover').getByText(person.email, { exact: true });
   await expect(email).toBeVisible();
   const pending = await dataOf<{ invitationId: string; email: string; awaitingSignup: boolean }[]>(
     await page.request.get(`/api/v1/projects/${projectId}/invitations`), 'pending invitations');
@@ -121,6 +121,8 @@ test('the Project share list shows and revokes its email invitation', async ({ p
   if (!created) throw new Error('The created invitation is missing from its pending list.');
   const row = page.getByTestId(`share-invitation-${created.invitationId}`);
   const revoke = row.getByRole('button', { name: 'Revoke', exact: true });
+  // The form comes once a seat is known to be left, and moves the rows below it.
+  await expect(page.getByTestId('share-invite-input')).toBeVisible();
   await row.getByText(person.email, { exact: true }).hover();
   await expect(page.getByRole('tooltip')).toHaveText(person.email);
   await expect(page.getByRole('tooltip')).toBeVisible();

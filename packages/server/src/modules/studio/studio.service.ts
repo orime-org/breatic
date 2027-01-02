@@ -20,9 +20,10 @@
  */
 
 import { studioRepo } from "@breatic/domain";
+import { teamStudiosFull, tierLimitError } from "@server/modules/account/tier-limits.service.js";
 import * as studioInvitationsRepo from "@server/modules/studio/studioInvitations.repo.js";
 import { isUniqueViolation } from "@server/utils/pg-error.js";
-import { db, ConflictError, NotFoundError, lockLimitsForUser, env } from "@breatic/core";
+import { db, ConflictError, NotFoundError, env } from "@breatic/core";
 import {
   studioMembersRepo,
   studioAuthService,
@@ -119,7 +120,7 @@ export async function createPersonalStudio(
  * pooled connection. Base is zero, so an account on that tier is refused
  * before anything is written.
  *
- * `lockLimitsForUser` takes the account's row for the rest of the
+ * `teamStudiosFull` takes the account's row for the rest of the
  * transaction, which is what makes the ceiling hold when two requests arrive
  * together: without it both count, both see room, and both insert. That was
  * tolerable while the number was an internal cap of 50; it is not now that it
@@ -133,8 +134,9 @@ export async function createPersonalStudio(
  * @param name - The display name (independent of the slug)
  * @param slug - The validated, globally-unique URL handle
  * @returns The freshly created team studio
- * @throws {ConflictError} if the slug is already taken, or the user has
- *   reached the per-user team-studio limit
+ * @throws {ConflictError} if the slug is already taken
+ * @throws {TierLimitReachedError} if the user has reached the per-user
+ *   team-studio limit
  */
 export async function createTeamStudio(
   userId: string,
@@ -143,17 +145,8 @@ export async function createTeamStudio(
 ): Promise<Studio> {
   try {
     return await db.transaction(async (tx) => {
-      const { team_studios: limit } = await lockLimitsForUser(userId, tx);
-      const count = await studioRepo.countTeamStudiosAdministeredBy(userId, tx);
-      if (count >= limit) {
-        // The number goes INTO the sentence. It used to be written into the
-        // catalogs ("the limit of 50 team studios"), which was true while the
-        // cap was a constant and became false for every tier the moment it
-        // stopped being one.
-        throw new ConflictError(
-          t("server.studio.team_limit_reached", { limit }),
-        );
-      }
+      const full = await teamStudiosFull(userId, tx);
+      if (full !== null) throw tierLimitError(full);
       const studio = await studioRepo.createTeamStudio(userId, slug, name, tx);
       await studioMembersRepo.insertAdmin(studio.id, userId, tx);
       return studio;

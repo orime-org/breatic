@@ -2530,8 +2530,8 @@ export const notifications = pgTable(
      * - 'membership.renewing' - an automatic membership charge is coming (0167)
      * - 'membership.subscription_settled' - event-time subscription and entitlement facts
      * - 'membership.upgrade_incomplete' - an upgrade's invoice went unpaid (0056)
-     * - 'storage.quota_exceeded' - a write was refused because the admin's
-     *   account is out of storage (0060)
+     * - 'storage.quota_exceeded' - the admin's account is out of storage, met
+     *   by a write or by an entry that asked first (0060)
      * - 'credit.refund_completed' / 'credit.refund_rejected' / 'credit.refund_restored' -
      *   a credit-pack refund's outcome for the buyer (0094)
      * - 'annotation.mention' / 'annotation.reply' - someone mentioned the user in an

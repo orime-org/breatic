@@ -334,10 +334,13 @@ describe("the batch form of the upload ticket", () => {
 
     expect(res.status).toBe(200);
     const { data } = (await res.json()) as { data: { items: Item[] } };
+    // The account is the studio's admin, so each refusal says which ceiling, its number and what to do (inner#1040);
+    // nothing is sold here.
+    const full = { limit: "storage", max: getMembershipLimits("base").storage_bytes, remedy: "none" };
     expect(data.items).toEqual([
-      { refused: { reason: "storage" } },
+      { refused: { reason: "storage", full } },
       expect.objectContaining({ alreadyExists: true }),
-      { refused: { reason: "storage" } },
+      { refused: { reason: "storage", full } },
     ]);
   });
 

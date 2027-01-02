@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { BACKDROP, ignorePressOnClosing, leaveTextUnderModal, RememberUnderModal, useModalCloseFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -63,6 +63,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(OVERLAY_CLASS, className)}
+    {...BACKDROP}
     {...props}
   />
 ));
@@ -137,14 +138,14 @@ const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
 >(({ className, children, fullScreen = false, onCloseAutoFocus, ...props }, ref) => {
-  const keepMovedFocus = useKeepMovedFocus(onCloseAutoFocus);
+  const close = useModalCloseFocus(onCloseAutoFocus);
   const content = (
     <DirectionRegion dir='interface' asChild>
       <DialogPrimitive.Content
         ref={ref}
         className={cn(fullScreen ? FULL_SCREEN_CONTENT_CLASS : BOX_CONTENT_CLASS, className)}
         {...props}
-        onCloseAutoFocus={keepMovedFocus}
+        onCloseAutoFocus={close.onCloseAutoFocus}
         // Opening puts focus on the dialog itself, which draws no ring. Its
         // first control is the header's close button, and focus handed to it
         // by script shows a ring only when the previous focus did, so it
@@ -154,6 +155,7 @@ const DialogContent = React.forwardRef<
         // is still scaled by its entry, and a scroll toward that box opens a
         // dialog taller than the viewport part-way down.
         onOpenAutoFocus={(e) => {
+          leaveTextUnderModal();
           props.onOpenAutoFocus?.(e);
           if (e.defaultPrevented) return;
           e.preventDefault();
@@ -174,6 +176,7 @@ const DialogContent = React.forwardRef<
         // displace it, and called from here so it still runs.
         onPointerDownOutside={(e) => {
           props.onPointerDownOutside?.(e);
+          ignorePressOnClosing(e);
           const target = e.detail.originalEvent.target;
           if (
             target instanceof Element &&
@@ -183,6 +186,7 @@ const DialogContent = React.forwardRef<
           }
         }}
       >
+        <RememberUnderModal under={close.under} />
         {children}
       </DialogPrimitive.Content>
     </DirectionRegion>

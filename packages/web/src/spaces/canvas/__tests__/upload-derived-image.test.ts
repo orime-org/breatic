@@ -11,7 +11,7 @@ vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({
 
 import { uploadDerivedImage } from '@web/spaces/canvas/upload-derived-image';
 
-const WHERE = { projectId: 'p1', spaceId: 's1' };
+const WHERE = { projectId: 'p1', spaceId: 's1', generating: true };
 const FILE = new File(['x'], 'a.png', { type: 'image/png' });
 
 beforeEach(() => {
@@ -22,6 +22,6 @@ describe('uploadDerivedImage', () => {
   it('uploads as a byproduct with no node and answers where it is kept', async () => {
     upload.uploadMedia.mockResolvedValue({ fileUrl: 'https://cdn/a.png' });
     await expect(uploadDerivedImage(FILE, WHERE)).resolves.toBe('https://cdn/a.png');
-    expect(upload.uploadMedia).toHaveBeenCalledWith(FILE, { projectId: 'p1', spaceId: 's1', derived: true });
+    expect(upload.uploadMedia).toHaveBeenCalledWith(FILE, { ...WHERE, derived: true });
   });
 });

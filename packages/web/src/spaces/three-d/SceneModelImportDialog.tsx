@@ -17,10 +17,13 @@ import { cn } from '@web/lib/utils';
 import { ModelImportPreview } from '@web/spaces/three-d/ModelImportPreview';
 import type { ModelImportController } from '@web/spaces/three-d/model-import-controller';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { budgetText, importErrorKey } from '@web/spaces/three-d/model-import-error-text';
 import { sourcesFromDrop, sourcesFromFiles, supplementSources } from '@web/spaces/three-d/model-source';
 
 interface SceneModelImportDialogProps {
+  /** The Project whose storage the model goes to. */
+  projectId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   controller: ModelImportController;
@@ -48,6 +51,7 @@ function allowDrop(event: React.DragEvent<HTMLDivElement>): void {
 /**
  * Show one document-owned import without taking ownership of its operation.
  * @param props - Controlled dialog and live import bindings.
+ * @param props.projectId - The Project whose storage the model goes to.
  * @param props.open - Whether this active Space shows the import dialog.
  * @param props.onOpenChange - Hides or reopens the view without cancelling work.
  * @param props.controller - Import owner retained while the Space is open.
@@ -58,7 +62,7 @@ function allowDrop(event: React.DragEvent<HTMLDivElement>): void {
  * @returns The approved file, preview and model-information dialog.
  * @throws {never} Import failures remain visible in the controller snapshot.
  */
-export const SceneModelImportDialog = React.memo(function SceneModelImportDialog({ open, onOpenChange, controller, canEdit, archived = false, maxInputBytes, onStarted }: SceneModelImportDialogProps): React.JSX.Element {
+export const SceneModelImportDialog = React.memo(function SceneModelImportDialog({ projectId, open, onOpenChange, controller, canEdit, archived = false, maxInputBytes, onStarted }: SceneModelImportDialogProps): React.JSX.Element {
   const snapshot = React.useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   const t = useTranslation();
   const id = React.useId();
@@ -100,29 +104,32 @@ export const SceneModelImportDialog = React.memo(function SceneModelImportDialog
   }, [primaryUnavailable, checking]);
 
   /**
+   * Open one of the hidden pickers, or say the storage is full.
+   * @param input - The picker.
+   * @param append - Whether its files join the current model.
+   * @throws {never} Never.
+   */
+  const choose = React.useCallback((input: React.RefObject<HTMLInputElement | null>, append: boolean): void => {
+    void withTierRoom({ limit: 'storage', projectId }, () => {
+      appendFiles.current = append;
+      input.current?.click();
+    });
+  }, [projectId]);
+  /**
    * Ask for a fresh source collection through the browser's hidden file input.
    * @throws {never} Never directly.
    */
-  const chooseFiles = React.useCallback((): void => {
-    appendFiles.current = false;
-    fileInput.current?.click();
-  }, []);
+  const chooseFiles = React.useCallback((): void => choose(fileInput, false), [choose]);
   /**
    * Ask for a directory while preserving its relative source paths.
    * @throws {never} Never directly.
    */
-  const chooseFolder = React.useCallback((): void => {
-    appendFiles.current = false;
-    folderInput.current?.click();
-  }, []);
+  const chooseFolder = React.useCallback((): void => choose(folderInput, false), [choose]);
   /**
    * Add missing resources to the same selected entry and original collection.
    * @throws {never} Never directly.
    */
-  const supplement = React.useCallback((): void => {
-    appendFiles.current = true;
-    fileInput.current?.click();
-  }, []);
+  const supplement = React.useCallback((): void => choose(fileInput, true), [choose]);
   /**
    * Send original File objects to the document's inspection operation.
    * @param event - Hidden picker result.

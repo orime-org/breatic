@@ -177,7 +177,7 @@ describe("POST /canvas/ingest-url — template_resource", () => {
     await submit({ template_resource: DECLARED });
 
     expect(mocks.projectService.assertAccess).toHaveBeenCalledWith(PROJECT, "user-1", "editor");
-    expect(mocks.assertStorageAllowance).toHaveBeenCalledWith(PROJECT, "upload");
+    expect(mocks.assertStorageAllowance).toHaveBeenCalledWith(PROJECT, "upload", "user-1");
   });
 
   it.each([

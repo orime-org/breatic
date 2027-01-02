@@ -119,7 +119,7 @@ describe("anything else", () => {
 
 describe("a reading whose content was blocked (inner#2417)", () => {
   it("is declined, whichever status the block came with", () => {
-    expect(understandFailureCode(new UnderstandRefused(403, "SAFETY", "deployment", true))).toBe("declined");
+    expect(understandFailureCode(new UnderstandRefused(403, "SAFETY", "content-filter"))).toBe("declined");
     expect(understandFailureCode(new UnderstandRefused(403, "no", "deployment"))).toBe("internal");
   });
 });

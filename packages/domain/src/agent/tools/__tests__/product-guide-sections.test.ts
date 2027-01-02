@@ -300,6 +300,15 @@ describe("the index in the tool's description", () => {
   });
 });
 
+describe("what holds in every section (inner#1040)", () => {
+  it("tells beside the index how a full storage is told, so a section read alone does not mislead", () => {
+    expect(described()).toContain(
+      'Whatever a section says of something that fails or is refused, what a full storage stops is told in a dialog, which "When something is wrong" describes, ' +
+        "except where nobody pressed anything: a proposal's step that waited for another (on its node) and whatever the Agent stores itself (in its reply).",
+    );
+  });
+});
+
 describe("every section the index names reads back", () => {
   it("answers each name quoted in the description's index with that section's heading", async () => {
     const names = [...described().matchAll(/"([^"]+)" \(/g)].map((m) => m[1] ?? "");

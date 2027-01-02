@@ -91,7 +91,7 @@ describe('studio tabs — empty state (spec §3.13)', () => {
   it('shows the empty hint and the new-project card when there are no projects', () => {
     render(
       <MemoryRouter>
-        <ProjectsTab
+        <ProjectsTab studioId='s1'
           list={{
             projects: [],
             total: 0,

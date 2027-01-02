@@ -177,7 +177,6 @@
       "members.modal.transferNoCandidates",
       "promoter.addChannel",
       "promoter.channelsRequired",
-      "server.project.collaborator_limit_reached",
       "server.studio.member_limit_reached",
       "spaces.document.math.empty",
       "spaces.document.media.captionPlaceholder",
@@ -22683,6 +22682,12 @@
       "credits.refusal.spendCap",
       "credits.spendCap.member",
       "credits.spendCap.studio",
+      "membership.limit.projectMembers",
+      "membership.limit.projects",
+      "membership.limit.remedyContact",
+      "membership.limit.remedyUpgrade",
+      "membership.limit.studioMembers",
+      "membership.limit.teamStudios",
       "membership.overLimit.storage",
       "membership.overLimit.teamStudios",
       "project.space.error.limit",
@@ -22858,8 +22863,30 @@
       ]
     },
     "exceptIn": {
+      "zh-CN": [
+        "membership.limit.projectMembers",
+        "membership.limit.remedyContact",
+        "membership.limit.studioMembers"
+      ],
+      "zh-TW": [
+        "membership.limit.projectMembers",
+        "membership.limit.remedyContact",
+        "membership.limit.studioMembers"
+      ],
+      "ja": [
+        "membership.limit.projectMembers",
+        "membership.limit.studioMembers"
+      ],
+      "ko": [
+        "membership.limit.projectMembers",
+        "membership.limit.studioMembers"
+      ],
       "ru": [
         "canvas.miniTool.audio.normalize.note"
+      ],
+      "th": [
+        "membership.limit.projectMembers",
+        "membership.limit.studioMembers"
       ]
     }
   },

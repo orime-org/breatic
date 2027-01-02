@@ -36,7 +36,7 @@ export async function sendCaptureToAgent(where: { projectId: string; spaceId: st
   }
   const item: TrayItem = { id: newId(), name: file.name, type: 'image', status: 'uploading' };
   if (chatAttachments.add(tray.conversationId, [item], tray.limits) !== 'added') return false;
-  void uploadTrayItem(tray, item, file, (f) => uploadDerivedImage(f, where)).then((outcome) => {
+  void uploadTrayItem(tray, item, file, (f) => uploadDerivedImage(f, { ...where, generating: false })).then((outcome) => {
     if (outcome === 'unsupported') chatAttachments.say(mediaFormatNotice(file));
   });
   return true;

@@ -120,11 +120,14 @@ test('the arrows bring back what was sent and give the draft back, a reload incl
 
   await page.reload();
   await expect(box).toHaveAttribute('contenteditable', 'true', { timeout: 20_000 });
-  await expect(box).toHaveText('');
+  // The unsent draft is there after a reload as well (inner#1040).
+  await expect(box).toHaveText(draft);
   // A reply still running brings the messages it read back with its stream,
   // just after the history.
   await expect(page.getByTestId('message-bubble').filter({ hasText: 'Say only the name of' })).toHaveCount(2);
-  await box.press('ArrowUp');
+  await box.press('ControlOrMeta+a');
+  await box.press('ArrowRight');
+  await leaveUpwards(box, draft);
   await expect(box.getByTestId('chat-reference')).toHaveText('Neon street');
   // Sent twice in a row, it comes back once.
   await box.press('ArrowUp');

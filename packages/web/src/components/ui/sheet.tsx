@@ -5,7 +5,7 @@ import { X } from 'lucide-react';
 
 import { DirectionRegion } from '@web/components/DirectionRegion';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { BACKDROP, ignorePressOnClosing, leaveTextUnderModal, useKeepMovedFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -49,6 +49,7 @@ const SheetOverlay = React.forwardRef<
       className,
     )}
     data-testid='sheet-overlay'
+    {...BACKDROP}
     {...props}
     ref={ref}
   />
@@ -124,7 +125,16 @@ const SheetContent = React.forwardRef<
         ref={ref}
         className={cn(sheetVariants({ side }), className)}
         {...props}
+        onOpenAutoFocus={(event) => {
+          // Beside the page, typing in it goes on; over a backdrop, the page is out of reach.
+          if (withOverlay) leaveTextUnderModal();
+          props.onOpenAutoFocus?.(event);
+        }}
         onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
+        onPointerDownOutside={(event) => {
+          props.onPointerDownOutside?.(event);
+          ignorePressOnClosing(event);
+        }}
       >
         {children}
         <SheetPrimitive.Close

@@ -10,7 +10,7 @@ import {
   OVERLAY_CONTENT_CLASS,
 } from '@web/components/ui/dialog';
 import { closesWithEditRight } from '@web/lib/edit-right';
-import { useKeepMovedFocus } from '@web/lib/overlay-focus';
+import { BACKDROP, leaveTextUnderModal, RememberUnderModal, useModalCloseFocus } from '@web/lib/overlay-focus';
 import { cn } from '@web/lib/utils';
 
 /**
@@ -35,6 +35,7 @@ const AlertDialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <AlertDialogPrimitive.Overlay
     className={cn(OVERLAY_CLASS, className)}
+    {...BACKDROP}
     {...props}
     ref={ref}
   />
@@ -44,33 +45,43 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content>
->(({ className, onCloseAutoFocus, ...props }, ref) => (
-  <AlertDialogPortal>
-    <AlertDialogOverlay>
-      <DialogOverlayScroller>
-        <DirectionRegion dir='interface' asChild>
-          <AlertDialogPrimitive.Content
-            ref={ref}
-            // Centered modal — pure zoom + fade, NO `slide-in-from-left`
-            // (vendor default slid 50% from the left, visually reading as
-            // "appeared from the left" instead of "appeared at the center").
-            // Pure zoom-in keeps the modal anchored at the viewport center
-            // throughout the animation. Same rule applies to `dialog.tsx`.
-            // Horizontal centering is `mx-auto`, not the scroller's grid — see
-            // `DialogContent`.
-            className={cn(
-              OVERLAY_CONTENT_CLASS,
-              'grid max-w-lg gap-4 rounded-overlay p-6',
-              className,
-            )}
-            {...props}
-            onCloseAutoFocus={useKeepMovedFocus(onCloseAutoFocus)}
-          />
-        </DirectionRegion>
-      </DialogOverlayScroller>
-    </AlertDialogOverlay>
-  </AlertDialogPortal>
-));
+>(({ className, children, onCloseAutoFocus, ...props }, ref) => {
+  const close = useModalCloseFocus(onCloseAutoFocus);
+  return (
+    <AlertDialogPortal>
+      <AlertDialogOverlay>
+        <DialogOverlayScroller>
+          <DirectionRegion dir='interface' asChild>
+            <AlertDialogPrimitive.Content
+              ref={ref}
+              // Centered modal — pure zoom + fade, NO `slide-in-from-left`
+              // (vendor default slid 50% from the left, visually reading as
+              // "appeared from the left" instead of "appeared at the center").
+              // Pure zoom-in keeps the modal anchored at the viewport center
+              // throughout the animation. Same rule applies to `dialog.tsx`.
+              // Horizontal centering is `mx-auto`, not the scroller's grid — see
+              // `DialogContent`.
+              className={cn(
+                OVERLAY_CONTENT_CLASS,
+                'grid max-w-lg gap-4 rounded-overlay p-6',
+                className,
+              )}
+              {...props}
+              onOpenAutoFocus={(event) => {
+                leaveTextUnderModal();
+                props.onOpenAutoFocus?.(event);
+              }}
+              onCloseAutoFocus={close.onCloseAutoFocus}
+            >
+              <RememberUnderModal under={close.under} />
+              {children}
+            </AlertDialogPrimitive.Content>
+          </DirectionRegion>
+        </DialogOverlayScroller>
+      </AlertDialogOverlay>
+    </AlertDialogPortal>
+  );
+});
 AlertDialogContent.displayName = AlertDialogPrimitive.Content.displayName;
 
 const AlertDialogHeader = ({

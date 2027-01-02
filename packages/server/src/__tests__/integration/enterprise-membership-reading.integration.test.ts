@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
-import { db, initCore, getHonouredTierForUser, getEnterpriseMembershipProfile, getMembershipReadingForUser, getMembershipForUser, getLimitsForStudio, getStudioStorageQuota, getMembershipLimits, getMembershipConfig, hasActiveAgreement, lockLimitsForUser } from "@breatic/core";
+import { db, initCore, getHonouredTierForUser, getEnterpriseMembershipProfile, getMembershipReadingForUser, getMembershipForUser, getLimitsForStudio, getStudioStorageQuota, getMembershipLimits, getMembershipConfig, hasActiveAgreement, lockAccountPlan } from "@breatic/core";
 import { tierLimitsSchema } from "@breatic/shared";
 import { waitUntilBlockedOn } from "./lock-probe.js";
 
@@ -63,7 +63,7 @@ describe("enterprise membership unified reads", () => {
     expect(await getHonouredTierForUser(userId)).toBe("base");
     expect(await getMembershipForUser(userId)).toEqual({ tier: "base", limits: configured, storageLimitBytes: configured.storage_bytes });
     expect(await getLimitsForStudio(studioId)).toEqual(configured);
-    expect(await db.transaction((tx) => lockLimitsForUser(userId, tx))).toEqual(configured);
+    expect(await db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits))).toEqual(configured);
     expect(await getStudioStorageQuota(studioId)).toEqual({ adminUserId: userId, storageBytes: configured.storage_bytes, enterprise: false });
   });
 
@@ -77,7 +77,7 @@ describe("enterprise membership unified reads", () => {
     expect(await getMembershipReadingForUser(userId)).toMatchObject({ subject: { accountId: userId }, storedTier: "pro", effectiveTier: "pro", limits: configured, enterpriseState: "ordinary", revision: null, expiresAt: null, settlementProtected: false });
     expect(await getHonouredTierForUser(userId)).toBe("pro");
     expect(await getLimitsForStudio(studioId)).toEqual(configured);
-    expect(await db.transaction((tx) => lockLimitsForUser(userId, tx))).toEqual(configured);
+    expect(await db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits))).toEqual(configured);
     expect(await getStudioStorageQuota(studioId)).toEqual({ adminUserId: userId, storageBytes: configured.storage_bytes, enterprise: false });
   });
 
@@ -103,7 +103,7 @@ describe("enterprise membership unified reads", () => {
       expect(await getMembershipReadingForUser(userId)).toMatchObject({ storedTier, effectiveTier, enterpriseState, limits: configured, storageBytes: configured.storage_bytes, settlementProtected: effectiveTier === "self_hosted" });
       expect(await getMembershipForUser(userId)).toEqual({ tier: effectiveTier, limits: configured, storageLimitBytes: configured.storage_bytes });
       expect(await getLimitsForStudio(studioId)).toEqual(configured);
-      expect(await db.transaction((tx) => lockLimitsForUser(userId, tx))).toEqual(configured);
+      expect(await db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits))).toEqual(configured);
       expect(await getStudioStorageQuota(studioId)).toEqual({ adminUserId: userId, storageBytes: configured.storage_bytes, enterprise: false });
     } finally {
       config.tiers[effectiveTier] = original;
@@ -118,7 +118,7 @@ describe("enterprise membership unified reads", () => {
     const invalidZone = { issues: expect.arrayContaining([expect.objectContaining({ path: ["entryTimezone"], code: "custom" })]) };
     await expect(getMembershipReadingForUser(userId)).rejects.toMatchObject(invalidZone);
     await expect(getLimitsForStudio(studioId)).rejects.toMatchObject(invalidZone);
-    await expect(db.transaction((tx) => lockLimitsForUser(userId, tx))).rejects.toMatchObject(invalidZone);
+    await expect(db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits))).rejects.toMatchObject(invalidZone);
   });
 
   it.each(["missing", "deleted"])("refuses a %s membership subject", async (state) => {
@@ -135,7 +135,7 @@ describe("enterprise membership unified reads", () => {
     const agreed = { ...limits, running_tasks_per_user: 10 };
     expect(await getHonouredTierForUser(userId)).toBe("enterprise");
     expect(await getLimitsForStudio(studioId)).toEqual(agreed);
-    expect(await db.transaction((tx) => lockLimitsForUser(userId, tx))).toEqual(agreed);
+    expect(await db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits))).toEqual(agreed);
     expect(await getMembershipForUser(userId)).toEqual({ tier: "enterprise", limits: null, storageLimitBytes: limits.storage_bytes });
     expect(await getStudioStorageQuota(studioId)).toEqual({ adminUserId: userId, storageBytes: limits.storage_bytes, enterprise: true });
   });
@@ -173,7 +173,7 @@ describe("enterprise membership unified reads", () => {
       (${userId},${`sub-deleted-team-${randomUUID()}`},'team','year','active','2070-01-01',true,now())`;
     expect(await getHonouredTierForUser(userId)).toBe("pro");
     expect(await getLimitsForStudio(studioId)).toEqual(getMembershipLimits("pro"));
-    expect(await db.transaction((tx) => lockLimitsForUser(userId, tx))).toEqual(getMembershipLimits("pro"));
+    expect(await db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits))).toEqual(getMembershipLimits("pro"));
   });
   it("uses the current Studio admin and retains legacy missing-record behavior", async () => {
     const from = await account("enterprise");
@@ -193,7 +193,7 @@ describe("enterprise membership unified reads", () => {
     let result: Promise<unknown> | undefined;
     await sql.begin(async (gate) => {
       await gate`select id from users where id=${userId} for update`;
-      result = db.transaction((tx) => lockLimitsForUser(userId, tx));
+      result = db.transaction((tx) => lockAccountPlan(userId, tx).then(({ limits }) => limits));
       await waitUntilBlockedOn(sql, ["users", "for update"]);
       await gate`update enterprise_memberships set expires_at='2000-01-01',projects_per_studio=999,revision=2 where user_id=${userId}`;
     });

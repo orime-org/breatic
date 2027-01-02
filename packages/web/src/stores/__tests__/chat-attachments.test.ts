@@ -247,16 +247,13 @@ describe('what an attempt that did not go in is told with', () => {
   });
 });
 
-describe('attachments across an update reload', () => {
+describe('attachments across a reload', () => {
   it('saves the ready items of each conversation, and only those', async () => {
     sessionStorage.clear();
     vi.resetModules();
     const fresh = await import('@web/stores/chat-attachments');
-    const { reloadForUpdate } = await import('@web/stores/reload-for-update');
     const uploading: TrayItem = { id: 'u', name: 'u', type: 'text', status: 'uploading' };
     fresh.chatAttachments.add('c1', [node('a'), uploading], LIMITS);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    reloadForUpdate();
     window.dispatchEvent(new Event('pagehide'));
     const saved = JSON.parse(sessionStorage.getItem('breatic.reloadDrafts') ?? 'null') as {
       attachments: Record<string, TrayItem[]>;

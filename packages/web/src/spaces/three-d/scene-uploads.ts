@@ -205,7 +205,7 @@ export function createSceneUploads(deps: SceneUploadDeps): SceneUploads {
             patch(replaces, { phase: 'retained' });
             settleFromList(replaces);
             const plan = resolveUploadFailure(outcome);
-            if (plan.kind === 'toastOnly') deps.notify({ toastKey: plan.toastKey, severity: plan.severity, filename: file.name });
+            if (plan.kind === 'toastOnly' && outcome.reason !== 'storage') deps.notify({ toastKey: plan.toastKey, severity: plan.severity, filename: file.name });
           }
           resolve({ kind: 'refused', reason: outcome.reason });
           return;

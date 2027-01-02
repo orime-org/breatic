@@ -37,7 +37,7 @@
 import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { REQUEST_SHAPE_REASON, t } from "@breatic/shared";
-import { AppError, GenerationPausedError, SpendCapReachedError, TooManyRequestsError } from "@core/app-errors.js";
+import { AppError, GenerationPausedError, SpendCapReachedError, TierLimitReachedError, TooManyRequestsError } from "@core/app-errors.js";
 import { AccountAccessError } from "@core/auth/account-access.js";
 import { RequestShapeError, UnstorableTextError } from "@core/http/validate.js";
 
@@ -61,6 +61,7 @@ export function appErrorBody(err: AppError): { error: Record<string, unknown> } 
       ...(err instanceof RequestShapeError ? { reason: REQUEST_SHAPE_REASON } : {}),
       ...(err.reason !== undefined ? { reason: err.reason } : {}),
       ...(err instanceof SpendCapReachedError ? { scope: err.scope, limit: err.limit, resetsAt: err.resetsAt } : {}),
+      ...(err instanceof TierLimitReachedError ? err.reached : {}),
     },
   };
 }
