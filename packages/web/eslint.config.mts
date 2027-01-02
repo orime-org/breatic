@@ -406,7 +406,7 @@ export default [
             },
             {
               file: 'src/data/yjs/history-step.ts',
-              function: 'trial',
+              function: 'onCopy',
               reason: 'Runs undo/redo only on the throwaway copy, never a Space document.',
             },
           ],

@@ -390,6 +390,8 @@ export class SceneViewportRuntime {
     // A wheel step still pending is written first; the still shows where the camera ended up.
     const draft = looked === null ? null : this.pilot.poseOf(looked);
     this.pilot.flush('confirm');
+    // No frame may have run since the last change, nor does one run while nobody sees the page.
+    if (this.shadowsDirty) this.fitShadows();
     const target = new WebGLRenderTarget(size.width, size.height, { samples: 4 });
     target.texture.colorSpace = SRGBColorSpace;
     const previous = this.renderer.getRenderTarget();
@@ -402,11 +404,11 @@ export class SceneViewportRuntime {
       if (live) {
         applyCameraRecord(camera, live, size.width / size.height);
         if (draft) { camera.position.copy(draft.position); camera.quaternion.copy(draft.quaternion); camera.updateMatrixWorld(true); }
-        updateSceneCameraRange(camera, this.modelBounds());
       } else {
         const offset = captureViewOffset(frame, { width: this.host.clientWidth, height: this.host.clientHeight }, size);
         camera.setViewOffset(offset.fullWidth, offset.fullHeight, offset.x, offset.y, offset.width, offset.height);
       }
+      updateSceneCameraRange(camera, this.modelBounds());
       camera.layers.set(0);
       this.renderer.setRenderTarget(target);
       this.withoutHelpers(() => this.renderer.render(this.scene, camera));

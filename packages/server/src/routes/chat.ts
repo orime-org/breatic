@@ -131,7 +131,8 @@ function assertSayable(
   if (listed > space_list_max_items) {
     throw new ValidationError(t("server.chat.spaces_too_many", { limit: space_list_max_items, actual: listed }));
   }
-  const selected = space.selected_nodes?.length ?? 0;
+  // One of the two: a message names what is selected in its current Space.
+  const selected = (space.selected_nodes ?? space.selected_objects)?.length ?? 0;
   if (selected > selected_nodes_max_items) {
     throw new ValidationError(t("server.chat.selected_nodes_too_many", { limit: selected_nodes_max_items, actual: selected }));
   }

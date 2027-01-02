@@ -12,6 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { t } from '@breatic/shared';
+import type { VideoToolDraft } from '@breatic/shared/mini-tools';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@web/spaces/canvas/_shared/NodePanelMount', async (importOriginal) => ({
@@ -25,8 +26,8 @@ import { toast } from '@web/lib/toast';
 import { VideoToolPanelContainer } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
 import { CanvasContext } from '../../canvas-context';
-import { addNode, type CanvasNodeView } from '@web/data/yjs/canvas-space';
-import { commitVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
+import { addNode, nodeDataMap, type CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { commitVideoToolDraft, isOpeningDraft } from '@web/data/yjs/video-tool-drafts';
 import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
 import { miniToolAnalysesApi } from '@web/data/api/mini-tool-analyses';
 import { canvasSessions } from '@web/stores/canvas-session';
@@ -77,6 +78,26 @@ describe('opening lip-sync before the player reports a frame', () => {
     view.rerender(panel(0.4));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Undoing a local Agent's step keeps a node whose tool somebody worked in, so a draft says whether anybody did.
+describe('a draft nobody has changed', () => {
+  it('is still as it opened once the panel identified the people by itself, and no more once the user presses Re-detect', async () => {
+    const start = vi.spyOn(miniToolAnalysesApi, 'start').mockReturnValue(new Promise(() => undefined));
+    vi.spyOn(miniToolAnalysesApi, 'quote').mockReturnValue(new Promise(() => undefined));
+    addNode(projectId, spaceId, { id: nodeId, type: 'video', position: { x: 0, y: 0 }, data: { content: sourceURL, name: 'Source', locked: false, createdAt: 0, createdBy: 'test', attachments: [] } });
+    canvasSessions.of(spaceId).getState().openMiniTool(nodeId, 'video.lip-sync', { sourceContent: sourceURL, params: {} });
+    const held = (): VideoToolDraft => nodeDataMap(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId)!.get('miniToolDraft:video.lip-sync') as VideoToolDraft;
+
+    render(panel(0.4));
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(held().params).toMatchObject({ anchor: { frameIndex: 10 } });
+    expect(isOpeningDraft(held())).toBe(true);
+
+    resetRunOnceForTests();
+    fireEvent.click(await screen.findByTestId('video-identify-people'));
+    await waitFor(() => expect(isOpeningDraft(held())).toBe(false));
   });
 });
 

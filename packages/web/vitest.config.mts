@@ -45,6 +45,7 @@ export default defineConfig({
       // imports from src/i18n/locale-bootstrap.ts (and any test that
       // transitively imports it, e.g. via TopBar → LangSwitcher).
       '@locales': LOCALES_DIR,
+      '@three-build': path.resolve(__dirname, 'node_modules/three/build'),
     },
   },
   // Same define as vite.config.mts, so tests run the code the build ships.

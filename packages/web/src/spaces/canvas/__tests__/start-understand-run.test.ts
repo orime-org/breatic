@@ -123,7 +123,8 @@ describe('one press of Understand', () => {
     // is the only thing tying the two together — there is no parent and no
     // shared id, so a user who wants them apart deletes it.
     const [, , edge] = vi.mocked(addEdge).mock.calls[0] ?? [];
-    expect(edge?.source).toBe('n-1');
+    // `toolId` tells it from a connection somebody drew.
+    expect(edge).toMatchObject({ source: 'n-1', toolId: 'understand' });
 
     const [node] = vi.mocked(addNode).mock.calls[0]?.slice(2) ?? [];
     expect(node).toMatchObject({ type: 'text' });
@@ -417,6 +418,7 @@ describe('one press of Transcribe', () => {
       's-1',
       expect.objectContaining({ data: expect.objectContaining({ name: 'TRANSCRIBE-meeting' }) }),
     );
+    expect(vi.mocked(addEdge).mock.calls[0]?.[2]).toMatchObject({ source: 'n-1', toolId: 'transcribe' });
     expect(vi.mocked(canvasApi.understand)).not.toHaveBeenCalled();
     expect(vi.mocked(canvasApi.transcribe)).toHaveBeenCalledWith(
       expect.objectContaining({

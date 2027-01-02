@@ -44,6 +44,8 @@ export interface SceneLookReport {
 
 /** How an object's part pictures stand: which are shown, and why the others are not. */
 export interface SceneLookPictures {
+  /** One is still on its way; absent once all are shown or given up. */
+  loading?: true;
   /** A download, decode or size read failed; a retry can help. */
   retry: boolean;
   /** A picture is over the object's texture budget. */
@@ -242,6 +244,7 @@ export class SceneLookRuntime {
     if (programChanged) this.deps.onProgramChanged(state.root);
     const states = [...state.states];
     this.deps.onPictures(id, states.length === 0 ? null : {
+      ...(states.some(([, status]) => status === 'loading') && { loading: true }),
       retry: states.some(([, status]) => status === 'failed'), over: states.some(([, status]) => status === 'over'),
       shown: states.filter(([, status]) => status === 'ready').map(([url]) => url),
     });

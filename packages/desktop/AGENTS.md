@@ -37,6 +37,7 @@ How a run goes from the server to a program and back is in [docs/ARCHITECTURE.md
 
 ## Packaging
 
+- **`app.asar` holds only what `scripts/stage-app.mjs` lays out; a file the app's code needs at run time is added there.** `afterPack` fails the build on any other file in it (`scripts/packed-files.mjs`), because electron-builder left to collect `node_modules` searches up to the repository's root and packs native modules of the wrong architecture.
 - **After changing this package's dependencies, regenerate the shipped notice with `pnpm --filter @breatic/repo-lint licences`.** repo-lint `notice-travels-with-the-bundle` fails until `resources/third-party-licences.txt` matches.
 - **What macOS guards and a page may use (the microphone) needs its key in `resources/entitlements.mac.plist`; that file replaces electron-builder's default entitlements, so the three defaults stay in it.** Under the hardened runtime macOS refuses a client signed without the key.
 - **Never write `linux.desktop.entry.Exec` in `electron-builder.config.mjs`; electron-builder adds `%U` for the scheme itself and fails the build on a custom one.** The AppImage and the deb are built in separate runs (`scripts/dist.mjs`), because the deb run leaves `resources/package-type` behind and an AppImage carrying it updates like a deb.
@@ -44,7 +45,7 @@ How a run goes from the server to a program and back is in [docs/ARCHITECTURE.md
 ## Tests
 
 - **Main-process logic is written as functions that take the Electron APIs they use; unit tests `vi.mock("electron")` and never load real Electron.** CI's unit job has no Electron binary.
-- **`test:e2e` drives the real client against a running local stack (`pnpm dev`, the web app on `BREATIC_E2E_SERVER`, default `http://localhost:8100`).** Select cases with `pnpm --filter @breatic/desktop test:e2e --grep "<title>"`; with a `--` before `--grep` Playwright runs every case.
+- **`test:e2e` drives the real client against a running local stack (`pnpm dev`, the web app on `BREATIC_E2E_SERVER`, default `http://localhost:8100`).** Select cases with `pnpm --filter @breatic/desktop test:e2e --grep "<title>"`; with a `--` before `--grep` Playwright runs every case. The browser sign-in case fails unless that server has `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (any value), and the 3D case with a model needs storage, so CI skips it: run it locally after changing model import or kept pictures.
 - **While a navigation is pending, Playwright's page calls (`page.evaluate`, clicks, screenshots) wait for it and time out.** Reach the page through `app.evaluate` with `webContents.mainFrame.executeJavaScript` and capture with `webContents.capturePage`.
 - **Playwright's Electron launch emulates a light colour scheme.** Call `page.emulateMedia({ colorScheme: "dark" })` before checking the dark look.
 - **A case that ends with a download still running blocks `app.close()` on the quit confirmation until the test times out.** Stub `dialog.showMessageBox` through `app.evaluate` (as the quit cases do) or end the run with `app.process().kill()`.

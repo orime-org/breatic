@@ -24,7 +24,7 @@ import { writeSpaceDoc } from '@web/data/yjs/space-write';
 import { SCENE_ANALYSIS_APPLIED_PREFIX } from '@web/data/yjs/canvas-field-keys';
 
 const ANALYSIS_METADATA_WRITE = Symbol('mini-tool-analysis-metadata');
-/** Origin of a draft write the user did not make (the draft a tool opens with, the Current frame a Run press freezes), which canvas undo does not track. */
+/** Origin of a draft write that is no edit of the user's (how a tool opens, what its panel writes by itself), which canvas undo does not track. */
 const DRAFT_SEED_WRITE = Symbol('mini-tool-draft-seed');
 
 /** What became of one scene result: applied, superseded by an edit made while it ran, or not for this draft at all. */
@@ -83,10 +83,21 @@ export function readVideoToolDraft<K extends VideoToolId>(
 }
 
 /**
- * Binds the stored draft to the selected version as a new draft (frames-split §7.13 Rebind): a new draftId and revision
- * under the selected presentationRef, and the analysis references of the old draft dropped, as one undo step. The caller
- * has checked the values against the selected grid; values the selected grids change (a transition that no longer fits
- * becomes a Cut) come in `params` and are written in the same step, so one undo restores both.
+ * Whether a draft is as its tool opened it. Its revision is its own id until the user changes something in it.
+ * @param draft - The draft.
+ * @returns True while the user has changed nothing.
+ * @throws {never} Never.
+ */
+export function isOpeningDraft(draft: VideoToolDraft): boolean {
+  return draft.revision === draft.draftId;
+}
+
+/**
+ * Binds the stored draft to the selected version as a new draft (frames-split §7.13 Rebind): a new draftId and a new
+ * revision, equal to each other while the user has changed nothing, under the selected presentationRef, and the analysis
+ * references of the old draft dropped, as one undo step. The caller has checked the values against the selected grid;
+ * values the selected grids change (a transition that no longer fits becomes a Cut) come in `params` and are written in
+ * the same step, so one undo restores both.
  * @param doc - The live canvas document.
  * @param nodeId - The host node.
  * @param toolId - The tool being rebound.
@@ -100,7 +111,8 @@ export function rebindVideoToolDraft(doc: Y.Doc, nodeId: string, toolId: VideoTo
   const data = nodeDataMap(doc, nodeId);
   const reading = readVideoToolDraft(doc, nodeId, toolId);
   if (data === null || reading.state !== 'supported' || reading.draft.revision !== revision) return false;
-  const next = videoToolDraftSchema(toolId).parse({ ...reading.draft, draftId: newId(), revision: newId(), presentationRef: structuredClone(presentationRef), ...(params === undefined ? {} : { params }) });
+  const draftId = newId();
+  const next = videoToolDraftSchema(toolId).parse({ ...reading.draft, draftId, revision: isOpeningDraft(reading.draft) ? draftId : newId(), presentationRef: structuredClone(presentationRef), ...(params === undefined ? {} : { params }) });
   const references = videoToolAnalysisRefs(Object.fromEntries(data.entries()))
     .filter((reference) => reference.draftId === reading.draft.draftId && reference.toolId === toolId);
   const name = docNameOf(doc);
@@ -113,13 +125,13 @@ export function rebindVideoToolDraft(doc: Y.Doc, nodeId: string, toolId: VideoTo
 }
 
 /**
- * Commits the caller's complete source, parameters and inputs as one undo step, or, for a write the user did not make, as
- * none.
+ * Commits the caller's complete source, parameters and inputs as one undo step, or, for a write that is no edit of
+ * the user's, as none.
  * @param doc - The live canvas document.
  * @param nodeId - The host node.
  * @param toolId - The tool being edited.
  * @param draft - A complete snapshot with its caller-generated revision.
- * @param undoable - Whether the write is the user's own edit, an undo step; false for the opening draft or the frame frozen at a press.
+ * @param undoable - Whether the write is the user's own edit, an undo step; false for how a tool opens and what its panel writes by itself.
  * @returns Whether the host exists and the size gate let it receive the snapshot.
  * @throws {Error} When the snapshot does not match the tool's schema.
  */

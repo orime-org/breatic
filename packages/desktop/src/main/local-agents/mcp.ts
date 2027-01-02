@@ -10,10 +10,10 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { LocalLentTool } from "@breatic/shared";
+import type { LocalLentTool, LocalToolResult } from "@breatic/shared";
 
 /** Answers a tool call; the signal says that the program no longer waits for it. */
-export type ToolCall = (name: string, input: unknown, signal: AbortSignal) => Promise<{ text: string; error?: boolean }>;
+export type ToolCall = (name: string, input: unknown, signal: AbortSignal) => Promise<LocalToolResult>;
 
 /** The tools of the runs going on. */
 export interface ToolServer {
@@ -86,10 +86,10 @@ export function createToolServer(name: string): ToolServer {
     if (!tool) return reply({ error: { code: -32601, message: `unknown ${message.method} ${message.params?.name ?? ""}`.trim() } });
     const gone = new AbortController();
     res.on("close", () => gone.abort());
-    const { text, error } = await run
+    const { text, error, png } = await run
       .call(tool.name, message.params?.arguments ?? {}, gone.signal)
-      .catch((reason: unknown) => ({ text: reason instanceof Error ? reason.message : String(reason), error: true }));
-    reply({ result: { ...(error ? { isError: true } : {}), content: [{ type: "text", text }] } });
+      .catch((reason: unknown): LocalToolResult => ({ text: reason instanceof Error ? reason.message : String(reason), error: true }));
+    reply({ result: { ...(error ? { isError: true } : {}), content: [{ type: "text", text }, ...(png === undefined ? [] : [{ type: "image", data: png, mimeType: "image/png" }])] } });
   };
 
   return {

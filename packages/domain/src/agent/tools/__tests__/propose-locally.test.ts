@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * The two proposal tools as a local Agent is lent them (inner#2487): what it
- * sends lands without a card, so it says itself where new nodes go and
- * whether they generate, and is told what was done rather than what the user
+ * The three proposal tools as a local Agent is lent them (inner#2487,
+ * inner#2488): what it sends lands or starts without a card, so it names the
+ * Space itself and, on a canvas, says where new nodes go and whether they
+ * generate, and is told what was done rather than what the user
  * may press. The checks are the online tools' own, which have their suites.
  */
 
@@ -15,12 +16,19 @@ import { setLocale, type ReadCanvas } from "@breatic/shared";
 
 vi.mock("@domain/asset/material-facts.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  materialFacts: async (_studio: string, urls: string[]) => new Map(urls.map((url) => [url, { kind: "image", media: { mimeType: "image/png" } }])),
+  materialFacts: async (_studio: string, urls: string[]) => new Map<string, unknown>(urls.filter((url) => !url.includes("elsewhere")).map((url) =>
+    [url, url.includes("unregistered") ? "missing" : { kind: "image", media: { mimeType: "image/png" } }])),
 }));
 
 import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { asSchema, type Tool } from "ai";
-import { buildToolSet, NO_TOOL_CONTEXT, PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT } from "../index.js";
+import { resolveKeys } from "@domain/provider/provider-keys.js";
+import { buildToolSet, NO_TOOL_CONTEXT, PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION, TOOL_MAP } from "../index.js";
+
+vi.mock("@domain/provider/provider-keys.js", async (importOriginal) => {
+  const real = await importOriginal<{ resolveKeys: typeof resolveKeys }>();
+  return { ...real, resolveKeys: vi.fn(real.resolveKeys) };
+});
 
 beforeEach(() => {
   loadLocales();
@@ -115,15 +123,85 @@ describe("proposing on a canvas from the user's computer", () => {
   });
 });
 
+describe("generating a 3D model from the user's computer", () => {
+  const FOX = { mode: "t23d", model: "tripo-h3.1-t23d", prompt: "a red fox sitting", rationale: "A fox." };
+
+  /**
+   * Propose a 3D generation and read what the program is told.
+   * @param input - What the program sent.
+   * @returns The answer and its words.
+   */
+  async function generate(input: Record<string, unknown>): Promise<{ answer: { placed: boolean }; words: string }> {
+    const tool = lent(PROPOSE_SCENE_GENERATION);
+    const answer = (await tool.execute!(input, { toolCallId: "t", messages: [], context: { projectId: "p1" } })) as { placed: boolean };
+    const said = await tool.toModelOutput!({ toolCallId: "t", input, output: answer });
+    return { answer, words: (said as { value: string }).value };
+  }
+
+  it("needs the 3D Space it generates in, which the online Agent's never names", async () => {
+    const online = buildToolSet([PROPOSE_SCENE_GENERATION], NO_TOOL_CONTEXT)[PROPOSE_SCENE_GENERATION]!;
+    const fits = async (tool: Tool, input: object): Promise<boolean> => (await asSchema(tool.inputSchema).validate!(input)).success;
+    expect(await fits(lent(PROPOSE_SCENE_GENERATION), FOX)).toBe(false);
+    expect(await fits(lent(PROPOSE_SCENE_GENERATION), { ...FOX, space_id: "s1" })).toBe(true);
+    expect(await fits(online, FOX)).toBe(true);
+    expect(await fits(online, { ...FOX, space_id: "s1" })).toBe(false);
+  });
+
+  it("says it is generating, at what estimate and where the model will be", async () => {
+    const { answer, words } = await generate({ ...FOX, space_id: "s1" });
+    expect(answer.placed).toBe(true);
+    for (const word of ["generating", "credits", "read_scene"]) expect(words).toContain(word);
+  });
+
+  it("says one on the Studio payer's own key costs no credits", async () => {
+    vi.mocked(resolveKeys).mockResolvedValueOnce({ keys: { owner: "account", keyOf: () => "own" }, route: { mode: "default" }, keyId: "key-row-1", payerUserId: "payer" });
+    const { answer, words } = await generate({ ...FOX, space_id: "s1" });
+    expect(answer).toMatchObject({ placed: true, onPayerKey: true });
+    expect(words).toContain("no credits; it runs on the Studio payer's own key");
+    expect(words).not.toMatch(/estimate/);
+    expect((await generate({ ...FOX, space_id: "s1" })).answer).not.toHaveProperty("onPayerKey");
+  });
+
+  it("generates nothing when the proposal does not hold", async () => {
+    const { answer, words } = await generate({ ...FOX, model: "no-such-model", space_id: "s1" });
+    expect(answer.placed).toBe(false);
+    expect(words).toMatch(/refused.*no-such-model/);
+  });
+});
+
 describe("what a local Agent reads about them", () => {
   it("is not told that something has to generate on the canvas", () => {
     expect(lent(PROPOSE_CANVAS_ACTION).description).not.toMatch(/something has to generate/i);
     expect(buildToolSet([PROPOSE_CANVAS_ACTION], NO_TOOL_CONTEXT)[PROPOSE_CANVAS_ACTION]!.description).toMatch(/something has to generate/i);
   });
 
-  it.each([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT])("%s speaks of no card to press and no picture tool it does not have", (name) => {
+  it.each([PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION])("%s speaks of no card to press and no picture tool it does not have", (name) => {
     const { description } = lent(name);
-    expect(description).not.toMatch(/as a card|the card has|press the card|user presses|save_image/i);
+    expect(description).not.toMatch(/as a card|the card|user presses|user opens|save_image/i);
+  });
+
+  /** The server's tools a local Agent is lent. */
+  const LOCAL = ["get_canvas_capabilities", "list_generation_models", "get_model_usage", "get_product_guide", "get_generation_template", "get_skill", "understand_media",
+    PROPOSE_CANVAS_ACTION, PROPOSE_DOCUMENT_EDIT, PROPOSE_SCENE_GENERATION, "search_conversations", "read_conversation", "read_node_history", "list_project_activity",
+    "save_memory", "delete_memory", "read_memory"];
+
+  it.each(LOCAL)("%s names no tool only an online Agent has, arguments included", async (name) => {
+    // request_space_content is the page's own, and both Agents have it.
+    const online = Object.keys(TOOL_MAP).filter((one) => !LOCAL.includes(one) && one !== "request_space_content");
+    expect(online).toContain("save_image");
+    const { description, inputSchema } = lent(name);
+    const text = `${description ?? ""} ${JSON.stringify(await asSchema(inputSchema).jsonSchema)}`;
+    expect(online.filter((one) => text.includes(one))).toEqual([]);
+  });
+
+  it.each(["https://elsewhere/a.png", "https://cdn/unregistered.png"])("is told to bring in with upload_file what %s is not", async (material) => {
+    for (const type of ["image", "video"]) {
+      const nodes = [{ role: "source", type, name: "Still", material }];
+      const { answer, words } = await propose({ nodes, edges: [], rationale: "A still.", space_id: "c1", generate: false });
+      expect(answer.placed).toBe(false);
+      expect(words).toContain("upload_file");
+      expect(words).not.toContain("save_image");
+    }
   });
 
   it("is told a document edit is in the document", async () => {

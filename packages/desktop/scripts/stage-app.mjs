@@ -4,12 +4,13 @@
 /**
  * Lay out what electron-builder packs (inner#2041). The build bundles every
  * dependency except Electron, so the app directory holds only the built files
- * and a manifest naming no dependencies: electron-builder then collects no
- * node_modules, which it cannot do from a pnpm workspace anyway. The
- * manifest's name and productName are the brand's: Electron derives the data
- * directory and the single-instance lock from them, and electron-builder the
- * Debian package name and the updater cache (design §9.1.1). Source maps stay
- * out of the installers: they are uploaded to Sentry, matched by the debug ids
+ * and a manifest naming no dependencies. electron-builder is told to collect
+ * no node_modules, and packed-files.mjs checks that the packed app holds only
+ * what is laid out here (electron-builder.config.mjs). The manifest's name and
+ * productName are the brand's: Electron derives the data directory and the
+ * single-instance lock from them, and electron-builder the Debian package name
+ * and the updater cache (design §9.1.1). Source maps stay out of the
+ * installers: they are uploaded to Sentry, matched by the debug ids
  * `sentry-cli sourcemaps inject` wrote into the code (design §9.4).
  */
 

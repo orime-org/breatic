@@ -66,6 +66,17 @@ describe('what a local Agent did', () => {
   });
 
   it('offers no card for what it has already done', () => {
+    expect(view([
+      done('edit_scene', {}, { landed: { spaceId: 's3' } }),
+      done('import_model', {}, { landed: { spaceId: 's3', file: 'Chair' } }),
+      done('propose_scene_generation', {}, { landed: { spaceId: 's3', generating: [] } }),
+      done('view_scene', {}, { landed: { spaceId: 's3' } }),
+    ]).stepLines).toMatchObject([
+      { mark: 'edit', key: 'chat.local.step.edited', landed: { spaceId: 's3' } },
+      { mark: 'edit', key: 'chat.local.step.imported', params: { detail: 'Chair' } },
+      { mark: 'generate', key: 'chat.local.step.generatingModel' },
+      { mark: 'read', key: 'chat.local.step.viewed' },
+    ]);
     const message = view([done('propose_document_edit', {}, { landed: { spaceId: 's2' } })]);
     expect(message.documentProposals).toBeUndefined();
     expect(message.stepLines).toMatchObject([{ key: 'chat.local.step.edited', landed: { spaceId: 's2' } }]);

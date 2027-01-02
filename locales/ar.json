@@ -749,6 +749,11 @@
         "always": "سمحت بهذا دائمًا: {detail}",
         "deny": "لم تسمح بهذا: {detail}"
       },
+      "cost": {
+        "atLeast": "النقاط: {credits} على الأقل",
+        "atMost": "النقاط: {credits} كحد أقصى",
+        "leftOut": "النقاط: نحو {credits}، وعمليات تنفيذ بلا تسعير: {count}"
+      },
       "step": {
         "command": "شغّل {detail}",
         "write": "كتب {detail}",
@@ -766,7 +771,10 @@
         "replied": "ردّ على ملاحظة في «{space}»",
         "space": "أنشأ «{space}»",
         "undone": "تراجع عن خطوته الأخيرة في «{space}»",
-        "uploaded": "رفع {detail}"
+        "uploaded": "رفع {detail}",
+        "imported": "استورد «{detail}» إلى «{space}»",
+        "generatingModel": "بدأ توليد مجسم ثلاثي الأبعاد في «{space}»",
+        "viewed": "اطّلع على «{space}»"
       },
       "ending": {
         "local_signed_out": "لم يُسجَّل الدخول إلى {name}. سجّل الدخول، ثم أرسل «تابع» ليكمل من هنا.",

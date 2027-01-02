@@ -10,6 +10,7 @@
 
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fc from 'fast-check';
 import * as Y from 'yjs';
 import { documentBodyFragment, newId, readRecordOf, t, type CanvasProposal, type DocumentProposal } from '@breatic/shared';
 
@@ -26,20 +27,22 @@ import { byokApi, type KeyPlan } from '@web/data/api/byok';
 import { canvasApi } from '@web/data/api/canvas';
 import { modelsApi } from '@web/data/api';
 import { uploadMedia } from '@web/data/upload/media-upload';
-import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
 import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { keyPlanKey } from '@web/features/byok/byok-query';
 import { asAgentStep } from '@web/pages/agent-host/agent-steps';
-import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
+import type { PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { callAgentTool, PAGE_LENT_TOOLS } from '@web/pages/agent-host/page-tools';
 import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
 import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
 import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
 import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
 import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
+import { createVideoToolDraft } from '@web/spaces/canvas/mini-tool/video/video-tool-edit';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import { placeBesideNode } from '@web/spaces/canvas/place-beside-node';
 import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
 import * as documentMedia from '@web/spaces/document/document-external-media';
 import * as documentEditors from '@web/spaces/document/document-editor-cache';
@@ -126,15 +129,21 @@ function seed(over: Record<string, unknown> = {}, data: Record<string, unknown> 
   return node.id;
 }
 
-beforeEach(() => {
+/** Give the Project its two Spaces. */
+function openProject(): void {
   const spaces = getDoc(docName.projectMeta(PID)).getMap<Y.Map<unknown>>('spaces');
   for (const [id, type, name] of [[CANVAS, 'canvas', 'Board'], [DOCUMENT, 'document', 'Script']] as const) {
     spaces.set(id, new Y.Map(Object.entries({ id, type, name })));
   }
+}
+
+beforeEach(() => {
+  openProject();
   fakeCollab.caller.userId = 'u-9';
   vi.spyOn(modelsApi, 'list').mockResolvedValue(CATALOG as never);
   vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({ payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models: {}, upstreamNames: {} } as never);
   vi.spyOn(canvasApi, 'createRun').mockResolvedValue({ steps: [] });
+  vi.spyOn(canvasApi, 'paste').mockResolvedValue({ map: {}, media: {} } as never);
 });
 
 afterEach(() => {
@@ -520,8 +529,13 @@ describe('undo_last_step', () => {
     const peer = joinAs(docName.canvasSpace(PID, CANVAS));
     await propose(deps, [added]);
     const made = nodesNow()[0]!.id;
-    dataOf(peer, made).set('content', 'https://cdn/r.png');
-    dataOf(peer, made).set('taskCounts', { done: 1 });
+    // What collab writes once a run of it is done.
+    const done = { content: 'https://cdn/r.png', taskCounts: { done: 1 }, mediaWidth: 1024, mediaHeight: 1024, mimeType: 'image/png', size: 9, coverUrl: 'https://cdn/c.webp', results: [{ status: 'done' }], selectedResult: 0, draft: { taskId: 't1' }, taskResultEventId: '1-0', miniToolResultOrigin: { taskId: 't1' } };
+    // What the page writes when a Motion video takes its content's place, and when a video tool opens on it.
+    const opened = { sourceAnimation: { nodeId: 'm1' }, 'miniToolDraft:video.split': splitDraft(), 'miniToolAnalysis:a1': { toolId: 'video.split' } };
+    for (const [key, value] of Object.entries({ ...done, ...opened })) dataOf(peer, made).set(key, value);
+    dataOf(peer, made).set('locked', true);
+    dataOf(peer, made).delete('locked');
     peer.getMap<Y.Map<unknown>>('nodesMap').get(made)!.set('position', { x: 9, y: 9 });
     expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
     expect(nodesNow()).toEqual([]);
@@ -531,6 +545,457 @@ describe('undo_last_step', () => {
     dataOf(peer, again).set('name', 'My sky');
     expect(await call(deps, 'undo_last_step', {})).toEqual(changedSince(again));
     expect(nodesNow().map((node) => node.name)).toEqual(['My sky']);
+  });
+
+  it('leaves what somebody has locked since, itself or the group around it, and says which', async () => {
+    const [one, other] = [agent(), agent()];
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    const id = seed();
+    await rename(one, id, 'A1');
+    dataOf(peer, id).set('locked', true);
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(nodesNow()[0]!.name).toBe('A1');
+    dataOf(peer, id).delete('locked');
+
+    await propose(other, [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    const group = nodesNow().find((node) => node.id === two.parentId)!;
+    const [inGroup, groupAt] = [two.position, group.position] as { x: number; y: number }[];
+    const move = (x: number): ReturnType<typeof callAgentTool> =>
+      call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: two.id, position: { x, y: groupAt!.y + inGroup!.y } }] });
+    // Moved inside the group, then taken out of it.
+    for (const x of [groupAt!.x + inGroup!.x + 4, 9000]) {
+      expect((await move(x)).error).toBeUndefined();
+      expect(nodesNow().find((node) => node.id === two.id)!.parentId).toBe(x === 9000 ? undefined : group.id);
+      dataOf(peer, group.id as string).set('locked', true);
+      const left = nodesNow();
+      const refused = await call(one, 'undo_last_step', {});
+      expect(refused.error).toBe(true);
+      expect(nodesNow()).toEqual(left);
+      dataOf(peer, group.id as string).delete('locked');
+    }
+  });
+
+  it('takes back a move that shifted what had been locked before it', async () => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(agent(), [added, { ...added, name: 'Two' } as Node]);
+    const [moved, locked] = nodesNow().filter((node) => node.parentId !== undefined);
+    const group = nodesNow().find((node) => node.id === locked!.parentId)!;
+    dataOf(peer, locked!.id).set('locked', true);
+    const before = nodesNow();
+    const { x, y } = group.position as { x: number; y: number };
+    expect((await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: moved!.id, position: { x: x - 10, y: y - 10 } }] })).error).toBeUndefined();
+    expect(nodesNow().find(({ id }) => id === locked!.id)!.position).not.toEqual(locked!.position);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual(before);
+  });
+
+  it('takes away a group it made with the nodes in it, one that was taken out and put back included', async () => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(one, [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    const node = peer.getMap<Y.Map<unknown>>('nodesMap').get(two.id)!;
+    peer.transact(() => { node.delete('parentId'); node.set('position', { x: 5000, y: 5000 }); });
+    peer.transact(() => { node.set('parentId', two.parentId); node.set('position', two.position); });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it.each(['moved out of', 'removed from'])('puts nothing it %s a group back once the group is gone, and says which', async (how) => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(agent(), [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    const answer = how === 'moved out of'
+      ? await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: two.id, position: { x: 9000, y: 9000 } }] })
+      : await propose(one, [{ existing: two.id, role: 'generate', type: 'image', name: 'Two', remove: true, before: readNow(two.id) } as Node]);
+    expect(answer.error).toBeUndefined();
+    const nodes = peer.getMap<Y.Map<unknown>>('nodesMap');
+    peer.transact(() => {
+      for (const node of nodes.values()) if (node.get('parentId') === two.parentId) node.delete('parentId');
+      nodes.delete(two.parentId as string);
+    });
+    const left = nodesNow();
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(two.parentId as string) as string, error: true });
+    expect(nodesNow()).toEqual(left);
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+  });
+
+  it('takes back a new name in a group locked since, which holds places alone', async () => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(agent(), [added, { ...added, name: 'Two' } as Node]);
+    const two = nodesNow().find((node) => node.name === 'Two')!;
+    await rename(one, two.id, 'Named');
+    dataOf(peer, two.parentId as string).set('locked', true);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().find((node) => node.id === two.id)!.name).toBe('Two');
+  });
+
+  type Point = { x: number; y: number };
+
+  /** Put a node somewhere on the canvas, as an Agent: written as a user's drag is. */
+  const move = (deps: PageToolDeps, id: string, x: number, y: number): ReturnType<typeof callAgentTool> =>
+    call(deps, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id, position: { x, y } }] });
+
+  /** The draft Split opens with. */
+  const splitDraft = (): ReturnType<typeof createVideoToolDraft<'video.split'>> =>
+    createVideoToolDraft('video.split', { nodeId: newId(), canonicalURL: 'https://cdn/r.mp4', mediaInfo: { width: 960, height: 540, duration: 5, mimeType: 'video/mp4' } });
+
+  /** Where a node stands on the canvas. */
+  const standsAt = (id: string): Point => {
+    const all = nodesNow();
+    const node = all.find((one) => one.id === id)!;
+    const [at, corner] = [node.position, all.find((one) => one.id === node.parentId)?.position ?? { x: 0, y: 0 }] as [Point, Point];
+    return { x: at.x + corner.x, y: at.y + corner.y };
+  };
+
+  /** Two nodes in a group, which another Agent placed. */
+  const pairInGroup = async (): Promise<{ a: string; b: string; group: string }> => {
+    await propose(agent(), [added, { ...added, name: 'Two' } as Node]);
+    const [a, b] = ['Sky', 'Two'].map((name) => nodesNow().find((node) => node.name === name)!) as [ReturnType<typeof nodesNow>[number], ReturnType<typeof nodesNow>[number]];
+    return { a: a.id, b: b.id, group: a.parentId as string };
+  };
+
+  it.each<[string, Partial<Node>]>([
+    ['prompt', { prompt: [{ text: 'like ' }, { ref: 0 }] }],
+    ['shot', { type: 'video', mode: 't2v', shots: [{ duration: 3, prompt: [{ text: 'like ' }, { ref: 0 }] }, { duration: 2, prompt: [{ text: 'end' }] }] } as unknown as Partial<Node>],
+  ])('takes back a node whose %s names another that was generated or renamed since, and leaves one whose words somebody wrote in', async (_what, words) => {
+    const mention = (peer: Y.Doc, change: (chip: Y.XmlElement) => void): void => {
+      const walk = (held: unknown): void => {
+        if (held instanceof Y.Map) held.forEach(walk);
+        else if (held instanceof Y.XmlElement && held.nodeName === 'referenceMention') change(held);
+        else if (held instanceof Y.XmlFragment || held instanceof Y.Array) held.toArray().forEach(walk);
+      };
+      walk(peer.getMap('nodesMap'));
+    };
+    const poster = { ...added, name: 'Poster', ...words } as Node;
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    const one = agent();
+    await propose(one, [added, poster]);
+    // As the prompt editor does when its panel opens.
+    const written = vi.fn((chip: Y.XmlElement) => { chip.setAttribute('thumbnail', 'https://cdn/r.png'); chip.setAttribute('label', 'Dusk'); });
+    mention(peer, written);
+    expect(written).toHaveBeenCalledOnce();
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+
+    await propose(one, [added, poster]);
+    const left = nodesNow();
+    mention(peer, (chip) => chip.setAttribute('sourceNodeId', 'another'));
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(left.find((node) => node.name === 'Poster')!.id));
+    expect(nodesNow()).toEqual(left);
+  });
+
+  it('leaves a node it placed once somebody put another note in its prompt', async () => {
+    const one = agent();
+    await propose(one, [{ ...added, prompt: [{ slot: { kind: 'note', label: 'Add a photo' } }, { text: 'a sky' }] } as Node]);
+    const { id } = nodesNow()[0]!;
+    const prompts = dataOf(joinAs(docName.canvasSpace(PID, CANVAS)), id).get('prompts') as Y.Map<Y.XmlFragment>;
+    (prompts.get('t2i')!.get(0) as Y.XmlElement).setAttribute('label', 'Add two photos');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(nodesNow()).toHaveLength(1);
+  });
+
+  it.each<[string,(data: Y.Map<unknown>) => void]>([
+    ['an annotation', (data) => (data.get('annotationThreads') as Y.Map<unknown>).set('t1', new Y.Map([['comments', Y.Array.from(['Please make it darker'])]]))],
+    ['another count', (data) => data.set('outputCount', 4)],
+    ['a picture to follow', (data) => data.set('styleImageUrls', ['https://cdn/mine.png'])],
+    ['cuts in a video tool', (data) => data.set('miniToolDraft:video.split', { ...splitDraft(), revision: newId(), params: { cuts: [12] } })],
+  ])('leaves a node it placed once somebody gave it %s', async (_what, give) => {
+    const one = agent();
+    await propose(one, [added]);
+    const { id } = nodesNow()[0]!;
+    const data = dataOf(joinAs(docName.canvasSpace(PID, CANVAS)), id);
+    give(data);
+    const left = JSON.stringify(data.toJSON());
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(JSON.stringify(data.toJSON())).toBe(left);
+  });
+
+  it('takes back a picture it placed that somebody generated on since', async () => {
+    const one = agent();
+    await propose(one, [{ role: 'source', type: 'image', name: 'Sky', material: 'https://cdn/sky.png', materialMedia: { coverUrl: null, width: 8, height: 8, duration: null, mimeType: 'image/png', size: 9 } } as unknown as Node]);
+    const data = dataOf(joinAs(docName.canvasSpace(PID, CANVAS)), nodesNow()[0]!.id);
+    expect(data.get('content')).toBe('https://cdn/sky.png');
+    for (const [key, value] of Object.entries({ content: 'https://cdn/r.png', mediaWidth: 1024, size: 10 })) data.set(key, value);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it('takes back a node whose slot was given the cover and length of its file since, and leaves one given another file', async () => {
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    const media = { coverUrl: null, width: null, height: null, duration: null, mimeType: 'video/mp4', size: 9 };
+    const nodes = [{ role: 'source', type: 'video', name: 'Dance', material: 'https://cdn/d.mp4', materialMedia: media }, { ...added, type: 'video', mode: 'animate', name: 'Clip', fills: { video: [0] } }] as unknown as Node[];
+    const one = agent();
+    const slot = async (): Promise<{ id: string; data: Y.Map<unknown> }> => {
+      await propose(one, nodes);
+      const { id } = nodesNow().find((node) => node.name === 'Clip')!;
+      expect(dataOf(peer, id).get('drivingVideo')).toEqual({ url: 'https://cdn/d.mp4' });
+      return { id, data: dataOf(peer, id) };
+    };
+    // As collab does once a read that had failed comes through.
+    (await slot()).data.set('drivingVideo', { url: 'https://cdn/d.mp4', cover: 'https://cdn/c.webp', duration: 5 });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+
+    const { id, data } = await slot();
+    data.set('drivingVideo', { url: 'https://cdn/mine.mp4' });
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+  });
+
+  it.each([['from', undefined], ['to', undefined], ['to', 'video.split']])('minds a connection somebody drew %s their node since, unless a tool drew it (%s)', async (way, toolId) => {
+    const one = agent();
+    const mine = seed();
+    await propose(one, [added]);
+    const { id } = nodesNow().find((node) => node.name === 'Sky')!;
+    const [source, target] = way === 'from' ? [mine, id] : [id, mine];
+    canvasSpace.addEdge(PID, CANVAS, { id: `${source}->${target}`, source, target, ...(toolId === undefined ? {} : { toolId }) });
+    const undone = await call(one, 'undo_last_step', {});
+    if (toolId === undefined) expect(undone).toEqual(changedSince(id));
+    else expect(undone.error).toBeUndefined();
+    expect(nodesNow()).toHaveLength(toolId === undefined ? 2 : 1);
+  });
+
+  it('takes back a node whose results somebody put in nodes of their own since', async () => {
+    const one = agent();
+    await propose(one, [added]);
+    placeBesideNode(PID, CANVAS, nodesNow()[0]!.id, 'u-1', { type: 'image', prefix: 'VIEW', cols: 1, tiles: [{ size: undefined, data: {} }] });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.name)).toEqual(['VIEW-Sky']);
+  });
+
+  it('takes back a name it gave a node that somebody has connected since', async () => {
+    const one = agent();
+    const [source, target] = [seed(), seed()];
+    await rename(one, target, 'Wall');
+    canvasSpace.addEdge(PID, CANVAS, { id: `${source}->${target}`, source, target });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.name)).toEqual(['Hero', 'Hero']);
+    expect(canvasSpace.readCanvasGraph(PID, CANVAS).edges).toHaveLength(1);
+  });
+
+  it('takes back a group it placed that somebody made larger since', async () => {
+    const one = agent();
+    await propose(one, [added, { ...added, name: 'Two' } as Node]);
+    canvasSpace.resizeGroup(PID, CANVAS, nodesNow().find((node) => node.parentId)!.parentId as string, { x: 0, y: 0 }, 5000, 5000);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it('takes back a move of a node whose group is long gone', async () => {
+    const one = agent();
+    const id = seed({ parentId: 'nobody' });
+    await move(one, id, 500, 0);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.position).toEqual({ x: 0, y: 0 });
+  });
+
+  it('takes back a prompt whose node somebody gave another setting since, and keeps the setting', async () => {
+    const one = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(agent(), [added]);
+    const { id } = nodesNow()[0]!;
+    const before = readNow(id);
+    await propose(one, [{ ...added, existing: id, prompt: [{ text: 'a storm' }], before } as Node]);
+    expect(JSON.stringify(readNow(id))).toContain('a storm');
+    dataOf(peer, id).set('paramsByModel', { painter: { ratio: '16:9' } });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(JSON.stringify(readNow(id))).toContain('a sky');
+    expect(dataOf(peer, id).get('paramsByModel')).toEqual({ painter: { ratio: '16:9' } });
+  });
+
+  it.each<[string, Node]>([
+    ['a prompt', added],
+    ['the words of a text', { role: 'written', type: 'text', name: 'Script', prompt: [{ text: 'a sky' }] } as unknown as Node],
+  ])('leaves a step that wrote %s again as it was, once somebody wrote in it', async (_what, node) => {
+    const one = agent();
+    await propose(agent(), [node]);
+    const { id } = nodesNow()[0]!;
+    const rename = (): ReturnType<typeof propose> => propose(one, [{ ...node, name: 'Storm', existing: id, before: readNow(id) } as Node]);
+    await rename();
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.name).toBe(node.name);
+
+    await rename();
+    const wordsIn = (held: unknown): Y.XmlText[] => {
+      if (held instanceof Y.XmlText) return [held];
+      if (held instanceof Y.Map) return [...held.values()].flatMap(wordsIn);
+      return held instanceof Y.XmlFragment ? held.toArray().flatMap(wordsIn) : [];
+    };
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    wordsIn(peer.getMap('nodesMap').get(id)).find((words) => words.toString() === 'a sky')!.insert(1, ' deep');
+    const left = readNow(id);
+    expect(JSON.stringify(left)).toContain('a deep sky');
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(id) as string, error: true });
+    expect(readNow(id)).toEqual(left);
+  });
+
+  it.each(['moved', 'widened'])('leaves a group it %s once that grew, and takes back its name alone', async (how) => {
+    const one = agent();
+    const { b, group } = await pairInGroup();
+    const [was, at] = [standsAt(group), standsAt(b)];
+    if (how === 'moved') await move(one, group, was.x + 600, was.y);
+    else await move(one, b, at.x + 60, at.y);
+    // As the canvas does by itself once a picture in the group is larger.
+    const grow = (): void => {
+      const { width, height } = canvasSpace.readCanvasGraph(PID, CANVAS).nodes.find((node) => node.id === group)!.data as { width: number; height: number };
+      canvasSpace.expandGroup(PID, CANVAS, group, standsAt(group), width, height + 60);
+    };
+    grow();
+    const left = canvasSpace.readCanvasGraph(PID, CANVAS).nodes;
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(group) as string, error: true });
+    expect(canvasSpace.readCanvasGraph(PID, CANVAS).nodes).toEqual(left);
+
+    const { name } = nodesNow().find((node) => node.id === group)!;
+    await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: group, name: 'Act 1' }] });
+    grow();
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().find((node) => node.id === group)!.name).toEqual(name);
+  });
+
+  it('takes back a move in a group it widened and somebody dragged since, and leaves the group there', async () => {
+    const one = agent();
+    const { b, group } = await pairInGroup();
+    const inGroup = nodesNow().find((node) => node.id === b)!.position;
+    const at = standsAt(b);
+    await move(one, b, at.x + 60, at.y);
+    await move(agent(), group, 4000, 300);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().find((node) => node.id === b)!.position).toEqual(inGroup);
+    expect(standsAt(group)).toEqual({ x: 4000, y: 300 });
+  });
+
+  it.each(['dragged that', 'made it wider'])('puts a node back into its group where somebody %s', async (how) => {
+    const one = agent();
+    const { a, b, group } = await pairInGroup();
+    const was = nodesNow().find((node) => node.id === a)!;
+    await move(one, a, 9000, 9000);
+    if (how === 'dragged that') await move(agent(), group, 4000, 300);
+    else await move(agent(), b, standsAt(b).x + 120, standsAt(b).y);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().find((node) => node.id === a)).toEqual(was);
+  });
+
+  it.each([['left', -120, 0], ['top', 0, -290]])('leaves a node out of its group once that grew over its %s edge', async (_edge, x, y) => {
+    const one = agent();
+    const { a, b, group } = await pairInGroup();
+    await move(one, a, 9000, 9000);
+    const at = standsAt(b);
+    await move(agent(), b, at.x + x, at.y + y);
+    const left = nodesNow();
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(group) as string, error: true });
+    expect(nodesNow()).toEqual(left);
+  });
+
+  it('leaves a node somebody has put into a group since, whose place was not counted from it', async () => {
+    const one = agent();
+    const { a, group } = await pairInGroup();
+    const node = joinAs(docName.canvasSpace(PID, CANVAS)).getMap<Y.Map<unknown>>('nodesMap').get(a)!;
+    node.delete('parentId');
+    await move(one, a, 2000, 50);
+    node.set('parentId', group);
+    const left = nodesNow();
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(a));
+    expect(nodesNow()).toEqual(left);
+  });
+
+  it('takes back the rest of a step once somebody deleted part of it', async () => {
+    const [one, a, b] = [agent(), seed(), seed()];
+    await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: a, name: 'A1' }, { id: b, name: 'B1' }] });
+    joinAs(docName.canvasSpace(PID, CANVAS)).getMap('nodesMap').delete(a);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map(({ name }) => name)).toEqual(['Hero']);
+  });
+
+  it('takes a step back whole or changes nothing, and refuses only where somebody changed what it changed', async () => {
+    type Entry = { name: unknown; position: unknown; parentId: unknown; width: unknown; height: unknown; locked: unknown };
+    const all = (): Record<string, Entry> => Object.fromEntries(canvasSpace.readCanvasGraph(PID, CANVAS).nodes.map((node) => {
+      const { name, width, height, locked } = node.data as Record<string, unknown>;
+      return [node.id, { name, position: node.position, parentId: node.parentId, width, height, locked: locked === true }];
+    }));
+    const same = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other);
+    const which = fc.integer({ min: 0, max: 3 });
+    const by = fc.record({ x: fc.constantFrom(-400, -60, 0, 60, 3000), y: fc.constantFrom(-60, 0, 60) });
+    const moved = fc.record({ type: fc.constant('move' as const), which, by });
+    const named = fc.record({ type: fc.constant('name' as const), which, name: fc.constantFrom('X', 'Y') });
+    // What a member writes differs from what the step left: one who sets the same on purpose has set it all the same.
+    const members = fc.oneof(moved.filter(({ by: { x, y } }) => x !== 0 || y !== 0), named.map((did) => ({ ...did, name: `${did.name}2` })), fc.record({ type: fc.constantFrom('lock' as const, 'unlock' as const, 'delete' as const, 'undo' as const, 'grow' as const), which }));
+    let [undone, refused] = [0, 0];
+    await fc.assert(fc.asyncProperty(fc.array(fc.oneof(moved, named), { minLength: 1, maxLength: 3 }), fc.array(members, { maxLength: 5 }), async (changes, since) => {
+      canvasSpace._resetCanvasUndoCacheForTests();
+      _resetForTests();
+      openProject();
+      const { a, b, group } = await pairInGroup();
+      const ids = [a, b, group, seed({ position: { x: 1500, y: 0 } })];
+      const nodes = getDoc(docName.canvasSpace(PID, CANVAS)).getMap<Y.Map<Y.Map<unknown>>>('nodesMap');
+      const act = (deps: PageToolDeps, did: { which: number; by?: Point; name?: string }): { id: string; name?: string; position?: Point } => {
+        const id = ids[did.which]!;
+        if (did.by === undefined) return { id, name: did.name! };
+        const at = standsAt(id);
+        return { id, position: { x: at.x + did.by.x, y: at.y + did.by.y } };
+      };
+      const [one, member] = [agent(), agent()];
+      const before = all();
+      const asked = new Map(changes.map((change) => [`${change.which}`, act(one, change)]));
+      if ((await call(one, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [...asked.values()] })).error) return;
+      const left = all();
+      if (same(left, before)) return;
+      const states: Record<string, Entry>[] = [];
+      for (const did of since) {
+        const id = ids[did.which]!;
+        if (did.type === 'undo') await call(member, 'undo_last_step', {});
+        else if (!nodes.has(id)) continue;
+        else if (did.type === 'move' || did.type === 'name') await call(member, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [act(member, did)] });
+        else if (did.type === 'delete') {
+          if (id !== group) nodes.delete(id);
+        } else if (did.type === 'grow') {
+          // As the canvas does by itself once a picture in the group is larger.
+          const { position, width, height } = all()[group]!;
+          canvasSpace.expandGroup(PID, CANVAS, group, position as Point, width as number, height as number + 40);
+        } else getDoc(docName.canvasSpace(PID, CANVAS)).transact(() => nodes.get(id)!.get('data')!.set('locked', did.type === 'lock'), 'peer');
+        states.push(all());
+      }
+      const now = all();
+      const answer = await call(one, 'undo_last_step', {});
+      const after = all();
+      const placed = (id: string): boolean => !same([before[id]!.position, before[id]!.parentId], [left[id]!.position, left[id]!.parentId]);
+      const wrote = (id: string): ('name' | 'width' | 'height')[] => (['name', 'width', 'height'] as const).filter((field) => before[id]![field] !== left[id]![field]);
+      const changed = ids.filter((id) => placed(id) || wrote(id).length > 0);
+      if (answer.error) {
+        refused += 1;
+        expect(after).toEqual(now);
+        const reason = changed.every((id) => now[id] === undefined) || changed.some((id) => states.some((state) => {
+          const [is, was] = [state[id], left[id]!];
+          if (is === undefined) return false;
+          const around = [before[id]!.parentId, was.parentId].filter((one) => one !== undefined) as string[];
+          // A group's place and size are one frame.
+          const framed = id === group && (placed(id) || wrote(id).some((field) => field !== 'name'));
+          return is.locked !== was.locked
+            || (framed && !same([is.position, is.width, is.height], [was.position, was.width, was.height]))
+            || wrote(id).some((field) => is[field] !== was[field])
+            || (placed(id) && (!same([is.position, is.parentId], [was.position, was.parentId]) || around.some((one) => !same(state[one], left[one]))));
+        }));
+        expect(reason, answer.text).toBe(true);
+        return;
+      }
+      undone += 1;
+      for (const id of ids) {
+        const [was, is, got] = [before[id]!, now[id], after[id]];
+        if (is === undefined) { expect(got).toBeUndefined(); continue; }
+        expect(got).toEqual({
+          ...is,
+          ...Object.fromEntries(wrote(id).map((field) => [field, was[field]])),
+          ...(placed(id) ? { position: was.position, parentId: was.parentId } : {}),
+        });
+        if (is.locked) expect(got).toEqual(is);
+        const around = placed(id) && typeof was.parentId === 'string' ? [before[was.parentId]!, after[was.parentId]!] as const : undefined;
+        if (around) expect(same(around[0].position, around[1].position) || same([around[0].width, around[0].height], [around[1].width, around[1].height])).toBe(true);
+      }
+    }), { numRuns: 60 });
+    expect(Math.min(undone, refused)).toBeGreaterThan(5);
   });
 
   /** An editor a collaborator has open on the document. */
@@ -659,26 +1124,21 @@ describe('the other tools of the page', () => {
     expect(document.querySelector('input')).toBeNull();
   });
 
-  it('hears on the Project document that its upload ended, and only while it uploads', async () => {
-    const heard = new Set<(data: { payload: string }) => void>();
-    const provider = { on: (_event: string, listen: never) => heard.add(listen), off: (_event: string, listen: never) => heard.delete(listen) };
+  it('holds the Project document, which tells how the upload ended, before it uploads', async () => {
     const opened: string[] = [];
-    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => {
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name, writes) => {
       opened.push(name);
-      return { name, doc: getDoc(name), provider: provider as never };
+      return hold.open(name, writes);
     } } };
     vi.mocked(uploadMedia).mockImplementationOnce(async () => {
-      const ending = waitForUploadEnding('uploads/k.png');
-      for (const listen of heard) listen({ payload: JSON.stringify({ t: 'upload:ended', key: 'uploads/k.png', status: { key: 'uploads/k.png', state: 'completed', result: { fileUrl: 'https://cdn/k.png' } } }) });
-      return (await ending as unknown as { result: never }).result;
+      expect(opened).toEqual([docName.projectMeta(PID)]);
+      return { fileUrl: 'https://cdn/k.png' } as never;
     });
     fillFileInput.mockImplementationOnce(async (_run: string, _path: string, id: string) => {
       Object.defineProperty(document.getElementById(id), 'files', { value: [new File(['x'], 'k.png')] });
       return true;
     });
     expect((await call(deps, 'upload_file', { path: 'k.png' })).text).toContain('https://cdn/k.png');
-    expect(opened).toEqual([docName.projectMeta(PID)]);
-    expect(heard.size).toBe(0);
   });
 
   it('replies to a sticky note', async () => {
@@ -694,9 +1154,17 @@ describe('the other tools of the page', () => {
   });
 
   it('says what is wrong with arguments that do not fit, and describes each tool by its schema', async () => {
-    expect(await call(agent(), 'create_space', { type: '3d', name: 'x' })).toEqual({ text: expect.stringContaining('do not fit') as string, error: true });
+    expect(await call(agent(), 'create_space', { type: 'timeline', name: 'x' })).toEqual({ text: expect.stringContaining('do not fit') as string, error: true });
     expect(PAGE_LENT_TOOLS.map((tool) => [tool.name, (tool.inputSchema as { type?: string }).type])).toEqual(
-      ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'undo_last_step'].map((name) => [name, 'object']));
+      ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'read_scene', 'edit_scene', 'import_model', 'view_scene', 'undo_last_step'].map((name) => [name, 'object']));
+  });
+});
+
+describe('the schemas a program is sent', () => {
+  it('say what a list of a set length holds in words every program reads', () => {
+    for (const { name, inputSchema } of PAGE_LENT_TOOLS) expect(JSON.stringify(inputSchema), name).not.toContain('prefixItems');
+    const { properties } = PAGE_LENT_TOOLS.find(({ name }) => name === 'view_scene')!.inputSchema as { properties: { position: object } };
+    expect(properties.position).toMatchObject({ type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3 });
   });
 });
 
@@ -717,16 +1185,17 @@ describe('a tool of the server', () => {
     expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'A bird.' });
   });
 
-  it('hears how an upload ended while it works on a Space, since what it read may go up as one', async () => {
-    const heard = new Set<unknown>();
-    const provider = { on: (_event: string, listen: unknown) => heard.add(listen), off: (_event: string, listen: unknown) => heard.delete(listen) };
-    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => ({ name, doc: getDoc(name), provider: provider as never }) } };
+  it('holds the Project document before it works on a Space, since what it read may go up as a file', async () => {
+    const opened: string[] = [];
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name, writes) => {
+      opened.push(name);
+      return hold.open(name, writes);
+    } } };
     callTool.mockImplementationOnce(async () => {
-      expect(heard.size).toBe(1);
+      expect(opened).toEqual([docName.projectMeta(PID)]);
       return { output: 'That was refused.' };
     });
     await call(deps, 'propose_canvas_action', { space_id: CANVAS });
     expect(callTool.mock.calls[0]?.[0]).toEqual({ runId: 'r1', projectId: PID });
-    expect(heard.size).toBe(0);
   });
 });

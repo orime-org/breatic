@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { Box3, DirectionalLight, HemisphereLight, Mesh, PerspectiveCamera, Scene, SkinnedMesh, Vector3, WebGLRenderer } from 'three';
+import { DirectionalLight, HemisphereLight, Mesh, PerspectiveCamera, Scene, SkinnedMesh, Vector3, WebGLRenderer } from 'three';
 import type { Group } from 'three';
 import type { SceneImportLimits } from '@breatic/shared';
 import type { PreparedModel } from '@web/spaces/three-d/model-import-controller';
@@ -9,7 +9,7 @@ import { contentFailure, ModelImportError } from '@web/spaces/three-d/model-impo
 import { inspectModelSelectionInWorker } from '@web/spaces/three-d/model-import-worker-client';
 import type { ModelSource } from '@web/spaces/three-d/model-source';
 import { getUnsupportedModelExtensions } from '@web/spaces/three-d/model-loaded-resources';
-import { disposeModelTemplate, parseSceneModel } from '@web/spaces/three-d/viewport/model-resources';
+import { disposeModelTemplate, modelBox, parseSceneModel } from '@web/spaces/three-d/viewport/model-resources';
 
 /**
  * Prepare a real model preview and retain only resources owned by the import.
@@ -41,7 +41,7 @@ export async function prepareSceneModel(files: readonly ModelSource[], entry: st
       if (object instanceof SkinnedMesh) skinned = true;
     });
     if (!meshCount) throw new ModelImportError('empty', 'Model contains no displayable mesh', { detail: selection.model.entry, info });
-    const box = new Box3().setFromObject(root);
+    const box = modelBox(root);
     if (box.isEmpty() || ![...box.min.toArray(), ...box.max.toArray()].every(Number.isFinite)) {
       throw new ModelImportError('empty', 'Model has no finite displayable geometry', { detail: selection.model.entry, info });
     }

@@ -116,13 +116,15 @@ function copyEntry(entry: StackItem): StackItem {
 }
 
 /**
- * Runs the step on a copy of the document and judges what it wrote.
+ * Runs the step on a copy of the document and reads what came of it, the
+ * document itself left alone.
  * @param manager - The real undo manager.
  * @param direction - Which stack runs.
- * @returns Its kind.
+ * @param read - Reads the copy once the step has run, and the updates it wrote.
+ * @returns What was read; `deleted` when what the manager watches has been deleted, null when it is not in the copy.
  * @throws {Error} Whatever yjs or the manager's delete filter throws on the copy.
  */
-function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKind {
+export function onCopy<T>(manager: Y.UndoManager, direction: 'undo' | 'redo', read: (copy: Y.Doc, updates: Uint8Array[]) => T): T | 'deleted' | null {
   const real = manager.doc;
   const copy = new Y.Doc({ gc: false });
   try {
@@ -132,8 +134,7 @@ function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKi
     const scope: Array<Y.AbstractType<unknown>> = [];
     for (const type of manager.scope) {
       const found = copyScopeType(type, real, copy);
-      if (found === 'deleted') return NO_EFFECT;
-      if (found === null) return 'add';
+      if (found === 'deleted' || found === null) return found;
       scope.push(found);
     }
     copyRedone(real, copy);
@@ -151,14 +152,28 @@ function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKi
     copy.on('update', (update: Uint8Array) => { updates.push(update); });
     copyManager[direction]();
     copyManager.destroy();
-    if (updates.length === 0) return NO_EFFECT;
-    // The real store has not changed: it is the store before the step.
-    const shape = updateShape(Y.mergeUpdates(updates), real.store);
-    if (!shape.pureDelete) return 'add';
-    return shape.wholeTypesOnly ? 'remove' : 'delete';
+    return read(copy, updates);
   } finally {
     copy.destroy();
   }
+}
+
+/**
+ * Judges what the step writes, by running it on a copy.
+ * @param manager - The real undo manager.
+ * @param direction - Which stack runs.
+ * @returns Its kind.
+ * @throws {Error} Whatever yjs or the manager's delete filter throws on the copy.
+ */
+function trial(manager: Y.UndoManager, direction: 'undo' | 'redo'): SpaceWriteKind {
+  const kind = onCopy<SpaceWriteKind>(manager, direction, (_copy, updates) => {
+    if (updates.length === 0) return NO_EFFECT;
+    // The real store has not changed: it is the store before the step.
+    const shape = updateShape(Y.mergeUpdates(updates), manager.doc.store);
+    if (!shape.pureDelete) return 'add';
+    return shape.wholeTypesOnly ? 'remove' : 'delete';
+  });
+  return kind === 'deleted' ? NO_EFFECT : kind ?? 'add';
 }
 
 /**

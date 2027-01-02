@@ -5,7 +5,7 @@
 
 import * as React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +20,7 @@ import { runNamedIn } from '@web/stores/chat-sessions';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { installLocalAgents, THIS_COMPUTER, uninstallLocalAgents } from '@web/test-utils/local-agents-bridge';
 
 vi.mock('@web/stores/chat-sessions', async (original) => ({ ...(await original<typeof import('@web/stores/chat-sessions')>()), runNamedIn: vi.fn() }));
@@ -34,14 +35,14 @@ const HOME: LocalHome = {
   program: { id: 'claude', name: 'Claude Code' },
 };
 
-const SPACES = [{ id: 's1', name: 'Board', type: 'canvas' }, { id: 's2', name: 'Script', type: 'document' }] as React.ContextType<typeof ProposalSurroundingsContext>['spaces'];
+const SPACES = [{ id: 's1', name: 'Board', type: 'canvas' }, { id: 's2', name: 'Script', type: 'document' }, { id: 's3', name: 'Cafe', type: '3d' }] as React.ContextType<typeof ProposalSurroundingsContext>['spaces'];
 
 /** Draw something of the panel's, for a home. */
 function draw(what: React.JSX.Element, home: LocalHome | null = HOME): void {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ProposalSurroundingsContext.Provider value={{ projectId: 'p1', spaces: SPACES, activeSpaceId: null }}>
-        <LocalHomeContext.Provider value={home}>{what}</LocalHomeContext.Provider>
+        <LocalHomeContext.Provider value={home}><TooltipProvider>{what}</TooltipProvider></LocalHomeContext.Provider>
       </ProposalSurroundingsContext.Provider>
     </QueryClientProvider>,
   );
@@ -166,10 +167,44 @@ describe('a step it took', () => {
     expect(screen.getByTestId('local-step-cost')).toHaveTextContent('Used 1.5');
   });
 
+  it.each([
+    [['exact'], 'About 20 credits'],
+    [['at_least'], 'At least 20 credits'],
+    [['at_most'], 'Up to 20 credits'],
+    [['at_most', undefined], 'About 20 credits, 1 run unpriced'],
+  ])('says what started costs without the word for starting it: %j', (bounds, words) => {
+    const generating = bounds.map((bound) => (bound === undefined ? {} : { estimate: { credits: 20, bound } })) as never;
+    draw(<LocalStepLine step={{ mark: 'generate', key: 'chat.local.step.generatingModel', landed: { spaceId: 's3', generating } }} />);
+    expect(screen.getByTestId('local-step-cost').textContent).toBe(words);
+    expect(screen.getByTestId('local-step').querySelector('.lucide-sparkles')).not.toBeNull();
+  });
+
+  it('shows the whole sentence on hover only where the line is cut', async () => {
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.imported', params: { detail: 'Lamp' }, landed: { spaceId: 's3' } }} />);
+    const line = screen.getByText(/Imported/);
+    await userEvent.hover(line);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await userEvent.unhover(line);
+    vi.spyOn(line, 'scrollHeight', 'get').mockReturnValue(64);
+    vi.spyOn(line, 'clientHeight', 'get').mockReturnValue(48);
+    await userEvent.hover(line);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Imported “Lamp” into “Cafe”');
+  });
+
   it('leads to a document', () => {
     draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.edited', params: { count: 0, generating: 'no' }, landed: { spaceId: 's2' } }} />);
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ request: { type: 'document', spaceId: 's2' } });
+  });
+
+  it('leads to a 3D scene it changed, and nowhere for only looking at it (inner#2488)', () => {
+    draw(<LocalStepLine step={{ mark: 'read', key: 'chat.local.step.viewed', landed: { spaceId: 's3' } }} />);
+    expect(screen.getByTestId('local-step')).toHaveTextContent('Looked at “Cafe”');
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.imported', params: { detail: 'Lamp' }, landed: { spaceId: 's3' } }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(useSpaceOpenRequestStore.getState().state).toMatchObject({ request: { type: '3d', spaceId: 's3' } });
   });
 
   it('tells what the user refused from what went wrong', () => {

@@ -203,7 +203,7 @@ result they have, written as the instruction to modify it with; a video
 file, by exporting the result. Reach: a Motion Space makes web animations
 from a typed request, modifies them and exports them to video.
 
-3D. In Breatic: for a model they have, the steps to import it. Reach: a 3D
+3D. In Breatic: {{SCENES}} Reach: a 3D
 Space makes 3D models from a prompt or from one to four pictures of an
 object, and holds them with imported models and built-in objects; pictures
 and video are made on a Canvas.
@@ -265,14 +265,15 @@ belongs to a sentence goes inside it, down to a single letter: write $$a$$, not
 reaches the user as the dollars you typed.
 `;
 
-/** What differs with where the Agent runs (inner#2487): where it is, and whether it writes programs. */
-const BY_RUNS_ON: Readonly<Record<AgentRunsOn, { where: string; programs: string }>> = {
+/** What differs with where the Agent runs (inner#2487): where it is, whether it writes programs, and what it does in a 3D Space (inner#2488). */
+const BY_RUNS_ON: Readonly<Record<AgentRunsOn, { where: string; programs: string; scenes: string }>> = {
   online: {
     where: "",
     programs: `\
 You do not write programs,
 scripts or web pages for the user: they are not something the user can
 use here, and making them is not your work.`,
+    scenes: "for a model they have, the steps to import it.",
   },
   local: {
     where: `
@@ -290,6 +291,12 @@ call the tool.
 You may write
 programs and run commands in the folder when the work needs them, for what
 Breatic does not do; what Breatic does is still made in Breatic.`,
+    scenes: `\
+a scene built in a 3D Space for them -- objects and
+figures placed and posed, looks changed, cameras and lights set, and looked at
+to put it right; a model for it from their own files, from code you write, or
+generated at a cost in credits; a picture of it for a Canvas, as the reference
+of an image or a video.`,
   },
 };
 
@@ -304,8 +311,8 @@ Breatic does not do; what Breatic does is still made in Breatic.`,
  * @returns The base prompt, ready to hand to `buildAgentConfig`
  */
 export function buildSystemPrompt(runsOn: AgentRunsOn = "online"): string {
-  const { where, programs } = BY_RUNS_ON[runsOn];
-  return SYSTEM_PROMPT_TEMPLATE.replace("{{WHERE}}", where).replace("{{PROGRAMS}}", programs).replace("{{TERMS}}", onScreenTerms());
+  const { where, programs, scenes } = BY_RUNS_ON[runsOn];
+  return SYSTEM_PROMPT_TEMPLATE.replace("{{WHERE}}", where).replace("{{PROGRAMS}}", programs).replace("{{SCENES}}", scenes).replace("{{TERMS}}", onScreenTerms());
 }
 
 /**

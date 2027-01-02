@@ -274,8 +274,8 @@ describe("a run", () => {
     const answer = call();
     const { id } = await heard("call");
     expect(events.findLast((one) => one.kind === "call")).toMatchObject({ name: "echo", input: { a: 1 } });
-    await host("tool-result", "r1", id, { text: "ok" });
-    expect(await (await answer).json()).toMatchObject({ result: { content: [{ text: "ok" }] } });
+    await host("tool-result", "r1", id, { text: "ok", png: "aGk=" });
+    expect(await (await answer).json()).toMatchObject({ result: { content: [{ text: "ok" }, { type: "image", data: "aGk=" }] } });
     const leave = new AbortController();
     const left = call(leave.signal).catch(() => null);
     await vi.waitFor(() => expect(events.filter((one) => one.kind === "call")).toHaveLength(2));

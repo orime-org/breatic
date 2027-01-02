@@ -749,6 +749,11 @@
         "always": "อนุญาตเสมอ: {detail}",
         "deny": "ไม่อนุญาต: {detail}"
       },
+      "cost": {
+        "atLeast": "อย่างน้อย {credits} เครดิต",
+        "atMost": "สูงสุด {credits} เครดิต",
+        "leftOut": "ประมาณ {credits} เครดิต ไม่รวม {count} ครั้งที่ยังไม่มีราคา"
+      },
       "step": {
         "command": "รัน {detail} แล้ว",
         "write": "เขียน {detail} แล้ว",
@@ -766,7 +771,10 @@
         "replied": "ตอบกลับโน้ตใน “{space}” แล้ว",
         "space": "สร้าง “{space}” แล้ว",
         "undone": "เลิกทำขั้นตอนล่าสุดใน “{space}” แล้ว",
-        "uploaded": "อัปโหลด {detail} แล้ว"
+        "uploaded": "อัปโหลด {detail} แล้ว",
+        "imported": "นำเข้า “{detail}” ไปยัง “{space}” แล้ว",
+        "generatingModel": "เริ่มสร้างโมเดล 3D ใน “{space}” แล้ว",
+        "viewed": "ดูภาพใน “{space}” แล้ว"
       },
       "ending": {
         "local_signed_out": "{name} ยังไม่ได้ลงชื่อเข้าใช้ ลงชื่อเข้าใช้แล้วส่ง “ทำต่อ” เพื่อทำต่อจากตรงนี้",

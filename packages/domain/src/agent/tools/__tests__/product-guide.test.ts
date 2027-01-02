@@ -1428,7 +1428,7 @@ describe("Motion Spaces and the Timeline's web animations (#1490)", () => {
 
   it("names every Space type whose content the Agent cannot read, as the page decides it", () => {
     expect(SpaceTypeSchema.options.filter((type) => !spaceContentReadable(type))).toEqual(["3d", "web_animation"]);
-    expect(renderProductGuide()).toContain("A Motion Space's or a 3D Space's content cannot be read");
+    expect(renderProductGuide()).toContain("A Motion Space's content cannot be read, and the Agent is told so; a 3D Space's only a local Agent reads");
     expect(renderProductGuide()).not.toMatch(/Timeline's[^.]*content cannot be read/);
   });
 
