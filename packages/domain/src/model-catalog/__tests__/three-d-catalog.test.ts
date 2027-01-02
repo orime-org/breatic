@@ -25,12 +25,6 @@ const FORCES = [
   { id: "low_poly_skips_parts", when: { flag_on: "smart_low_poly" }, set: { generate_parts: false }, lock: true },
   { id: "parts_geometry_only", when: { flag_on: "generate_parts" }, set: { texture: false, pbr: false }, lock: true },
   { id: "pbr_needs_texture", when: { flag_on: "pbr" }, set: { texture: true }, lock: true },
-  {
-    id: "fast_uses_v35",
-    when: { flag_on: "texture", equals: { texture_quality: "fast" } },
-    set: { texture_version: "v3.5" },
-    lock: true,
-  },
 ];
 
 /** Each entry's sources and its default generation price in US cents (Standard texture with PBR). */
@@ -134,7 +128,9 @@ describe("the 3D model catalog", () => {
     expect(wire.three_d.map((m) => m.name).sort()).toEqual([I23D, MULTIVIEW, T23D].sort());
     for (const entry of wire.three_d) {
       expect(entry.forces, entry.name).toEqual(FORCES);
-      expect(entry.params.delight?.when, entry.name).toEqual({ flag_on: "texture", equals: { texture_version: "v3.5" } });
+      // Tripo runs every texture on v3.5 and applies delight whatever version is asked for (inner#2360).
+      expect(entry.params.delight, entry.name).toMatchObject({ default: false, when: { flag_on: "texture" } });
+      expect(entry.params, entry.name).not.toHaveProperty("texture_version");
       expect(entry.params.face_limit, entry.name).toMatchObject({
         type: "integer",
         min: 48,

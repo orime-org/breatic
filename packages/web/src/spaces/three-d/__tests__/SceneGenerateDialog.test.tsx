@@ -330,18 +330,15 @@ describe('SceneGenerateDialog (inner#1691 design 7.1)', () => {
     expect(shown(toast.warning).at(-1)).toBe(t('spaces.threeD.force.low_poly_skips_parts'));
   });
 
-  it('holds the texture version at v3.5 under Fast, its menu saying why when pressed', async () => {
+  it('offers Remove lighting, off, whenever texture is on, and Fast without changing another setting', async () => {
     const user = userEvent.setup();
     renderDialog();
     await ready();
+    expect(screen.getByTestId('generate-param-delight-toggle')).toHaveAttribute('aria-checked', 'false');
     await pick(user, 'texture_quality', 'fast');
-    expect(screen.getByTestId('generate-param-texture_version-menu')).toHaveTextContent(valueLabel('texture_version', 'v3.5'));
-    const version = screen.getByTestId('generate-param-texture_version-menu');
-    expect(version).toHaveAttribute('aria-disabled', 'true');
-    await user.click(version);
-    expect(screen.queryByTestId('generate-param-texture_version-option-v3.0')).toBeNull();
-    expect(version).toHaveTextContent(valueLabel('texture_version', 'v3.5'));
-    expect(shown(toast.warning)).toEqual([t('spaces.threeD.force.fast_uses_v35')]);
+    expect(screen.getByTestId('generate-param-texture_quality-menu')).toHaveTextContent(valueLabel('texture_quality', 'fast'));
+    expect(screen.getByTestId('generate-param-delight-toggle')).toHaveAttribute('aria-checked', 'false');
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('marks a value outside its rule and keeps Generate unavailable until it is fixed', async () => {

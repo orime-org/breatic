@@ -1332,7 +1332,6 @@
         "texture": "Texture",
         "pbr": "PBR",
         "texture_quality": "Qualité de la texture",
-        "texture_version": "Version de la texture",
         "delight": "Supprimer l’éclairage",
         "geometry_quality": "Qualité de la géométrie",
         "smart_low_poly": "Maillage simplifié intelligent",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "« Maillage simplifié intelligent » ne sépare pas les parties.",
         "parts_geometry_only": "« Séparer les parties » génère uniquement la géométrie.",
-        "pbr_needs_texture": "« PBR » a besoin de « Texture ».",
-        "fast_uses_v35": "La texture rapide utilise uniquement la v3.5."
+        "pbr_needs_texture": "« PBR » a besoin de « Texture »."
       },
       "generateDialog": {
         "descriptionBlank": "Le modèle va dans la liste des tâches ; vous pourrez le placer dans la scène une fois terminé.",

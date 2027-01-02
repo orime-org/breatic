@@ -80,21 +80,13 @@ models:
         value_labels: {"standard": "Standard", "fast": "Fast", "detailed": "Detailed"}
         fill: "panel"
         when: { flag_on: "texture" }
-      texture_version: &tripo_texture_version
-        description: "Texture model version"
-        label: "Texture version"
-        default: "v3.0"
-        values: ["v3.0", "v3.5"]
-        value_labels: {"v3.0": "v3.0", "v3.5": "v3.5"}
-        fill: "panel"
-        when: { flag_on: "texture" }
       delight: &tripo_delight
         description: "Remove baked-in lighting from the texture"
         label: "Remove lighting"
-        default: true
+        default: false
         values: [true, false]
         fill: "panel"
-        when: { flag_on: "texture", equals: { texture_version: "v3.5" } }
+        when: { flag_on: "texture" }
       geometry_quality: &tripo_geometry_quality
         description: "Mesh detail; Detailed takes up to 2M faces"
         label: "Geometry quality"
@@ -187,10 +179,6 @@ models:
         when: { flag_on: "pbr" }
         set: { texture: true }
         lock: true
-      - id: "fast_uses_v35"
-        when: { flag_on: "texture", equals: { texture_quality: "fast" } }
-        set: { texture_version: "v3.5" }
-        lock: true
 
   - name: "tripo-h3.1-i23d"
     display_name: "Tripo H3.1"
@@ -223,7 +211,6 @@ models:
       texture: *tripo_texture
       pbr: *tripo_pbr
       texture_quality: *tripo_texture_quality
-      texture_version: *tripo_texture_version
       delight: *tripo_delight
       geometry_quality: *tripo_geometry_quality
       smart_low_poly: *tripo_smart_low_poly
@@ -289,7 +276,6 @@ models:
       texture: *tripo_texture
       pbr: *tripo_pbr
       texture_quality: *tripo_texture_quality
-      texture_version: *tripo_texture_version
       delight: *tripo_delight
       geometry_quality: *tripo_geometry_quality
       smart_low_poly: *tripo_smart_low_poly

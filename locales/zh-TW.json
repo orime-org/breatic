@@ -1308,7 +1308,6 @@
         "texture": "貼圖",
         "pbr": "PBR",
         "texture_quality": "貼圖品質",
-        "texture_version": "貼圖版本",
         "delight": "去除光照",
         "geometry_quality": "幾何品質",
         "smart_low_poly": "智慧低面數",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "智慧低面數不拆分部件。",
         "parts_geometry_only": "拆分部件只生成幾何。",
-        "pbr_needs_texture": "PBR 需要貼圖。",
-        "fast_uses_v35": "「快速」貼圖只有 v3.5。"
+        "pbr_needs_texture": "PBR 需要貼圖。"
       },
       "generateDialog": {
         "descriptionBlank": "生成的模型進入任務清單，完成後可放置到場景中。",

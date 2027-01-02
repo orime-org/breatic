@@ -2480,7 +2480,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.generatePanel.param.texture": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.pbr": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.texture_quality": { excluded: REASONS.MODEL_SETTING_NAME },
-  "canvas.generatePanel.param.texture_version": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.delight": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.geometry_quality": { excluded: REASONS.MODEL_SETTING_NAME },
   "canvas.generatePanel.param.smart_low_poly": { excluded: REASONS.MODEL_SETTING_NAME },

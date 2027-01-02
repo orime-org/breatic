@@ -28,13 +28,10 @@ function modelsIn(mode: string): ModelInfo[] {
 }
 
 describe("the 3D settings as the agent reads them", () => {
-  it("says delight counts only while texture is on at version v3.5", () => {
+  it("says delight counts only while texture is on", () => {
     for (const mode of ["t23d", "i23d"]) {
       for (const model of modelsIn(mode)) {
-        expect(model.params.delight?.gate, model.name).toEqual({
-          flag_on: "texture",
-          equals: { texture_version: "v3.5" },
-        });
+        expect(model.params.delight?.gate, model.name).toEqual({ flag_on: "texture" });
         expect(model.params.texture_quality?.gate, model.name).toEqual({ flag_on: "texture" });
       }
     }
@@ -77,7 +74,6 @@ describe("the 3D settings as the agent reads them", () => {
           { id: "low_poly_skips_parts", set: { generate_parts: false } },
           { id: "parts_geometry_only", set: { texture: false, pbr: false } },
           { id: "pbr_needs_texture", set: { texture: true } },
-          { id: "fast_uses_v35", set: { texture_version: "v3.5" } },
         ]);
       }
     }

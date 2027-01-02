@@ -19,7 +19,7 @@ describe("Kling 4.0 bodies", () => {
     });
   });
 
-  it("sends image to video its first and last frame, and no aspect ratio when it follows the frame", () => {
+  it("sends image to video its first and last frame, and no aspect ratio, which its video takes from the frame (inner#2360)", () => {
     const body = bodyOf("kling-v4.0-image-to-video", { image: IMAGE, end_image: IMAGE });
     expect(body).toMatchObject({ image: IMAGE, last_image: IMAGE, duration: 5, resolution: "720p", dynamic_range: "sdr" });
     expect(body).not.toHaveProperty("aspect_ratio");

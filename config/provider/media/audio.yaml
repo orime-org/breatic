@@ -423,6 +423,15 @@ models:
           formula: '{"total_price": $min([$ceil(get_duration(audio)), 600]) * base_price}'
           discount_rate: 100
   seed-audio-1.5-stem-separation:
+    rejects:
+      - when: get_duration(audio, min=2, max=1000000, total=1000000) > get_duration(audio)
+        limit: { field: audio, measure: seconds, min: 2 }
+        reason: "Seed Audio 1.5 stem separation: A single audio file duration must be [2, 360] seconds."
+        source: https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5.md
+      - when: get_duration(audio) > 360
+        limit: { field: audio, measure: seconds, max: 360 }
+        reason: "Seed Audio 1.5 stem separation: A single audio file duration must be [2, 360] seconds."
+        source: https://docs.byteplus.com/docs/en/modelark/seed-audio-1-5.md
     upstreams:
       - upstream: openrouter
         weight: 1

@@ -66,6 +66,8 @@ models:
     rejects:
       # The UTF-8 bytes of the script: each character one, plus one from U+0080, one more from U+0800, and one more for
       # a character outside the BMP, whose two surrogate halves count as one character.
+      # The page states it for Google's Cloud API; here a longer script can lose its end and still be billed (a script
+      # of 4,688 bytes lost its last 120 characters).
       - when: '$length(prompt) + $length($replace(prompt, /[^\u0080-\uFFFF]/, "")) + $length($replace(prompt, /[^\u0800-\uFFFF]/, "")) + $length($replace(prompt, /[^\uD800-\uDFFF]/, "")) > 4000'
         limit: { field: prompt, measure: bytes, max: 4000 }
         reason: Google Gemini-TTS text field at most 4,000 bytes

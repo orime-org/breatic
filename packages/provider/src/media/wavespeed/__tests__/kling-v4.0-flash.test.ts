@@ -19,10 +19,9 @@ describe("Kling 4.0 Flash bodies", () => {
     });
   });
 
-  it("sends image to video its first frame, and no aspect ratio when it follows the frame", () => {
+  it("sends image to video its first frame, and no aspect ratio, which its video takes from the frame (inner#2360)", () => {
     const body = bodyOf("kling-v4.0-flash-image-to-video", { image: IMAGE });
     expect(body).toEqual({ prompt: "a cat", image: IMAGE, duration: 5 });
-    expect(bodyOf("kling-v4.0-flash-image-to-video", { image: IMAGE, aspect_ratio: "9:16" })).toMatchObject({ aspect_ratio: "9:16" });
   });
 
   it("sends reference to video its references and names them as Kling's prompt does", () => {

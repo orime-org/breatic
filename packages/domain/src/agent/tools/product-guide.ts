@@ -2687,7 +2687,7 @@ export function renderProductGuide(): string {
       `On top, under ${quoted(t("spaces.threeD.generateDialog.common"))}, are the model's settings both modes share, in two columns with each setting's name at the ${start} of its row: switches, choices that show the value set and list every value when clicked, and number boxes. ` +
       `The last switch, ${quoted(t("canvas.generatePanel.param.rig_skeleton"))}, is off by default; turned on, the finished model also gets a skeleton so it can be posed, and the estimate includes that step. ` +
       "A setting another choice holds is locked; clicking it shows why in a short message, such as " +
-      `${quoted(t("spaces.threeD.force.low_poly_skips_parts"))} ${quoted(t("spaces.threeD.force.pbr_needs_texture"))} ${quoted(t("spaces.threeD.force.parts_geometry_only"))} or ${quoted(t("spaces.threeD.force.fast_uses_v35"))} ` +
+      `${quoted(t("spaces.threeD.force.low_poly_skips_parts"))} ${quoted(t("spaces.threeD.force.pbr_needs_texture"))} or ${quoted(t("spaces.threeD.force.parts_geometry_only"))} ` +
       "A value a setting does not accept shows the rule it breaks under that setting. " +
       "The middle part holds the mode's own content and, below it, its own settings laid out the same way. " +
       `For ${modeName("t23d")} that is the ${quoted(t("spaces.threeD.generateDialog.prompt"))} box with a character count. ` +

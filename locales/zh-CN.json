@@ -1308,7 +1308,6 @@
         "texture": "贴图",
         "pbr": "PBR",
         "texture_quality": "贴图质量",
-        "texture_version": "贴图版本",
         "delight": "去除光照",
         "geometry_quality": "几何质量",
         "smart_low_poly": "智能低面数",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "智能低面数不拆分部件。",
         "parts_geometry_only": "拆分部件只生成几何。",
-        "pbr_needs_texture": "PBR 需要贴图。",
-        "fast_uses_v35": "快速贴图只有 v3.5。"
+        "pbr_needs_texture": "PBR 需要贴图。"
       },
       "generateDialog": {
         "descriptionBlank": "生成的模型进入任务列表，完成后可放入场景。",

@@ -180,7 +180,6 @@ const TEXT_SETTINGS = {
   texture: true,
   pbr: false,
   texture_quality: "detailed",
-  texture_version: "v3.0",
   delight: true,
   geometry_quality: "standard",
   smart_low_poly: false,

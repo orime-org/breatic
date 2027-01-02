@@ -3416,7 +3416,7 @@ models:
     guide: "Kling's full frame tier: a first frame with an optional last frame, 3-30 seconds, up to 4K with optional HDR and stereo sound."
     usage:
       strengths: "Kling 4.0 starts from a first frame and can end on a set last frame, producing 3-30 seconds at up to 4K, with 4K HDR and 1080p HDR, and two-channel stereo audio with synchronized voices and dialogue. Kling cites more stable complex motion."
-      limits: "Output is 3-30 s at 720p, 1080p or 4K; HDR only at 1080p and 4K. Kling's own image-to-video API follows the first image's aspect ratio, while WaveSpeed's endpoint also accepts a chosen ratio. Subtitles and background music may be added unless the prompt says not to. The prompt must be fewer than 8,000 tokens."
+      limits: "Output is 3-30 s at 720p, 1080p or 4K; HDR only at 1080p and 4K. The video follows the first image's aspect ratio. Subtitles and background music may be added unless the prompt says not to. The prompt must be fewer than 8,000 tokens."
       inputs:
         image: "The first frame; the video starts from it, and the prompt describes what happens next."
         end_image: "The last frame (first-and-last mode); with the first frame it sets the start and end points, and the prompt describes the process that leads to it."
@@ -3427,12 +3427,6 @@ models:
     generation_time: 600
     icon: "kling"
     params:
-      aspect_ratio:
-        description: "Output aspect ratio"
-        default: "auto"
-        absent_value: "auto"
-        values: ["auto", "16:9", "9:16", "1:1", "21:9"]
-        fill: "panel"
       duration:
         description: "Length in seconds"
         default: 5
@@ -3503,7 +3497,7 @@ models:
     guide: "Quick 720p drafts of 3-20 seconds that start from a first frame, to see how a still moves before a longer take."
     usage:
       strengths: "Kling designs 4.0 Flash for high-frequency creative experimentation and short video creation, with up to 20 seconds per generation. WaveSpeed describes the video starting from the given image and keeping its composition, with synchronized audio, so several motions can be tried on the same frame."
-      limits: "First frame only: Kling states first-and-last-frame and multi-keyframe inputs are not supported on Flash. Output is 720p only, so SDR only, and 3-20 s long. Kling's image-to-video API follows the image's aspect ratio, while WaveSpeed's endpoint also accepts a chosen ratio."
+      limits: "First frame only: Kling states first-and-last-frame and multi-keyframe inputs are not supported on Flash. Output is 720p only, so SDR only, and 3-20 s long. The video follows the image's aspect ratio."
       inputs:
         image: "The first frame; the video starts from it, keeping its composition, and the prompt describes what happens next."
       prompt: "Describe the motion, camera and sound after the first frame. Kling 4.0's documented limit is fewer than 8,000 tokens, with dialogue in quotation marks in the language to be spoken; panel duration overrides the prompt."
@@ -3513,12 +3507,6 @@ models:
     generation_time: 300
     icon: "kling"
     params:
-      aspect_ratio:
-        description: "Output aspect ratio"
-        default: "auto"
-        absent_value: "auto"
-        values: ["auto", "16:9", "9:16", "1:1", "21:9"]
-        fill: "panel"
       duration:
         description: "Length in seconds"
         default: 5

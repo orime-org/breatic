@@ -17,6 +17,9 @@ export const OFF_WAVESPEED: ReadonlySet<string> = new Set(["recraft-v4-style-tex
 /** Models removed from the catalog together with their bindings: the frozen cases recorded for them no longer run. */
 export const REMOVED: ReadonlySet<string> = new Set(["gemini-3.1-flash-text-to-speech", "omnivoice-voice-clone", "kling-video-o3-4k-image-to-video", "kling-v3.0-4k-text-to-video", "kling-v3-pro-motion", "veed-clean-audio", "gpt-image-2.5-sunburst-text-to-image", "gpt-image-2.5-sunburst-edit", "recraft-v4.1-pro-text-to-vector", "muse-image-edit", "elevenlabs-voice-changer", "gemini-omni-1.1-flash-text-to-video", "gemini-omni-1.1-flash-image-to-video", "gemini-omni-1.1-flash-reference-to-video"]);
 
+/** Tripo's texture version, a setting of ours before and the same for every run now. */
+const TRIPO_TEXTURE = { omit: ["texture_version"], add: { texture_version: "v3.5-20260815" } };
+
 /**
  * Where a binding departs from the body before provider on purpose, by model: a field renamed to the
  * name WaveSpeed's schema gives it (WaveSpeed takes both and echoes the schema's name,
@@ -31,6 +34,10 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   // Alibaba documents no prompt of several shots for HappyHorse 1.1, so the catalog no longer takes shots for it (inner#2444).
   "happyhorse-1.1-reference-to-video": { omit: ["shots"], rename: { images: "reference_images" } },
   "elevenlabs-v3": { omit: ["similarity"] },
+  // Tripo runs every texture on v3.5 (inner#2360).
+  "tripo-h3.1-t23d": TRIPO_TEXTURE,
+  "tripo-h3.1-i23d": TRIPO_TEXTURE,
+  "tripo-h3.1-multiview": TRIPO_TEXTURE,
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.
   "mureka-v9.5-generate-song": { omit: ["compose_from"] },
@@ -64,7 +71,7 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   // Kling 4.0, Seedance 2.0 Fast and Seedance 2.5 Flash motion control, added after the freeze (inner#2037); their bodies
   // and prices are checked in `kling-v4.0.test.ts`, `seedance-2.0-fast.test.ts` and `seedance-2.5-flash-motion-control.test.ts`.
   "kling-v4.0-text-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range"],
-  "kling-v4.0-image-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "image", "end_image"],
+  "kling-v4.0-image-to-video": ["duration", "resolution", "dynamic_range", "image", "end_image"],
   "kling-v4.0-reference-to-video": ["aspect_ratio", "duration", "resolution", "dynamic_range", "keep_original_sound", "audios", "images", "videos"],
   "seedance-2.0-fast-text-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos", "resolution"],
   "seedance-2.0-fast-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image", "resolution"],
@@ -90,7 +97,7 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082), and MAGI-2.5 (inner#2512); their bodies are checked in
   // `kling-v4.0-flash.test.ts` and `magi-2.test.ts`.
   "kling-v4.0-flash-text-to-video": ["aspect_ratio", "duration"],
-  "kling-v4.0-flash-image-to-video": ["aspect_ratio", "duration", "image"],
+  "kling-v4.0-flash-image-to-video": ["duration", "image"],
   "kling-v4.0-flash-reference-to-video": ["aspect_ratio", "duration", "keep_original_sound", "images", "videos"],
   "magi-2-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
   "magi-2-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
@@ -155,13 +162,11 @@ export const LEFT_CATALOG: Readonly<Record<string, Readonly<Record<string, reado
 type Run = { params: Readonly<Record<string, unknown>>; prompt?: string; durations?: Readonly<Record<string, readonly number[]>> };
 
 /**
- * Whether a Tripo run holds an input pair Tripo refuses with error 1004: texture quality fast on a texture version
- * other than v3.5, or parts with texture or PBR on (each on by default).
+ * Whether a Tripo run asks for parts with texture or PBR on (each on by default), which Tripo refuses with error 1004.
  * @param run - The run.
  * @returns True when it does.
  */
-const tripo1004 = (run: Run): boolean => (run.params.texture_quality === "fast" && run.params.texture_version !== "v3.5")
-  || (run.params.generate_parts === true && !(run.params.texture === false && run.params.pbr === false));
+const tripo1004 = (run: Run): boolean => run.params.generate_parts === true && !(run.params.texture === false && run.params.pbr === false);
 
 /** WaveSpeed's 10% off on a model's page, which `/model/price` charges as `discounted_price`. */
 const TEN_PERCENT_OFF = 0.9;

@@ -1332,7 +1332,6 @@
         "texture": "Textura",
         "pbr": "PBR",
         "texture_quality": "Calidad de la textura",
-        "texture_version": "Versión de la textura",
         "delight": "Quitar iluminación",
         "geometry_quality": "Calidad de la geometría",
         "smart_low_poly": "Low poly inteligente",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "“Low poly inteligente” no separa piezas.",
         "parts_geometry_only": "“Separar piezas” solo genera la geometría.",
-        "pbr_needs_texture": "PBR necesita textura.",
-        "fast_uses_v35": "La textura rápida solo usa v3.5."
+        "pbr_needs_texture": "PBR necesita textura."
       },
       "generateDialog": {
         "descriptionBlank": "El modelo irá a la lista de tareas y podrás colocarlo en la escena cuando esté listo.",
