@@ -42,7 +42,7 @@ import type { CompletionOutbox } from "@ingest/completions/completion-outbox.js"
 export interface MediaEnv {
   BUCKET: R2Bucket;
   MEDIA: DurableObjectNamespace<MediaContainer>;
-  /** Where an Agent read request's completion message goes (inner#2072). */
+  /** Where a read request's completion message goes (inner#2072). */
   COMPLETIONS: DurableObjectNamespace<CompletionOutbox>;
 }
 
@@ -173,7 +173,7 @@ export async function readMediaAtEdge(
 
 /**
  * Read one stored object through a given media object: the edge goes through
- * the object's stub, an Agent read request running inside the object goes
+ * the object's stub, a read request running inside the object goes
  * through the object itself.
  * @param instance - The media object.
  * @param about - What to read, as for {@link readMediaAtEdge}.

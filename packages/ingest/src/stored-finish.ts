@@ -710,7 +710,7 @@ export async function settleAgentPicture(
 }
 
 /**
- * A read request of one stored object (inner#2072 design 4.5): its numbers, and the static JPEG of a picture or the
+ * A read request of one stored object (inner#2072): its numbers, and the static JPEG of a picture or the
  * MP3 of an audio (inner#2134) the request asks for, created once and never overwritten.
  * It runs inside the object's MediaContainer, through the object itself.
  * @param store - The platform's object store.

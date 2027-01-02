@@ -253,7 +253,7 @@ export class MediaContainer extends Container<MediaEnv> {
     );
   }
 
-  /** The read requests this object holds (inner#2072 design 4.5). */
+  /** The read requests this object holds (inner#2072). */
   private readonly reads: ReadRequests;
 
   /**
