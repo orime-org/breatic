@@ -742,6 +742,11 @@
         "always": "Разрешено всегда: {detail}",
         "deny": "Не разрешено: {detail}"
       },
+      "cost": {
+        "atLeast": "Кредитов: не менее {credits}",
+        "atMost": "Кредитов: не более {credits}",
+        "leftOut": "Кредитов: около {credits}, еще {count, plural, one {# запуск} few {# запуска} many {# запусков} other {# запуска}} без цены"
+      },
       "step": {
         "command": "Выполнено: {detail}",
         "write": "Записано: {detail}",
@@ -760,7 +765,7 @@
         "space": "Создано: «{space}»",
         "undone": "Отменён последний шаг в «{space}»",
         "uploaded": "Загружено: {detail}",
-        "imported": "Импортировано в «{space}»: {detail}",
+        "imported": "Импортировано в «{space}»: «{detail}»",
         "generatingModel": "Началась генерация 3D-модели в «{space}»",
         "viewed": "Просмотрено: «{space}»"
       },

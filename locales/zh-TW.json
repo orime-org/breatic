@@ -742,6 +742,11 @@
         "always": "你設為一律允許：{detail}",
         "deny": "你沒有允許：{detail}"
       },
+      "cost": {
+        "atLeast": "至少 {credits} 點數",
+        "atMost": "最多 {credits} 點數",
+        "leftOut": "約 {credits} 點數，另有 {count} 個未定價"
+      },
       "step": {
         "command": "執行了 {detail}",
         "write": "寫了 {detail}",
@@ -760,7 +765,7 @@
         "space": "建立了「{space}」",
         "undone": "復原了在「{space}」的上一步",
         "uploaded": "上傳了 {detail}",
-        "imported": "把 {detail} 放進了「{space}」",
+        "imported": "在「{space}」匯入了「{detail}」",
         "generatingModel": "開始在「{space}」裡生成 3D 模型",
         "viewed": "看了「{space}」的畫面"
       },

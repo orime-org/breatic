@@ -742,6 +742,11 @@
         "always": "Immer erlaubt: {detail}",
         "deny": "Nicht erlaubt: {detail}"
       },
+      "cost": {
+        "atLeast": "Mindestens {credits} Credits",
+        "atMost": "Bis zu {credits} Credits",
+        "leftOut": "Etwa {credits} Credits, dazu {count, plural, one {# Ausführung} other {# Ausführungen}} ohne Preisangabe"
+      },
       "step": {
         "command": "Ausgeführt: {detail}",
         "write": "Geschrieben: {detail}",
@@ -760,7 +765,7 @@
         "space": "„{space}“ erstellt",
         "undone": "Letzten Schritt in „{space}“ rückgängig gemacht",
         "uploaded": "Hochgeladen: {detail}",
-        "imported": "{detail} in „{space}“ importiert",
+        "imported": "„{detail}“ in „{space}“ importiert",
         "generatingModel": "Generierung eines 3D-Modells in „{space}“ gestartet",
         "viewed": "„{space}“ angesehen"
       },

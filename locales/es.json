@@ -742,6 +742,11 @@
         "always": "Permitido siempre: {detail}",
         "deny": "No permitido: {detail}"
       },
+      "cost": {
+        "atLeast": "Créditos: al menos {credits}",
+        "atMost": "Créditos: hasta {credits}",
+        "leftOut": "Créditos: aprox. {credits}; {count, plural, one {# ejecución} many {# de ejecuciones} other {# ejecuciones}} sin precio"
+      },
       "step": {
         "command": "Ejecutó {detail}",
         "write": "Escribió {detail}",
@@ -760,7 +765,7 @@
         "space": "Creó “{space}”",
         "undone": "Deshizo su último paso en “{space}”",
         "uploaded": "Subió {detail}",
-        "imported": "Importó {detail} en “{space}”",
+        "imported": "Importó “{detail}” en “{space}”",
         "generatingModel": "Empezó a generar un modelo 3D en “{space}”",
         "viewed": "Miró “{space}”"
       },

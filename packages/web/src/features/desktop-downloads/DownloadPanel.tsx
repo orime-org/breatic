@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import { ArrowDown, Check, ChevronDown, ChevronUp, CircleAlert, Minus, X } from 'lucide-react';
 import type { DesktopDownload, DesktopDownloadList } from '@breatic/shared';
 
+import { CutText } from '@web/components/CutText';
 import { useInterfaceDirection } from '@web/components/DirectionRegion';
 import { Button } from '@web/components/ui/button';
 import { Progress } from '@web/components/ui/progress';
@@ -45,33 +46,6 @@ function insideWindow(position: PanelPosition, height: number): PanelPosition {
 }
 
 /**
- * Text cut short with an ellipsis that shows in full on hover, only when it is cut (as the Document outline's headings do).
- * @param props - The text and its classes.
- * @param props.text - The whole text.
- * @param props.className - Classes of the span, including `truncate`.
- * @param props.dir - Its direction: its own words', or `ltr` for a path.
- * @returns The span.
- */
-function CutText({ text, className, dir = 'auto' }: { text: string; className: string; dir?: 'auto' | 'ltr' }): React.JSX.Element {
-  const ref = React.useRef<HTMLSpanElement>(null);
-  const [tip, setTip] = React.useState(false);
-  const openTip = React.useCallback((open: boolean) => {
-    const element = ref.current;
-    setTip(open && element !== null && element.scrollWidth > element.clientWidth);
-  }, []);
-  return (
-    <Tooltip open={tip} onOpenChange={openTip}>
-      <TooltipTrigger asChild>
-        <span ref={ref} dir={dir} className={className}>
-          {text}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent dir={dir} className='max-w-sm break-all'>{text}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-/**
  * One download's row.
  * @param props - The download and how to reveal it.
  * @param props.item - The download.
@@ -103,7 +77,7 @@ const DownloadRow = React.memo(function DownloadRow({
     <li className='border-t border-border px-3 py-2.5'>
       <div className='flex min-w-0 items-center gap-2'>
         <span className='flex w-4 shrink-0 justify-center'>{icon}</span>
-        <CutText text={item.name} className={cn('min-w-0 flex-1 truncate', item.state === 'missing' && 'text-muted-foreground')} />
+        <CutText dir='auto' className={cn('min-w-0 flex-1 truncate', item.state === 'missing' && 'text-muted-foreground')}>{item.name}</CutText>
       </div>
       <div className='ps-6 text-xs'>
         {item.state === 'progressing' && (
@@ -120,7 +94,7 @@ const DownloadRow = React.memo(function DownloadRow({
           <div className='mt-1 flex items-center gap-2'>
             {/* The words around it keep their spaces and their width; the folder gives way. */}
             <span className='flex min-w-0 flex-1 whitespace-pre text-muted-foreground'>
-              {renderSlottedText(t('desktopDownloads.savedIn', { folder: slotMarker('folder') }), { folder: <CutText text={item.folder} dir='ltr' className='min-w-0 truncate' /> })}
+              {renderSlottedText(t('desktopDownloads.savedIn', { folder: slotMarker('folder') }), { folder: <CutText dir='ltr' className='min-w-0 truncate'>{item.folder}</CutText> })}
             </span>
             <Button size='compact' variant='outline' className='shrink-0' onClick={() => onReveal(item.id)}>
               {revealLabel}

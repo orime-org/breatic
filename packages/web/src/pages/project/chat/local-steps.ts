@@ -66,7 +66,7 @@ const CHANGES: Readonly<Record<string, Pick<ChatLocalStep, 'mark' | 'key'>>> = {
   propose_document_edit: { mark: 'edit', key: 'chat.local.step.edited' },
   edit_scene: { mark: 'edit', key: 'chat.local.step.edited' },
   import_model: { mark: 'edit', key: 'chat.local.step.imported' },
-  propose_scene_generation: { mark: 'run', key: 'chat.local.step.generatingModel' },
+  propose_scene_generation: { mark: 'generate', key: 'chat.local.step.generatingModel' },
   view_scene: { mark: 'read', key: 'chat.local.step.viewed' },
   move_or_rename_nodes: { mark: 'canvas', key: 'chat.local.step.arranged' },
   reply_to_annotation: { mark: 'edit', key: 'chat.local.step.replied' },

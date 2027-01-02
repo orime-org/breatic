@@ -742,6 +742,11 @@
         "always": "Her zaman izin verildi: {detail}",
         "deny": "İzin verilmedi: {detail}"
       },
+      "cost": {
+        "atLeast": "En az {credits} kredi",
+        "atMost": "En fazla {credits} kredi",
+        "leftOut": "Yaklaşık {credits} kredi, {count} çalıştırmanın fiyatı belli değil"
+      },
       "step": {
         "command": "Çalıştırıldı: {detail}",
         "write": "Yazıldı: {detail}",
@@ -760,7 +765,7 @@
         "space": "\"{space}\" oluşturuldu",
         "undone": "\"{space}\" alanındaki son adım geri alındı",
         "uploaded": "Yüklendi: {detail}",
-        "imported": "{detail}, \"{space}\" alanına içe aktarıldı",
+        "imported": "\"{detail}\", \"{space}\" alanına içe aktarıldı",
         "generatingModel": "\"{space}\" alanında 3D model üretimi başladı",
         "viewed": "\"{space}\" alanına bakıldı"
       },

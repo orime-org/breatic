@@ -74,7 +74,7 @@ describe('what a local Agent did', () => {
     ]).stepLines).toMatchObject([
       { mark: 'edit', key: 'chat.local.step.edited', landed: { spaceId: 's3' } },
       { mark: 'edit', key: 'chat.local.step.imported', params: { detail: 'Chair' } },
-      { mark: 'run', key: 'chat.local.step.generatingModel' },
+      { mark: 'generate', key: 'chat.local.step.generatingModel' },
       { mark: 'read', key: 'chat.local.step.viewed' },
     ]);
     const message = view([done('propose_document_edit', {}, { landed: { spaceId: 's2' } })]);

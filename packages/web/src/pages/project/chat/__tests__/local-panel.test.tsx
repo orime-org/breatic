@@ -20,6 +20,7 @@ import { runNamedIn } from '@web/stores/chat-sessions';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 import { useCanvasRevealStore } from '@web/stores/canvas-reveal';
 import { useSpaceOpenRequestStore } from '@web/stores/space-open-request';
+import { TooltipProvider } from '@web/components/ui/tooltip';
 import { installLocalAgents, THIS_COMPUTER, uninstallLocalAgents } from '@web/test-utils/local-agents-bridge';
 
 vi.mock('@web/stores/chat-sessions', async (original) => ({ ...(await original<typeof import('@web/stores/chat-sessions')>()), runNamedIn: vi.fn() }));
@@ -41,7 +42,7 @@ function draw(what: React.JSX.Element, home: LocalHome | null = HOME): void {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ProposalSurroundingsContext.Provider value={{ projectId: 'p1', spaces: SPACES, activeSpaceId: null }}>
-        <LocalHomeContext.Provider value={home}>{what}</LocalHomeContext.Provider>
+        <LocalHomeContext.Provider value={home}><TooltipProvider>{what}</TooltipProvider></LocalHomeContext.Provider>
       </ProposalSurroundingsContext.Provider>
     </QueryClientProvider>,
   );
@@ -164,6 +165,30 @@ describe('a step it took', () => {
   it('shows what watching something cost', () => {
     draw(<LocalStepLine step={{ mark: 'read', key: 'chat.local.step.watched', credits: 1.5 }} />);
     expect(screen.getByTestId('local-step-cost')).toHaveTextContent('Used 1.5');
+  });
+
+  it.each([
+    [['exact'], 'About 20 credits'],
+    [['at_least'], 'At least 20 credits'],
+    [['at_most'], 'Up to 20 credits'],
+    [['at_most', undefined], 'About 20 credits, 1 run unpriced'],
+  ])('says what started costs without the word for starting it: %j', (bounds, words) => {
+    const generating = bounds.map((bound) => (bound === undefined ? {} : { estimate: { credits: 20, bound } })) as never;
+    draw(<LocalStepLine step={{ mark: 'generate', key: 'chat.local.step.generatingModel', landed: { spaceId: 's3', generating } }} />);
+    expect(screen.getByTestId('local-step-cost').textContent).toBe(words);
+    expect(screen.getByTestId('local-step').querySelector('.lucide-sparkles')).not.toBeNull();
+  });
+
+  it('shows the whole sentence on hover only where the line is cut', async () => {
+    draw(<LocalStepLine step={{ mark: 'edit', key: 'chat.local.step.imported', params: { detail: 'Lamp' }, landed: { spaceId: 's3' } }} />);
+    const line = screen.getByText(/Imported/);
+    await userEvent.hover(line);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await userEvent.unhover(line);
+    vi.spyOn(line, 'scrollHeight', 'get').mockReturnValue(64);
+    vi.spyOn(line, 'clientHeight', 'get').mockReturnValue(48);
+    await userEvent.hover(line);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Imported “Lamp” into “Cafe”');
   });
 
   it('leads to a document', () => {

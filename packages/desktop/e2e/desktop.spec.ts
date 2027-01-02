@@ -855,8 +855,8 @@ test("a local Agent builds a 3D scene with a model it wrote, sees it, and takes 
     }, readFileSync(join(folder, "scene.png"), "base64"));
     expect(reds).toBeGreaterThan(0.01);
 
-    for (const line of ["Created “Cafe”", "Brought Lamp into “Cafe”", "Edited “Cafe”", "Looked at “Cafe”"]) await expect(page.getByText(line).first()).toBeVisible();
-    await page.getByTestId("local-step").filter({ hasText: "Brought Lamp" }).getByRole("button", { name: "Show" }).click();
+    for (const line of ["Created “Cafe”", "Imported “Lamp” into “Cafe”", "Edited “Cafe”", "Looked at “Cafe”"]) await expect(page.getByText(line).first()).toBeVisible();
+    await page.getByTestId("local-step").filter({ hasText: "Imported “Lamp”" }).getByRole("button", { name: "Show" }).click();
     await expect(page.getByTestId("scene-left-menu")).toBeVisible({ timeout: 30_000 });
 
     // "This" is what is selected in the scene.

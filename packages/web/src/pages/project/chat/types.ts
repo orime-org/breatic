@@ -142,7 +142,7 @@ export interface ChatFailureLine {
 /** What a local Agent did, as its line says it (inner#2487). */
 export interface ChatLocalStep {
   /** What kind of thing it did, which picks the line's mark. */
-  mark: 'read' | 'run' | 'edit' | 'canvas' | 'no' | 'refused';
+  mark: 'read' | 'run' | 'edit' | 'generate' | 'canvas' | 'no' | 'refused';
   /** The sentence, as a translation key, and the words of the program's it holds. */
   key: string;
   params?: Record<string, string | number>;
