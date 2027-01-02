@@ -238,14 +238,12 @@ function textBody(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 /**
- * The settings a text submission states, with a `texture_version` as a row
- * from before inner#2360 holds it.
+ * The settings a text submission states.
  */
 const TEXT_SETTINGS = {
   texture: true,
   pbr: false,
   texture_quality: "detailed",
-  texture_version: "v3.0",
   delight: true,
   geometry_quality: "standard",
   smart_low_poly: false,
@@ -257,8 +255,8 @@ const TEXT_SETTINGS = {
 };
 
 /**
- * What `resolveParams` makes of {@link TEXT_SETTINGS}: `texture_version`, which the
- * model no longer has, dropped, empty integers absent, and the rig switch (inner#1692) filled with its default.
+ * What `resolveParams` makes of {@link TEXT_SETTINGS}: empty integers absent, and
+ * the rig switch (inner#1692) filled with its default.
  */
 const RESOLVED_TEXT_SETTINGS = {
   texture: true,

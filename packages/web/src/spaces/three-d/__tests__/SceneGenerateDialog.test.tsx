@@ -397,6 +397,18 @@ describe('SceneGenerateDialog (inner#1691 design 7.1)', () => {
     expect(screen.getByTestId('generate-param-texture_quality-menu')).toHaveTextContent(valueLabel('texture_quality', 'standard'));
   });
 
+  it('retries a row that holds a setting the model no longer has without sending it (inner#2360)', async () => {
+    const user = userEvent.setup();
+    api.post.mockResolvedValue({ task_id: 'task-1', row_id: 'row-1', status: 'pending' });
+    renderDialog(fillOf({ prompt: 'A lamp', params: { texture_version: 'v3.0', texture_quality: 'detailed' } }));
+    await ready();
+    await user.click(screen.getByTestId('scene-generate-run'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    const { params } = api.post.mock.calls[0]![1] as { params: Record<string, unknown> };
+    expect(params).toMatchObject({ texture_quality: 'detailed', delight: false });
+    expect(params).not.toHaveProperty('texture_version');
+  });
+
   it('closes while the submit waits, and the answer still hands its row on', async () => {
     const user = userEvent.setup();
     const answer = Promise.withResolvers<unknown>();
