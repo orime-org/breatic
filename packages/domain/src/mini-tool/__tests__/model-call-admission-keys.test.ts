@@ -10,6 +10,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as catalogModule from "@domain/model-catalog/model-catalog.js";
+import { loadLocales } from "@breatic/core";
 import type { KeySet } from "@breatic/provider";
 import type { ResolvedKeys } from "@domain/provider/provider-keys.js";
 import { admitModelCall } from "@domain/mini-tool/model-call-admission.js";
@@ -37,6 +38,7 @@ function onPayer(): { media: ResolvedKeys } {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  loadLocales();
   catalog.findCatalogEntry.mockReturnValue({ name: MODEL, display_name: "Video background remover" });
   catalog.inputRefusalFor.mockResolvedValue(null);
   catalog.estimateModelCredits.mockResolvedValue({ credits: 30, bound: "exact" });
@@ -79,7 +81,7 @@ describe("admitModelCall on the run's keys (execution design §12.4)", () => {
 
   it("refuses a call the payer's upstream would not take, before pricing it", async () => {
     catalog.inputRefusalFor.mockResolvedValue({ upstream: "wavespeed", limit: { field: "video", measure: "seconds", max: 60 } });
-    await expect(admitModelCall(MODEL, INPUT, onPayer())).rejects.toMatchObject({ statusCode: 400 });
+    await expect(admitModelCall(MODEL, INPUT, onPayer())).rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(/^This tool takes at most 60 seconds/) });
     expect(catalog.estimateModelCredits).not.toHaveBeenCalled();
   });
 });

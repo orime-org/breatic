@@ -90,12 +90,12 @@ describe("batch 7 tool bindings", () => {
   it("offers the creative upscale as far as FLUX.3 goes, and no further", () => {
     const params = catalog().models.find((m) => m.name === "flux-3-video-upscale")?.params;
     expect(params?.upscale_factor).toMatchObject({ min: 1.5, max: 5, step: 0.1, bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 });
-    expect(params?.video).toMatchObject({ max_total_duration: 60, max_bytes: 52_428_800, containers: ["mp4"], max_frame: [2560, 1440] });
+    expect(params?.video).toMatchObject({ max_total_duration: 60, max_bytes: 52_428_800, containers: ["mp4"], max_pixels: 2560 * 1440 });
   });
 
   it("sends the character pictures as a list with the source video", () => {
     expect(bodyOf("p-video-replace", { video: VIDEO, images: [IMAGE, IMAGE] })).toEqual({
-      video: VIDEO, images: [IMAGE, IMAGE], resolution: "720p", fps: "original", save_audio: true,
+      video: VIDEO, reference_images: [IMAGE, IMAGE], resolution: "720p", fps: "original", save_audio: true,
     });
   });
 });

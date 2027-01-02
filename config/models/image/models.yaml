@@ -421,6 +421,8 @@ models:
         type: "list"
         max_items: 1
         accepts: "image"
+        max_bytes: 15728640
+        limits_source: ["https://docs.cloud.google.com/gemini/platform/models/gemini/3-1-flash-image"]
         fill: "tool"
       light_azimuth:
         description: "Where the light comes from around the subject, degrees, named from the subject's own side: 0 front, 90 the subject's right, 180 behind"
@@ -468,6 +470,8 @@ models:
         description: "Picture whose lighting to take"
         default: null
         accepts: "image"
+        max_bytes: 15728640
+        limits_source: ["https://docs.cloud.google.com/gemini/platform/models/gemini/3-1-flash-image"]
         fill: "tool"
         optional: true
       output_format:
@@ -508,6 +512,8 @@ models:
         type: "list"
         max_items: 1
         accepts: "image"
+        max_bytes: 15728640
+        limits_source: ["https://docs.cloud.google.com/gemini/platform/models/gemini/3-1-flash-image"]
         fill: "tool"
       output_format:
         description: "Output file format"
@@ -637,6 +643,8 @@ models:
         type: "list"
         max_items: 3
         accepts: "image"
+        max_bytes: 16000000
+        limits_source: ["https://developer.ideogram.ai/v1/api-reference/generate-images/generate-v3.md"]
         fill: "canvas"
         optional: true
 
@@ -723,6 +731,11 @@ models:
         type: "list"
         max_items: 3
         accepts: "image"
+        max_bytes: 20000000
+        min_side: 256
+        max_side: 4096
+        max_pixels: 16000000
+        limits_source: ["https://www.recraft.ai/docs/api-reference/appendix.md"]
         fill: "canvas"
 
   - name: "gpt-image-2.6-sunburst-edit"
@@ -761,6 +774,8 @@ models:
         # The upstream takes 16 images; 3 of them are kept for the style slot.
         max_items: 13
         accepts: "image"
+        max_bytes: 50000000
+        limits_source: ["https://developers.openai.com/api/reference/python/resources/images/methods/edit.md"]
         fill: "pool"
         mention: "image {n}"
       style_images:
@@ -836,6 +851,8 @@ models:
         # The upstream takes 16 images; 3 of them are kept for the style slot.
         max_items: 13
         accepts: "image"
+        max_bytes: 50000000
+        limits_source: ["https://developers.openai.com/api/reference/python/resources/images/methods/edit.md"]
         fill: "pool"
         mention: "image {n}"
       style_images:
@@ -909,6 +926,9 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        max_bytes: 50000000
+        max_side: 4096
+        limits_source: ["https://dev.meta.ai/docs/api-reference/images/schemas.md", "https://wavespeed.ai/docs/docs-api/meta/meta-muse-image-2-edit"]
         fill: "pool"
         mention: "@Image{n}"
       style_images:
@@ -968,6 +988,8 @@ models:
         # The upstream takes 14 images; 3 of them are kept for the style slot.
         max_items: 11
         accepts: "image"
+        max_bytes: 15728640
+        limits_source: ["https://docs.cloud.google.com/gemini/platform/models/gemini/nano-banana-3"]
         fill: "pool"
         mention: "image {n}"
       style_images:
@@ -1041,6 +1063,8 @@ models:
         # The upstream takes 14 images; 3 of them are kept for the style slot.
         max_items: 11
         accepts: "image"
+        max_bytes: 15728640
+        limits_source: ["https://docs.cloud.google.com/gemini/platform/models/gemini/3-pro-image"]
         fill: "pool"
         mention: "image {n}"
       style_images:
@@ -1096,6 +1120,11 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 15
+        max_pixels: 36000000
+        max_ratio: 16
+        limits_source: ["https://docs.byteplus.com/en/docs/ModelArk/1541523"]
         fill: "pool"
         mention: "image {n}"
       style_images:
@@ -1311,6 +1340,12 @@ models:
         description: "Picture to take apart"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_pixels: 262144
+        max_pixels: 36000000
+        max_ratio: 16
+        limits_source: ["https://docs.byteplus.com/en/docs/ModelArk/1541523"]
         fill: "tool"
       max_images:
         description: "The most pictures to make, the base counted with the layers"
@@ -1358,6 +1393,11 @@ models:
         type: "list"
         max_items: 1
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 15
+        max_pixels: 36000000
+        max_ratio: 16
+        limits_source: ["https://docs.byteplus.com/en/docs/ModelArk/1541523"]
         fill: "tool"
         mention: "image {n}"
       max_images:
@@ -1542,6 +1582,11 @@ models:
         type: "list"
         max_items: 1
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 15
+        max_pixels: 36000000
+        max_ratio: 16
+        limits_source: ["https://docs.byteplus.com/en/docs/ModelArk/1541523"]
         fill: "tool"
 
   - name: "seedream-v5.5-panorama"
@@ -1576,6 +1621,11 @@ models:
         type: "list"
         max_items: 1
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 15
+        max_pixels: 36000000
+        max_ratio: 16
+        limits_source: ["https://docs.byteplus.com/en/docs/ModelArk/1541523"]
         fill: "pool"
         optional: true
         mention: "image {n}"

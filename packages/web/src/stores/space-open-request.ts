@@ -5,18 +5,18 @@
  * One request to open, or make and open, a Motion Space (#1490 design §8.5, §13.5) or a canvas (inner#2193). The
  * Timeline's "make in Motion" entry and "Open in Motion" ask for the newest Motion Space; a canvas video's "Open source
  * animation" names its Space; a proposal card names the canvas it places on, or asks for a fresh one; a local Agent's
- * step names the canvas or document it changed (inner#2487).
+ * step names the Space it worked in (inner#2487).
  * The one writer is `transitionSpaceOpenRequest`: the project page resolves a request whenever the state is
  * `requesting`, runs the effects, and the Motion Space it opened takes the selection and says it handled it.
  */
 
 import { create } from 'zustand';
 
-import { spaceTypeNameKey, t } from '@breatic/shared';
+import { spaceTypeNameKey, t, type SpaceType } from '@breatic/shared';
 
 /** What is asked for. */
 export interface SpaceOpenRequest {
-  type: 'web_animation' | 'canvas' | 'document';
+  type: SpaceType;
   /** A named Space; without it, the newest Space of the type. */
   spaceId?: string;
   /** Make a new Space of the type even where one exists. */

@@ -234,6 +234,13 @@ describe('preview failures are classified by stage (inner#1690)', () => {
     return new Group().add(new Mesh(geometry, new MeshBasicMaterial()));
   }
 
+  it('measures a turned model by its own corners', async () => {
+    const root = triangle();
+    root.children[0]!.rotation.z = Math.PI / 4;
+    const { bounds } = await prepareWith(root) as { bounds: { center: number[]; min: number[] } };
+    expect(2 * bounds.center[1]! - bounds.min[1]!).toBeCloseTo(Math.SQRT1_2);
+  });
+
   it('refuses a model whose skin names a joint it does not have as content, with its entry choices', async () => {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), 3));

@@ -442,11 +442,11 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   "kwaivgi/kling-v4.0-flash/image-to-video": [{ input: { duration: 5 }, usd: 0.47 }],
   "kwaivgi/kling-v4.0-flash/reference-to-video": [
     { input: { duration: 3 }, usd: 0.282 },
-    { input: { duration: 5, videos: [] }, usd: 0.47 },
-    { input: { duration: 20, images: urls(2) }, usd: 1.88 },
-    { input: { duration: 3, videos: urls(1) }, usd: 0.378 },
-    { input: { duration: 5, videos: urls(1) }, usd: 0.63 },
-    { input: { duration: 20, videos: urls(5) }, usd: 2.52 },
+    { input: { duration: 5, reference_videos: [] }, usd: 0.47 },
+    { input: { duration: 20, reference_images: urls(2) }, usd: 1.88 },
+    { input: { duration: 3, reference_videos: urls(1) }, usd: 0.378 },
+    { input: { duration: 5, reference_videos: urls(1) }, usd: 0.63 },
+    { input: { duration: 20, reference_videos: urls(5) }, usd: 2.52 },
   ],
   // inner#2425: Kling 4.5 Preview at its pages' table, $0.066 a second at 480p, $0.246 at 1080p.
   "kwaivgi/kling-v4.5-preview/text-to-video": [
@@ -468,8 +468,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   ],
   "pixverse/pixverse-v7/image-to-video": [{ input: { resolution: "720p", duration: 5 }, usd: 0.4 }],
   "pixverse/pixverse-v7/reference-to-video": [
-    { input: { resolution: "720p", duration: 5, images: urls(1) }, usd: 0.4 },
-    { input: { resolution: "480p", duration: 5, videos: urls(1) }, durations: { videos: [7] }, usd: 0.48 },
+    { input: { resolution: "720p", duration: 5, reference_images: urls(1) }, usd: 0.4 },
+    { input: { resolution: "480p", duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [7] }, usd: 0.48 },
   ],
   "kwaivgi/kling-v4.0/text-to-video": [
     { input: { resolution: "720p", duration: 5 }, usd: 0.785 },
@@ -482,7 +482,7 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
   ],
   "kwaivgi/kling-v4.0/image-to-video": [{ input: { resolution: "1080p", duration: 5, dynamic_range: "hdr" }, usd: 1.41 }],
   "kwaivgi/kling-v4.0/reference-to-video": [
-    { input: { resolution: "720p", duration: 5, videos: [] }, usd: 0.785 },
+    { input: { resolution: "720p", duration: 5, reference_videos: [] }, usd: 0.785 },
     ...([
       ["720p", "sdr", 5, [5], 0.94],
       ["720p", "sdr", 5, [10], 1.41],
@@ -502,8 +502,8 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
       ["720p", "sdr", 5, [7.291667], 1.222],
       ["720p", "sdr", 5, [1], 0.94],
     ] as const).map(([resolution, dynamic_range, duration, clips, usd]) => ({
-      input: { resolution, dynamic_range, duration, videos: urls(clips.length) },
-      durations: { videos: clips },
+      input: { resolution, dynamic_range, duration, reference_videos: urls(clips.length) },
+      durations: { reference_videos: clips },
       usd,
     })),
   ],
@@ -630,10 +630,20 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { duration: 5, images: urls(3) }, usd: 0.4 },
     { input: { duration: 10, videos: urls(2), audios: urls(1) }, durations: { videos: [10, 10], audios: [5] }, usd: 0.8 },
   ],
-  // inner#2512: MAGI-2.5 bills the selected seconds; audio and references, videos among them, add nothing.
+  // MAGI-2.5 bills the selected seconds. Reference videos add $0.06 a second, each read as at least 2, summed, rounded up
+  // and billed for at most 30 (inner#2540); images and audio add nothing.
   "sand-ai/magi-2.5/text-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
   "sand-ai/magi-2.5/image-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
-  "sand-ai/magi-2.5/reference-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
+  "sand-ai/magi-2.5/reference-to-video": [
+    { input: { duration: 5 }, usd: 0.5 },
+    { input: { duration: 30, reference_images: urls(2), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 3 },
+    { input: { duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [10] }, usd: 1.1 },
+    // What WaveSpeed's price endpoint answered on 2027-01-02 for clips of these lengths.
+    { input: { duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [5.758549] }, usd: 0.86 },
+    { input: { duration: 5, reference_videos: urls(2) }, durations: { reference_videos: [5.758549, 10.216009] }, usd: 1.46 },
+    { input: { duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [30.440998] }, usd: 2.3 },
+    { input: { duration: 5, reference_videos: urls(2) }, durations: { reference_videos: [1, 1] }, usd: 0.74 },
+  ],
   "x-ai/grok-imagine-image-v2.0/text-to-image": [{ input: {}, usd: 0.08 }, { input: { resolution: "1k" }, usd: 0.06 }],
   // inner#1691: Tripo H3.1's price table, a geometry-only base plus texture by quality and add-ons.
   "tripo3d/h3.1/text-to-3d": [

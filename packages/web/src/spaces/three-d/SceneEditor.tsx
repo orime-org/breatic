@@ -426,7 +426,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
     pendingFocusIds.current.add(id);
     const object: SceneObject = { id, model: { kind: 'builtin', id: kind },
       name: kind === 'figure' ? figureName : boxName,
-      position: [session.getSnapshot().objects.length * 1.6, kind === 'box' ? 0.5 : 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], locked: false };
+      position: [session.getSnapshot().objects.length * 1.6, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], locked: false };
     if (!session.execute({ type: 'create', objects: [object] }).ok) pendingFocusIds.current.delete(id);
   }, [session, figureName, boxName]);
 

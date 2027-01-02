@@ -47,9 +47,10 @@ import type {
   RemoteParamSource,
   SourceGroup,
 } from "@breatic/shared";
-import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, outputCountsFor, promptTaken, requestsFor, resolveParams } from "@breatic/shared";
+import { ceilToCreditCent, checkParamCombination, extractPromptText, fitsSomeMode, mediaRefusals, type MediaRefusal, outputCountsFor, promptTaken, requestsFor, resolveParams } from "@breatic/shared";
 import { creditEstimateOf, estimateForResults, prepareRunParams, type CreditEstimate, type EstimateInput } from "@breatic/shared/pricing";
 import { routeOn, type Availability, type KeySet, type RejectedInput, type Route, type UpstreamRefusals } from "@breatic/provider";
+import { sourceFactsOf, type SourceFacts } from "@domain/model-catalog/source-facts.js";
 import { provider } from "@domain/provider/instance.js";
 
 /** Root directory for model YAML configs. */
@@ -452,24 +453,58 @@ export async function estimateModelCredits(
 }
 
 /**
- * Why no upstream here that the route may use takes a run (#1521), with the run laid out the way it is priced and
- * sent, so the refusal names the limit it broke before anything is held.
+ * Why a run cannot be sent (#1521), with the run laid out the way it is priced and sent, so the refusal names the
+ * limit it broke before anything is held: no upstream here that the route may use takes it, or its model does not take
+ * one of its files as the ledger measured it (inner#2134).
  * @param model - Model name.
  * @param input - The run as the request describes it.
  * @param route - How the run chooses its upstream; the weights when left out.
  * @param keys - The key set the run goes out on (inner#1953); the deployment's when absent.
- * @returns The refusal of the first upstream the route would try, or null when one takes the run, the model is not in
- *   the catalog, or no upstream has its key (which {@link servability} answers).
- * @throws {Error} When a limit cannot be evaluated in a way provider does not catch.
+ * @returns The refusal of the first upstream the route would try, else the first its files meet; null when the run can
+ *   go, the model is not in the catalog, or no upstream has its key (which {@link servability} answers).
+ * @throws {Error} When a limit cannot be evaluated in a way provider does not catch, or the ledger cannot be read.
  */
-export async function inputRefusalFor(model: string, input: EstimateInput, route: Route = { mode: "default" }, keys?: KeySet): Promise<RejectedInput | null> {
+export async function inputRefusalFor(model: string, input: EstimateInput, route: Route = { mode: "default" }, keys?: KeySet): Promise<RejectedInput | MediaRefusal | null> {
   const entry = findCatalogEntry(model);
-  return entry === undefined ? null : provider().refusal(model, preparedRun(entry, input), route, keys);
+  if (entry === undefined) return null;
+  const params = resolveParams(entry, input.params);
+  const facts = await sourceFactsOf(params);
+  return (await provider().refusal(model, preparedRun(entry, measuredInput(input, facts)), route, keys)) ?? mediaRefusals(entry.params, params, facts)[0] ?? null;
 }
 
 /**
- * {@link inputRefusalFor} with every limit the run breaks on each upstream the route would try, so a caller can tell
- * which limits another run of the same node breaks too (inner#2039).
+ * Every limit the files of a run break that its model sets on them, as the ledger measured them (inner#2134): the same
+ * on every upstream.
+ * @param model - Model name.
+ * @param input - The run as the request describes it.
+ * @returns The refusals; empty when every file can go, or the model is not in the catalog.
+ * @throws {Error} When the ledger cannot be read.
+ */
+export async function mediaRefusalsFor(model: string, input: EstimateInput): Promise<MediaRefusal[]> {
+  const entry = findCatalogEntry(model);
+  if (entry === undefined) return [];
+  const params = resolveParams(entry, input.params);
+  return mediaRefusals(entry.params, params, await sourceFactsOf(params));
+}
+
+/**
+ * A run with the lengths its caller left out read off the ledger, so a limit in seconds holds for it as it does on a
+ * panel, which knows them. A length the caller gives is the part of the file the run reads, and stays.
+ * @param input - The run as the request describes it.
+ * @param facts - What the ledger measured of its files.
+ * @returns The run, with the lengths of each param whose every file has one.
+ */
+function measuredInput(input: EstimateInput, facts: Readonly<Record<string, SourceFacts>>): EstimateInput {
+  const measured = Object.entries(input.params).flatMap(([param, value]) => {
+    const lengths = [value].flat().map((url) => (typeof url === "string" ? facts[url]?.duration : undefined));
+    return lengths.length > 0 && lengths.every((length) => typeof length === "number") ? [[param, lengths] as const] : [];
+  });
+  return { ...input, durations: { ...Object.fromEntries(measured), ...input.durations } };
+}
+
+/**
+ * Every limit a run breaks on each upstream the route would try, so a caller can tell which limits another run of the
+ * same node breaks too (inner#2039); those its files break are {@link mediaRefusalsFor}'s.
  * @param model - Model name.
  * @param input - The run as the request describes it.
  * @param route - How the run chooses its upstream; the weights when left out.
@@ -480,7 +515,8 @@ export async function inputRefusalFor(model: string, input: EstimateInput, route
  */
 export async function inputRefusalsFor(model: string, input: EstimateInput, route: Route = { mode: "default" }, keys?: KeySet): Promise<UpstreamRefusals[] | null> {
   const entry = findCatalogEntry(model);
-  return entry === undefined ? null : provider().refusals(model, preparedRun(entry, input), route, keys);
+  if (entry === undefined) return null;
+  return provider().refusals(model, preparedRun(entry, measuredInput(input, await sourceFactsOf(input.params))), route, keys);
 }
 
 /**

@@ -9,7 +9,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { chatMessageSchema } from '@breatic/shared';
+import { chatMessageSchema, newId, SCENE_FORMAT_VERSION } from '@breatic/shared';
 
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import type { SpaceContextLimits } from '@web/pages/project/chat/space-context';
@@ -21,6 +21,8 @@ vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => ({
   readDocFacts: (name: string) => ({ hasEverSynced: synced.has(name), authFailure: null }),
 }));
 
+const { applySceneCommand } = await import('@web/data/yjs/scene-document');
+const { getSceneSession } = await import('@web/data/yjs/scene-session');
 const { addNode } = await import('@web/data/yjs/canvas-space');
 const { canvasGraphs } = await import('@web/stores/canvas-graph');
 const { _resetForTests, docName, getDoc } = await import('@web/data/yjs/manager');
@@ -30,6 +32,7 @@ const PID = 'p1';
 const canvas: ProjectSpace = { id: 'c1', name: 'Cast', type: 'canvas', createdAt: 1 };
 const doc: ProjectSpace = { id: 'd1', name: 'Storyboard', type: 'document', createdAt: 2 };
 const timeline: ProjectSpace = { id: 't1', name: 'Edit', type: 'timeline', createdAt: 3 };
+const scene: ProjectSpace = { id: 's1', name: 'Cafe', type: '3d', createdAt: 0 };
 const spaces = [canvas, doc, timeline];
 
 /** The limits a message is cut to, wide enough for every case here. */
@@ -84,6 +87,26 @@ beforeEach(() => {
   _resetForTests();
   synced.clear();
   canvasGraphs.of(canvas.id).getState().setFlowNodes(() => []);
+});
+
+describe('what is selected in a 3D Space (inner#2488)', () => {
+  it('goes with the message by id and name, cut to the limit, and nothing goes while none is', () => {
+    const name = docName.threeDSpace(PID, scene.id);
+    const content = getDoc(name);
+    content.getMap('scene').set('formatVersion', SCENE_FORMAT_VERSION);
+    expect(sent(scene)).not.toHaveProperty('selected_objects');
+    const ids = [newId(), newId()];
+    for (const [index, id] of ids.entries()) {
+      const added = applySceneCommand(content, { type: 'create', objects: [{ id, name: `Chair ${index}`, position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1], model: { kind: 'builtin', id: 'box' }, locked: false }] }, Symbol('test'), true, name, { maxLights: 1 });
+      if (!added.ok) throw new Error(added.reason);
+    }
+    const session = getSceneSession(content, name);
+    expect(sent(scene)).not.toHaveProperty('selected_objects');
+    for (const id of ids) session.select(id, true);
+    expect(sent(scene)).toMatchObject({ current_space_id: 's1', selected_objects: ids.map((id, index) => ({ id, name: `Chair ${index}` })), selected_objects_total: 2 });
+    expect(sent(scene, { selectedNodesMaxItems: 1 })).toMatchObject({ selected_objects: [{ id: ids[0] }], selected_objects_total: 2 });
+    expect(chatMessageSchema.safeParse({ id: newId(), conversation_id: newId(), project_id: newId(), message: 'red', ...sent(scene) }).success).toBe(true);
+  });
 });
 
 describe('the Space list a message carries', () => {

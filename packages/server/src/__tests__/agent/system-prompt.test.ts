@@ -1008,6 +1008,12 @@ describe("the system prompt of a local Agent (inner#2487)", () => {
     expect(buildSystemPrompt()).toContain("You do not write programs");
   });
 
+  it("says it builds scenes in a 3D Space itself, which the online Agent cannot (inner#2488)", () => {
+    expect(local()).toContain("3D. In Breatic: a scene built in a 3D Space for them");
+    expect(local()).toContain("from code you write");
+    expect(buildSystemPrompt()).not.toContain("a scene built in a 3D Space");
+  });
+
   it("leaves no blank to fill in either", () => {
     expect(buildSystemPrompt("local")).not.toMatch(/\{\{/);
     expect(buildSystemPrompt()).not.toMatch(/\{\{/);

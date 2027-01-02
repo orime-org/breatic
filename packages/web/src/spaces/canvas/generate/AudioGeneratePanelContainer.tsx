@@ -36,7 +36,7 @@ import { checkAdd } from '@web/data/yjs/space-write';
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
 import { useTextBodies } from '@web/data/yjs/use-text-body';
 import { useTranslation } from '@web/i18n/use-translation';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 import {
   audioMissing,
   audioSlotsForModel,
@@ -532,7 +532,10 @@ function AudioGeneratePanelBody({
     [vm.pool, references, atMentioned, nodes],
   );
   const estimateInput = audioEstimateInput({ ...vm, params, referenceUrls: mentionedUrls, mentionDurations: mentionedDurations }, slots, vm.promptRequired ? extractPromptText(promptText) : '', lyrics ? lyricsText : undefined);
-  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId, nodes, {
+    references: references.filter((row) => atMentioned.includes(row.sourceNodeId)),
+    slots: slots.map((slot) => AUDIO_SLOTS[slot]),
+  });
   const onExecute = React.useCallback((): void => {
     // Every execute-critical value is read synchronously here, never from a
     // render closure that batching and live collaboration make stale.
@@ -578,7 +581,7 @@ function AudioGeneratePanelBody({
       inputRefusal: latestRefusal.current,
     });
     if (verdict?.message !== undefined) {
-      toast.warning(verdict.message);
+      toast.warning(verdict.message, { duration: LONG_TOAST_MS });
       return;
     }
     if (verdict != null) {

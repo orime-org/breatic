@@ -13,7 +13,7 @@
  * on the machine that ships the yaml.
  */
 
-import { PARAM_FILLS, gateParams, type ParamGate } from "@breatic/shared";
+import { MEDIA_EXTENSIONS, PARAM_FILLS, gateParams, type ParamGate } from "@breatic/shared";
 import { z } from "zod";
 
 import { namedModes, SOURCE_TYPES } from "@domain/model-catalog/mode-config.js";
@@ -104,10 +104,21 @@ const declarationSchema = z.object({
   max_bytes: z.number().int().positive().optional(),
   // The largest result the model makes, in pixels, for a param that multiplies the source's size (inner#2441).
   max_result_pixels: z.number().int().positive().optional(),
-  // The largest frame the model takes, as its width and height in pixels (inner#2496).
-  max_frame: z.tuple([z.number().int().positive(), z.number().int().positive()]).optional(),
-  // The file containers the model takes, by extension; a source in any other is refused before the run (inner#2441).
+  // The file containers the model takes, by extension (inner#2441).
   containers: z.array(z.string().min(1)).min(1).optional(),
+  // What each side of the file's frame, and its pixels in all, may measure (inner#2134). A video outside a limit is
+  // refused before the run; a picture too large or of another format is remade for it, one too small or too elongated is
+  // refused. An audio has no frame.
+  min_side: z.number().int().positive().optional(),
+  max_side: z.number().int().positive().optional(),
+  min_pixels: z.number().int().positive().optional(),
+  max_pixels: z.number().int().positive().optional(),
+  // The most times the long side may be the short one.
+  max_ratio: z.number().min(1).optional(),
+  // The only widths and heights a video may have.
+  sizes: z.array(z.tuple([z.number().int().positive(), z.number().int().positive()])).min(1).optional(),
+  // The vendor pages those limits are written on.
+  limits_source: z.array(z.url({ protocol: /^https$/ })).min(1).optional(),
   // The fewest entries a run takes; the panel keeps adding rows up to it.
   min_items: z.number().int().positive().optional(),
   // Another param this one stands in for: when this one is sent, that one is
@@ -126,6 +137,12 @@ const declarationSchema = z.object({
   // A switch that runs another model while on; the panel names it after the model's name.
   switches_model: z.boolean().optional(),
 });
+
+/** The limits that remake a picture over them, which a mask drawn over it would then no longer lie on. */
+const REMAKING_LIMITS = ["containers", "max_bytes", "max_side", "max_pixels"] as const;
+
+/** The limits only a file with a frame can have. */
+const FRAME_LIMITS = ["min_side", "max_side", "min_pixels", "max_pixels", "max_ratio", "sizes"] as const;
 
 /** How many style images every model takes (user 2026-10-02, inner#826). */
 const STYLE_IMAGES_HELD = 3;
@@ -153,8 +170,14 @@ const DECLARATION_KEYS: ReadonlySet<string> = new Set([
   "max_total_duration",
   "max_bytes",
   "max_result_pixels",
-  "max_frame",
   "containers",
+  "min_side",
+  "max_side",
+  "min_pixels",
+  "max_pixels",
+  "max_ratio",
+  "sizes",
+  "limits_source",
   "min_items",
   "replaces",
   "description",
@@ -271,6 +294,34 @@ function offers(declared: ParamDeclaration, key: string): boolean {
 }
 
 /**
+ * What a declaration says of the files it takes that cannot hold (inner#2134).
+ * @param declared - The declaration to check.
+ * @param names - Every parameter name this model declares.
+ * @returns One sentence per fault.
+ */
+function fileLimitFaults(declared: ParamDeclaration, names: ReadonlySet<string>): string[] {
+  const { accepts, containers, min_side: minSide, max_side: maxSide, min_pixels: minPixels, max_pixels: maxPixels } = declared;
+  const set = [...new Set([...REMAKING_LIMITS, ...FRAME_LIMITS])].filter((limit) => declared[limit] !== undefined);
+  if (set.length === 0) return [];
+  const faults: string[] = [];
+  if (accepts === undefined) faults.push(`${set.join(", ")} limit a file, so this has to say which kind it takes (accepts)`);
+  if (declared.limits_source === undefined) faults.push(`${set.join(", ")} need limits_source, the vendor pages they are written on`);
+  if (declared.joins !== undefined) faults.push(`its files travel in the pool it joins, whose limits hold for them, so ${set.join(", ")} here hold for nothing`);
+  const unknown = (containers ?? []).filter((container) => !MEDIA_EXTENSIONS.has(`.${container}`));
+  if (unknown.length > 0) faults.push(`containers names ${unknown.join(", ")}, which no upload is stored as`);
+  const framed = FRAME_LIMITS.filter((limit) => declared[limit] !== undefined);
+  if (accepts === "audio" && framed.length > 0) faults.push(`an audio has no frame, so ${framed.join(", ")} hold for nothing`);
+  if (accepts === "image" && declared.sizes !== undefined) faults.push("sizes is for a video; no picture is held to fixed sizes");
+  if (minSide !== undefined && maxSide !== undefined && minSide > maxSide) faults.push("min_side sits above max_side, so no file can satisfy both");
+  if (minPixels !== undefined && maxPixels !== undefined && minPixels > maxPixels) faults.push("min_pixels sits above max_pixels, so no file can satisfy both");
+  const remaking = REMAKING_LIMITS.filter((limit) => declared[limit] !== undefined);
+  if (accepts === "image" && names.has("mask_image") && remaking.length > 0) {
+    faults.push(`a picture over ${remaking.join(", ")} is remade, and mask_image would no longer lie on it`);
+  }
+  return faults;
+}
+
+/**
  * Everything one declaration says that the model around it denies.
  * @param declared - The declaration to check.
  * @param around - The model around it.
@@ -326,6 +377,8 @@ function faultsOn(
       if (!names.has(gate)) faults.push(`${where} names "${gate}", which this model does not declare`);
     }
   }
+
+  faults.push(...fileLimitFaults(declared, names));
 
   // A cap on text counts characters, and only free text has them.
   if (declared.max_length !== undefined && declared.type !== "text") {

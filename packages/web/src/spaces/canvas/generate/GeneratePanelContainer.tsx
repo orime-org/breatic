@@ -4,7 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { OutputCount } from '@breatic/shared';
 import * as React from 'react';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 
 import {
   getPromptFragment,
@@ -276,7 +276,9 @@ function GeneratePanelBody({
     [vm.references, atMentioned, nodes],
   );
   const estimateInput = imageEstimateInput({ ...vm, referenceUrls: mentionedUrls }, vm.promptRequired ? extractPromptText(promptText) : '');
-  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId, nodes, {
+    references: vm.references.filter((row) => atMentioned.includes(row.sourceNodeId)),
+  });
   // Stable model-list identity for the memo'd pickers: the vm rebuilds on
   // EVERY canvas graph mutation (nodes/edges deps), and its freshly-filtered
   // models array would defeat ModelPicker's React.memo each frame of any node
@@ -575,7 +577,7 @@ function GeneratePanelBody({
       inputRefusal: latestRefusal.current,
     });
     if (verdict?.message !== undefined) {
-      toast.warning(verdict.message);
+      toast.warning(verdict.message, { duration: LONG_TOAST_MS });
       return;
     }
     if (verdict != null) {

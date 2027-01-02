@@ -461,7 +461,10 @@ for (const [owner, downloads] of owners) {
 const LAZY_ON_A_SPACE = [THREE_JS, FABRIC, DOCUMENT_VERSIONS];
 
 /** Lazy chunks a page loads that are allowed to name it, each by its page. */
-const PAGE_LAZY_CHILDREN = [{ page: /^ProjectPage-/, child: /^(DocumentVersionArea|panorama-scene)-/ }];
+const PAGE_LAZY_CHILDREN = [
+  { page: /^ProjectPage-/, child: /^(DocumentVersionArea|panorama-scene)-/ },
+  { page: /^AgentHostPage-/, child: /^model-script-/ },
+];
 for (const page of WORK_ON_A_SPACE) {
   const chunk = chunkOf(page);
   if (chunk === undefined) continue;

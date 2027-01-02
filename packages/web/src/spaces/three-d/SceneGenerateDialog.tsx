@@ -23,9 +23,9 @@ import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { hashFile } from '@web/data/upload/hash';
 import { runMediaUpload } from '@web/data/upload/media-upload';
 import { useTranslation } from '@web/i18n/use-translation';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 import { PanelRunFooter } from '@web/spaces/canvas/_shared/PanelRunFooter';
-import { executeFailureMessage } from '@web/spaces/canvas/generate/execute-error-message';
+import { sayExecuteFailure } from '@web/spaces/canvas/generate/execute-error-message';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import type { ModelControl } from '@web/spaces/canvas/generate/model-controls';
 import { ModelParamControls } from '@web/spaces/canvas/generate/ModelParamControls';
@@ -291,7 +291,7 @@ function SceneGenerateForm({ projectId, spaceId, fill, intent, submitting, onClo
   const submit = React.useCallback((): void => {
     if (entry === undefined || !ready) return;
     if (refusalText !== undefined) {
-      toast.warning(refusalText);
+      toast.warning(refusalText, { duration: LONG_TOAST_MS });
       return;
     }
     const body: SceneGenerationBody = {
@@ -309,7 +309,7 @@ function SceneGenerateForm({ projectId, spaceId, fill, intent, submitting, onClo
         return undefined;
       },
       onFailure: async (err) => {
-        toast.error(await executeFailureMessage(err, t));
+        await sayExecuteFailure(err, t);
       },
     });
   }, [entry, ready, refusalText, mode, settings, origin, prompt, views, intent, projectId, spaceId, onClose, onSubmitted, t]);

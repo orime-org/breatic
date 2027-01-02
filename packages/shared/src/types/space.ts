@@ -52,8 +52,9 @@ export function spaceTypeNameKey(type: SpaceType): string {
 }
 
 /**
- * Whether a Space of this type has content the Agent can read. A 3D Space's
- * or a Motion Space's cannot: only its name and type are known.
+ * Whether `request_space_content` reads the content of a Space of this type.
+ * It reads neither a 3D Space nor a Motion Space; a local Agent reads a 3D
+ * Space with `read_scene` (inner#2488).
  * @param type - The Space's type.
  * @returns True when its content is read.
  * @throws {never} Never.

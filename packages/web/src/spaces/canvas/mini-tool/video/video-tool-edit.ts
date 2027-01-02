@@ -23,7 +23,8 @@ import { rectParamOf } from '@web/spaces/canvas/crop/NodeCropLayer';
  */
 export function createVideoToolDraft<K extends VideoToolId>(toolId: K, source: VideoToolSourceRef, presentationRef?: MiniToolPresentationRef, frameCount = 1,
   span?: { start: number; end: number }): VideoToolDraftById[K] {
-  const shared = { version: 1 as const, draftId: newId(), revision: newId(), source, inputs: [] };
+  const draftId = newId();
+  const shared = { version: 1 as const, draftId, revision: draftId, source, inputs: [] };
   const common = { ...shared, ...(presentationRef === undefined ? {} : { presentationRef: structuredClone(presentationRef) }) };
   // A transitions draft opens with the current video as its one clip input, its ref keyed by that input (frames-split §7.13).
   const sourceInputId = newId();

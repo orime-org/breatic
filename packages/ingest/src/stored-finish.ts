@@ -15,6 +15,7 @@ import {
   canonicalMediaType,
   hasCoverFrame,
   isUploadableMediaType,
+  modelAudioKeyFor,
   peaksKeyFor,
   previewKeyFor,
   TRANSFER_MEDIA_TYPE,
@@ -24,6 +25,8 @@ import {
   type MediaLimits,
   type AgentPictureRead,
   type AgentPictureSpec,
+  type ModelAudioRead,
+  type ModelAudioSpec,
   type PreviewOutcome,
 } from "@breatic/shared";
 import type { ObjectHead, ObjectStore, PlatformEnv } from "@ingest/platform/types.js";
@@ -32,6 +35,7 @@ import { readMediaAtEdge, readMediaWith, type MediaReader } from "@ingest/media-
 import { turnUprightIfTagged } from "@ingest/upright-step.js";
 import {
   hasPreviewableFrame,
+  hasSound,
   mediaNumbersFor,
   type MediaMetadata,
   type ProbeReport,
@@ -636,28 +640,62 @@ export async function previewOutcome(
   return (await storePreview(env, storageKey, read.preview)) ? "generated" : "failed";
 }
 
+/** What became of a copy of a stored object made for a model. */
+type CopyRead<T extends string> = { outcome: "generated" | "existing"; sizeBytes: number; mediaType: T } | { outcome: "none" | "failed" };
+
 /**
- * Read measured facts from an existing immutable derived JPEG.
+ * Read measured facts from an existing immutable derived copy.
  * @param object - The stored object's head.
  * @param outcome - Whether this request created it or found it.
- * @returns Valid JPEG facts, or a failed preparation.
+ * @param mediaType - What the copy is stored as.
+ * @returns Valid facts, or a failed preparation.
  * @throws {never} Never.
  */
-export function pictureFacts(object: ObjectHead | null, outcome: "generated" | "existing"): AgentPictureRead {
-  return object !== null && object.size > 0 && object.contentType === "image/jpeg"
-    ? { outcome, sizeBytes: object.size, mediaType: "image/jpeg" }
+function copyFacts<T extends string>(object: ObjectHead | null, outcome: "generated" | "existing", mediaType: T): CopyRead<T> {
+  return object !== null && object.size > 0 && object.contentType === mediaType
+    ? { outcome, sizeBytes: object.size, mediaType }
     : { outcome: "failed" };
 }
 
 /**
- * Create a JPEG once and reread the winner's facts after concurrent creation.
+ * Create a copy once and reread the winner's facts after concurrent creation.
+ * @param store - The platform's object store.
+ * @param copy - The copy.
+ * @param copy.key - Where it is stored.
+ * @param copy.bytes - Its bytes.
+ * @param copy.mediaType - What it is stored as.
+ * @returns The stored object's measured facts or failure outcome.
+ * @throws {never} Storage failures are reported at this application boundary.
+ */
+async function storeCopy<T extends string>(store: ObjectStore, copy: { key: string; bytes: Uint8Array; mediaType: T }): Promise<CopyRead<T>> {
+  try {
+    const created = await store.putIf(copy.key, copy.bytes, { ifAbsent: true }, { contentType: copy.mediaType });
+    return copyFacts(await store.head(copy.key), created === null ? "existing" : "generated", copy.mediaType);
+  } catch (err) {
+    noteFailure("ingest_model_copy_write_failed", { key: copy.key, err: err instanceof Error ? err.message : String(err) });
+    return { outcome: "failed" };
+  }
+}
+
+/**
+ * Read measured facts from an existing Agent JPEG.
+ * @param object - The stored object's head.
+ * @returns Valid JPEG facts, or a failed preparation.
+ * @throws {never} Never.
+ */
+export function pictureFacts(object: ObjectHead | null): AgentPictureRead {
+  return copyFacts(object, "existing", "image/jpeg");
+}
+
+/**
+ * Settle an Agent JPEG a read was asked for.
  * @param store - The platform's object store.
  * @param storageKey - Registered canonical source key.
  * @param spec - Requested versioned encoding specification.
  * @param standing - Object present before the container ran.
  * @param read - Container result.
  * @returns The stored object's measured facts or failure outcome.
- * @throws {never} Storage failures are reported at this application boundary.
+ * @throws {never} Never.
  */
 export async function settleAgentPicture(
   store: ObjectStore,
@@ -666,53 +704,53 @@ export async function settleAgentPicture(
   standing: ObjectHead | null,
   read: { agentPicture: Uint8Array | null; answered: boolean; report: ProbeReport },
 ): Promise<AgentPictureRead> {
-  if (standing !== null) return pictureFacts(standing, "existing");
-  if (read.agentPicture === null) {
-    return { outcome: read.answered && !hasPreviewableFrame(read.report) ? "none" : "failed" };
-  }
-  const key = agentPictureKeyFor(storageKey, spec);
-  try {
-    const created = await store.putIf(key, read.agentPicture, { ifAbsent: true }, { contentType: "image/jpeg" });
-    return pictureFacts(await store.head(key), created === null ? "existing" : "generated");
-  } catch (err) {
-    noteFailure("ingest_agent_picture_write_failed", { storageKey, err: err instanceof Error ? err.message : String(err) });
-    return { outcome: "failed" };
-  }
+  if (standing !== null) return pictureFacts(standing);
+  if (read.agentPicture === null) return { outcome: read.answered && !hasPreviewableFrame(read.report) ? "none" : "failed" };
+  return storeCopy(store, { key: agentPictureKeyFor(storageKey, spec), bytes: read.agentPicture, mediaType: "image/jpeg" });
 }
 
 /**
- * An Agent read of one stored object (inner#2072 design 4.5): its numbers, and the
- * static JPEG a picture request asks for, created once and never overwritten.
+ * A read request of one stored object (inner#2072): its numbers, and the static JPEG of a picture or the
+ * MP3 of an audio (inner#2134) the request asks for, created once and never overwritten.
  * It runs inside the object's MediaContainer, through the object itself.
  * @param store - The platform's object store.
  * @param reader - The media object.
  * @param about - What to read.
  * @param about.storageKey - Its key.
  * @param about.contentType - The type the ledger recorded off its bytes.
- * @param about.deadlineAt - The turn's deadline.
+ * @param about.deadlineAt - The deadline of the turn or the task.
  * @param about.agentPicture - The JPEG wanted, when one is.
- * @returns The numbers and the JPEG's facts.
+ * @param about.modelAudio - The MP3 wanted, when one is.
+ * @returns The numbers and the copy's facts.
  */
 export async function readForAgent(
   store: ObjectStore,
   reader: MediaReader,
-  about: { storageKey: string; contentType: string; deadlineAt: number; agentPicture?: AgentPictureSpec },
-): Promise<MediaMetadata & { agentPicture?: AgentPictureRead }> {
-  const { storageKey, contentType, deadlineAt, agentPicture } = about;
+  about: { storageKey: string; contentType: string; deadlineAt: number; agentPicture?: AgentPictureSpec; modelAudio?: ModelAudioSpec },
+): Promise<MediaMetadata & { agentPicture?: AgentPictureRead; modelAudio?: ModelAudioRead }> {
+  const { storageKey, contentType, deadlineAt, agentPicture, modelAudio } = about;
+  const nothing = { width: null, height: null, durationSeconds: null };
   const standing = agentPicture === undefined ? null : await store.head(agentPictureKeyFor(storageKey, agentPicture));
-  if (agentPicture !== undefined && standing !== null) {
-    return { width: null, height: null, durationSeconds: null, agentPicture: pictureFacts(standing, "existing") };
-  }
+  if (standing !== null) return { ...nothing, agentPicture: pictureFacts(standing) };
+  const audioKey = modelAudio === undefined ? undefined : modelAudioKeyFor(storageKey, modelAudio);
+  const audioStanding = audioKey === undefined ? null : await store.head(audioKey);
+  if (audioStanding !== null) return { ...nothing, modelAudio: copyFacts(audioStanding, "existing", "audio/mpeg") };
   const read = await readMediaWith(reader, {
     storageKey,
     contentType,
     wantCover: false,
     deadlineAt,
     ...(agentPicture !== undefined && { agentPicture }),
+    ...(modelAudio !== undefined && { modelAudio }),
   });
   const numbers = mediaNumbersFor(typeCorrectedByReport(contentType, read.report), read.report);
   return {
     ...numbers,
-    ...(agentPicture !== undefined && { agentPicture: await settleAgentPicture(store, storageKey, agentPicture, standing, read) }),
+    ...(agentPicture !== undefined && { agentPicture: await settleAgentPicture(store, storageKey, agentPicture, null, read) }),
+    ...(audioKey !== undefined && {
+      modelAudio: read.modelAudio === null
+        ? { outcome: read.answered && !hasSound(read.report) ? "none" as const : "failed" as const }
+        : await storeCopy(store, { key: audioKey, bytes: read.modelAudio, mediaType: "audio/mpeg" }),
+    }),
   };
 }

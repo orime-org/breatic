@@ -15,6 +15,7 @@ import {
 import { addNode, getCanvasUndoManager, readNodes, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
 import { readDocConnection, readDocProvider, workAsLocalAgent, _resetCollabSocketForTests } from '@web/data/yjs/collab-socket';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
+import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { destroyDoc, docName, getDoc, hasDoc, _resetForTests } from '@web/data/yjs/manager';
 import { holdSpaces } from '@web/pages/agent-host/space-hold';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
@@ -22,15 +23,15 @@ import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 const CANVAS = docName.canvasSpace('p1', 's1');
 const server = new Y.Doc();
 
-/** Answer the handshake of the canvas on the newest socket. */
-async function handshake(): Promise<RecordingSocket> {
+/** Answer the handshake of a document on the newest socket. */
+async function handshake(name = CANVAS): Promise<RecordingSocket> {
   const socket = recordingSockets.at(-1);
   if (socket === undefined) throw new Error('no socket');
   socket.open();
   await Promise.resolve();
-  socket.receive(authenticatedFrame(CANVAS));
-  socket.receive(step1Frame(CANVAS, server));
-  socket.receive(step2Frame(CANVAS, server, getDoc(CANVAS)));
+  socket.receive(authenticatedFrame(name));
+  socket.receive(step1Frame(name, server));
+  socket.receive(step2Frame(name, server, getDoc(name)));
   await idle();
   return socket;
 }
@@ -58,6 +59,24 @@ describe('holdSpaces', () => {
     expect((await again).doc).toBe(doc);
     getCanvasUndoManager(doc, CANVAS).undo();
     expect(readNodes(doc)).toHaveLength(0);
+  });
+
+  it('hears how uploads ended for as long as the run holds the Project document', async () => {
+    const meta = docName.projectMeta('p1');
+    const hold = holdSpaces('p1', 1000);
+    const opening = hold.open(meta, false);
+    const socket = await handshake(meta);
+    await opening;
+    const ended = (key: string): void => socket.receive(statelessFrame(meta, JSON.stringify({ t: 'upload:ended', key, status: { key, state: 'completed', result: {} } })));
+    const ending = waitForUploadEnding('a.png');
+    ended('a.png');
+    expect(await ending).toMatchObject({ state: 'completed' });
+    const stop = new AbortController();
+    const later = waitForUploadEnding('b.png', stop.signal);
+    hold.release();
+    ended('b.png');
+    stop.abort();
+    await expect(later).rejects.toThrow('cancelled');
   });
 
   it('is saved once collab says so', async () => {

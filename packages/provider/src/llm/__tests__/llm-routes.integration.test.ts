@@ -7,7 +7,7 @@
  * request body is the only way to tell "asked for" from "meant to ask for".
  */
 
-import { generateText, tool } from "ai";
+import { generateText, streamText, tool, type ModelMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { NoUpstreamAvailable } from "../../errors.js";
@@ -202,8 +202,14 @@ describe("what each route sends for thinking", () => {
     ["anthropic/claude-opus-5.6", "high"],
     ["minimax/minimax-m4", "high"],
     ["openai/gpt-6.3-astra", "high"],
+    ["google/gemini-4-neon", "high"],
   ])("asks OpenRouter for %s to think at %s", async (model, effort) => {
     expect((await call({ OPENROUTER_API_KEY: "or" }, model, { thinking: true, cache: false })).body.reasoning).toEqual({ effort });
+  });
+
+  it("asks Google directly for Gemini 4 Neon to think at high, with no budget", async () => {
+    const body = (await call({ GOOGLE_API_KEY: "g" }, "google/gemini-4-neon", { thinking: true, cache: false })).body;
+    expect((body.generationConfig as Record<string, unknown>)["thinkingConfig"]).toEqual({ thinkingLevel: "high", includeThoughts: true });
   });
 
   it("leaves the thinking field out for Claude not asked to think, directly and through OpenRouter", async () => {
@@ -238,6 +244,62 @@ describe("a conversation straight to OpenAI (inner#2525)", () => {
     expect(two!.input.map((item) => item["type"] ?? item["role"])).toEqual(["user", "reasoning", "assistant", "function_call", "function_call_output", "user"]);
     expect(two!.input[1]).toMatchObject({ encrypted_content: "SEALED" });
     expect(two!.input[2]).toMatchObject({ content: [{ type: "output_text", text: "looking" }] });
+  });
+});
+
+describe("a conversation straight to Google on Gemini 4 Neon (inner#2540)", () => {
+  /**
+   * The parts of the model's turn a second request sends back after a tool call.
+   * @param replayed - What the history holds of the first answer.
+   * @returns The parts of the model's turn.
+   */
+  const replay = async (replayed: (messages: ModelMessage[]) => ModelMessage[]): Promise<unknown> => {
+    fakes.google.answer(() => ({
+      status: 200,
+      body: {
+        candidates: [{ content: { role: "model", parts: [{ functionCall: { name: "look", args: {} }, thoughtSignature: "SIGNED" }] }, finishReason: "STOP" }],
+        usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 5, totalTokenCount: 10 },
+      },
+    }));
+    const prepared = llmProvider(fakes, { GOOGLE_API_KEY: "k" }).llm.prepare("google/gemini-4-neon", { thinking: true, cache: "1h" });
+    const tools = { look: tool({ inputSchema: z.object({}), execute: () => "a cat" }) };
+    const asked = { role: "user" as const, content: "what is it?" };
+    const first = await generateText({ model: prepared.model, tools, messages: [asked], ...prepared.options });
+    await generateText({ model: prepared.model, tools, messages: [asked, ...replayed(first.response.messages), { role: "user", content: "sure?" }], ...prepared.options });
+    return (fakes.google.seen[1]!.body as { contents: { role: string; parts: unknown[] }[] }).contents.find((c) => c.role === "model")?.parts;
+  };
+
+  it("sends back the thought signature of its own tool call", async () => {
+    expect(await replay((messages) => messages)).toEqual([expect.objectContaining({ thoughtSignature: "SIGNED" })]);
+  });
+
+  it("marks a tool call another model made, which has no signature, as one to accept", async () => {
+    const unsigned = (messages: ModelMessage[]): ModelMessage[] => messages.map((m) => (typeof m.content === "string" ? m
+      : { ...m, content: (m.content as { providerOptions?: unknown }[]).map(({ providerOptions: _gone, ...part }) => part) } as ModelMessage));
+    expect(await replay(unsigned)).toEqual([expect.objectContaining({ thoughtSignature: "skip_thought_signature_validator" })]);
+  });
+});
+
+describe("a reply Google cut at its own limit for one request (inner#2540)", () => {
+  // Google ends such a reply with CONTINUATION rather than MAX_TOKENS when more was asked for than one request writes
+  // (its long-decode page); the AI SDK does not know the word.
+  const cut = (finishReason: string): Record<string, unknown> => ({
+    candidates: [{ content: { role: "model", parts: [{ text: "half an answ" }] }, finishReason, index: 0 }],
+    usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 65_536, totalTokenCount: 65_541 },
+  });
+  const prepare = (): ReturnType<ReturnType<typeof llmProvider>["llm"]["prepare"]> =>
+    llmProvider(fakes, { GOOGLE_API_KEY: "k" }).llm.prepare("google/gemini-4-neon", { thinking: true, cache: "1h" });
+
+  it.each([["CONTINUATION", "length"], ["MAX_TOKENS", "length"], ["STOP", "stop"], ["OTHER", "other"]])("ends a reply Google finished with %s as %s, streamed or not", async (reason, finish) => {
+    fakes.google.answer((request) => (request.path.includes("streamGenerateContent")
+      ? { status: 200, raw: `data: ${JSON.stringify(cut(reason))}\n\n`, contentType: "text/event-stream" }
+      : { status: 200, body: cut(reason) }));
+    const whole = prepare();
+    expect((await generateText({ model: whole.model, prompt: "hi", maxOutputTokens: 128_000, ...whole.options })).finishReason).toBe(finish);
+    const streamed = prepare();
+    const stream = streamText({ model: streamed.model, prompt: "hi", maxOutputTokens: 128_000, ...streamed.options });
+    expect(await stream.text).toBe("half an answ");
+    expect(await stream.finishReason).toBe(finish);
   });
 });
 

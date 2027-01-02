@@ -261,9 +261,6 @@
       "invalidParam": "Инструмент не принимает такое значение в поле «{name}».",
       "foreignSource": "Этот файл нельзя обработать.",
       "sourceTooLong": "{by, select, way {Этот способ} other {Этот инструмент}} принимает {kind, select, video {видео} other {аудио}} длительностью до {amount} {unit, select, seconds {с} other {мин}}.",
-      "sourceTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает файлы размером до {size}.",
-      "sourceFrameTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает видео размером до {width} × {height}.",
-      "sourceFormat": "{by, select, way {Этот способ} other {Этот инструмент}} принимает только файлы в формате {formats}.",
       "resultTooLarge": "Это изображение слишком велико, чтобы увеличить его во столько раз.",
       "clipsTooLarge": "Эти клипы слишком велики, чтобы их склеить.",
       "joinClipCount": "Склеить можно от 2 до {max} клипов.",
@@ -326,16 +323,24 @@
       "not_configured": "{model} не настроена на этом сервере: нужны {envVars}.",
       "upstream_not_bound": "{model} не предлагается через {upstream}.",
       "input_limit": {
-        "characters_max": "{model}: {field} — не более {max, plural, one {# символа} few {# символов} many {# символов} other {# символа}}.",
-        "characters_min": "{model}: {field} — не менее {min, plural, one {# символа} few {# символов} many {# символов} other {# символа}}.",
-        "line_characters_max": "{model}: {field} — не более {max, plural, one {# символа} few {# символов} many {# символов} other {# символа}} в каждой строке.",
-        "item_characters_max": "{model}: {field} — не более {max, plural, one {# символа} few {# символов} many {# символов} other {# символа}} в каждом элементе.",
-        "lines_max": "{model}: {field} — не более {max, plural, one {# строки} few {# строк} many {# строк} other {# строки}}.",
-        "chinese_characters_max": "{model}: {field} — не более {max, plural, one {# китайского символа} few {# китайских символов} many {# китайских символов} other {# китайского символа}}.",
-        "bytes_max": "{model}: {field} — не более {max, plural, one {# байта} few {# байт} many {# байт} other {# байта}} (китайский, японский или корейский символ считается за 3, латинская буква — за 1).",
-        "seconds_max": "{model}: {field} — не более {max, plural, one {# секунды} few {# секунд} many {# секунд} other {# секунды}} за один вызов.",
-        "seconds_min": "{model}: {field} — не менее {min, plural, one {# секунды} few {# секунд} many {# секунд} other {# секунды}} за один вызов.",
-        "unsupported": "{model} не может выполнить запуск с такими настройками. Измените их или выберите другую модель.",
+        "characters_max": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не более {max, plural, one {# символа} few {# символов} many {# символов} other {# символа}}.",
+        "characters_min": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не менее {min, plural, one {# символа} few {# символов} many {# символов} other {# символа}}.",
+        "line_characters_max": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не более {max, plural, one {# символа} few {# символов} many {# символов} other {# символа}} в каждой строке.",
+        "item_characters_max": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не более {max, plural, one {# символа} few {# символов} many {# символов} other {# символа}} в каждом элементе.",
+        "lines_max": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не более {max, plural, one {# строки} few {# строк} many {# строк} other {# строки}}.",
+        "chinese_characters_max": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не более {max, plural, one {# китайского символа} few {# китайских символов} many {# китайских символов} other {# китайского символа}}.",
+        "bytes_max": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не более {max, plural, one {# байта} few {# байт} many {# байт} other {# байта}} (китайский, японский или корейский символ считается за 3, латинская буква — за 1).",
+        "seconds_max": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не более {max, plural, one {# секунды} few {# секунд} many {# секунд} other {# секунды}} за один вызов.",
+        "seconds_min": "{by, select, way {Для этого способа} tool {Для этого инструмента} other {{model}}}: {field} — не менее {min, plural, one {# секунды} few {# секунд} many {# секунд} other {# секунды}} за один вызов.",
+        "media_format": "{field}: {by, select, way {этот способ} tool {этот инструмент} other {{model}}} принимает только файлы в формате {formats}. Формат этого файла — {actual}.",
+        "media_bytes_max": "{field}: {by, select, way {этот способ} tool {этот инструмент} other {{model}}} принимает файлы размером до {max}. Размер этого файла — {actual}.",
+        "media_side_max": "{field}: для {by, select, way {этого способа} tool {этого инструмента} other {{model}}} ширина и высота должны быть не больше {max, number} пикс. каждая. Размер этого файла — {actual}.",
+        "media_side_min": "{field}: для {by, select, way {этого способа} tool {этого инструмента} other {{model}}} ширина и высота должны быть не меньше {min, number} пикс. каждая. Размер этого файла — {actual}.",
+        "media_pixels_max": "{field}: для {by, select, way {этого способа} tool {этого инструмента} other {{model}}} общее число пикселей (ширина × высота) должно быть не больше {max, number}. Размер этого файла — {actual}.",
+        "media_pixels_min": "{field}: для {by, select, way {этого способа} tool {этого инструмента} other {{model}}} общее число пикселей (ширина × высота) должно быть не меньше {min, number}. Размер этого файла — {actual}.",
+        "media_ratio_max": "{field}: для {by, select, way {этого способа} tool {этого инструмента} other {{model}}} длинная сторона может быть больше короткой не более чем в {max, plural, one {# раз} few {# раза} many {# раз} other {# раза}}. Размер этого файла — {actual}.",
+        "media_sizes": "{field}: {by, select, way {этот способ} tool {этот инструмент} other {{model}}} принимает только такие размеры: {sizes}. Размер этого файла — {actual}.",
+        "unsupported": "{by, select, way {Этот способ не может выполнить запуск с такими настройками. Измените их или выберите другой способ.} tool {Этот инструмент не может выполнить запуск с такими настройками. Измените их.} other {{model} не может выполнить запуск с такими настройками. Измените их или выберите другую модель.}}",
         "relaxed_moderation": "При включенной мягкой модерации {model} не поддерживает текущую настройку «{field}». Измените ее или отключите мягкую модерацию."
       },
       "input_field": {
@@ -345,7 +350,9 @@
         "style": "стиль",
         "video": "видео",
         "audio": "аудио",
-        "source_audio": "запись"
+        "source_audio": "запись",
+        "reference_image": "Референсное изображение",
+        "style_image": "Изображение стиля"
       }
     },
     "document": {
@@ -750,6 +757,11 @@
         "always": "Разрешено всегда: {detail}",
         "deny": "Не разрешено: {detail}"
       },
+      "cost": {
+        "atLeast": "Кредитов: не менее {credits}",
+        "atMost": "Кредитов: не более {credits}",
+        "leftOut": "Кредитов: около {credits}, еще {count, plural, one {# запуск} few {# запуска} many {# запусков} other {# запуска}} без цены"
+      },
       "step": {
         "command": "Выполнено: {detail}",
         "write": "Записано: {detail}",
@@ -767,7 +779,10 @@
         "replied": "Дан ответ на заметку в «{space}»",
         "space": "Создано: «{space}»",
         "undone": "Отменён последний шаг в «{space}»",
-        "uploaded": "Загружено: {detail}"
+        "uploaded": "Загружено: {detail}",
+        "imported": "Импортировано в «{space}»: «{detail}»",
+        "generatingModel": "Началась генерация 3D-модели в «{space}»",
+        "viewed": "Просмотрено: «{space}»"
       },
       "ending": {
         "local_signed_out": "{name}: вход не выполнен. Войдите и отправьте «продолжай», чтобы продолжить с этого места.",
@@ -2140,9 +2155,6 @@
         "sourceTooLargeToExpand": "Это изображение уже такого размера, больше которого инструмент «Расширить» не делает.",
         "ratioTooLarge": "Больше, чем позволяет «Расширить» для этого изображения",
         "sourceTooLong": "{by, select, way {Этот способ} other {Этот инструмент}} принимает {kind, select, video {видео} other {аудио}} длительностью до {amount} {unit, select, seconds {с} other {мин}}.",
-        "sourceTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает файлы размером до {size}.",
-        "sourceFrameTooLarge": "{by, select, way {Этот способ} other {Этот инструмент}} принимает видео размером до {width} × {height}.",
-        "sourceFormat": "{by, select, way {Этот способ} other {Этот инструмент}} принимает только файлы в формате {formats}.",
         "noUsableFactor": "Это изображение уже слишком большое, чтобы увеличивать его этим способом.",
         "joinClips": "Клипы · склеиваются по порядку, перетащите, чтобы изменить порядок",
         "joinCrossfadeCap": "До {cap} с: половина самого короткого клипа ({shortest} с)",

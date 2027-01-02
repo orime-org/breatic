@@ -282,7 +282,7 @@ function buildReadingRun(
   // edge away and leave a node running a task with nothing tying it to what
   // that task is about.
   let wired = false;
-  const edge = { id: `${source.id}->${node.id}`, source: source.id, target: node.id };
+  const edge = { id: `${source.id}->${node.id}`, source: source.id, target: node.id, toolId: reading };
   // The node and its edge are one add for the size cap, judged before the
   // paid request: a Space without room for them gets no run and no charge.
   const placed = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {

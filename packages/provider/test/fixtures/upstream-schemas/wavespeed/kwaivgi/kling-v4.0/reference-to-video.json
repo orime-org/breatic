@@ -14,22 +14,6 @@
         "default": "auto"
       }
     ],
-    "audios": [
-      {
-        "type": "array",
-        "maxItems": 3,
-        "items": {
-          "fields": {
-            "": [
-              {
-                "type": "string"
-              }
-            ]
-          },
-          "required": []
-        }
-      }
-    ],
     "duration": [
       {
         "type": "integer",
@@ -76,7 +60,34 @@
         "default": "sdr"
       }
     ],
-    "images": [
+    "keep_original_sound": [
+      {
+        "type": "boolean",
+        "default": false
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ],
+    "reference_audios": [
+      {
+        "type": "array",
+        "maxItems": 3,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
+      }
+    ],
+    "reference_images": [
       {
         "type": "array",
         "maxItems": 10,
@@ -92,29 +103,7 @@
         }
       }
     ],
-    "keep_original_sound": [
-      {
-        "type": "boolean",
-        "default": false
-      }
-    ],
-    "prompt": [
-      {
-        "type": "string"
-      }
-    ],
-    "resolution": [
-      {
-        "type": "string",
-        "enum": [
-          "720p",
-          "1080p",
-          "4k"
-        ],
-        "default": "720p"
-      }
-    ],
-    "videos": [
+    "reference_videos": [
       {
         "type": "array",
         "maxItems": 5,
@@ -128,6 +117,17 @@
           },
           "required": []
         }
+      }
+    ],
+    "resolution": [
+      {
+        "type": "string",
+        "enum": [
+          "720p",
+          "1080p",
+          "4k"
+        ],
+        "default": "720p"
       }
     ]
   },

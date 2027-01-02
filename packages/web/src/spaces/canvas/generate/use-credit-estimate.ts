@@ -3,12 +3,14 @@
 
 import * as React from 'react';
 
-import { inputRefusalText, type InputRefusalShape, type ModelEntry, type RunRoute } from '@breatic/shared';
+import { inputRefusalText, mediaRefusals, type InputRefusalShape, type MediaFacts, type MediaRefusal, type ModelEntry, type RefusalShown, type RunRoute } from '@breatic/shared';
 import type { CreditEstimate, EstimateInput } from '@breatic/shared/pricing';
 
 import { ownKeyCredit, useKeyPlan } from '@web/features/byok/byok-query';
+import { asContentView, type NodeView } from '@web/data/yjs/node-view';
 import { useTranslation } from '@web/i18n/use-translation';
 import { creditEstimateText } from '@web/spaces/canvas/generate/credit-estimate-text';
+import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
 
 /** The route a run takes when the user names none: the cheapest upstream after its fee, equal prices by weight (inner#2160). */
 const DEFAULT_ROUTE: RunRoute = { mode: 'default' };
@@ -91,6 +93,50 @@ export function useRunAnswer(
   return answer;
 }
 
+/** No node's file is known: an entry with no canvas beside it, whose files the server alone judges. */
+const NO_NODES: readonly { data: NodeView }[] = [];
+
+/**
+ * What the canvas knows of the files its nodes show, for the limits a model sets on them (inner#2134).
+ * @param nodes - The canvas's nodes.
+ * @returns The facts by address.
+ */
+function factsOf(nodes: readonly { data: NodeView }[]): Record<string, MediaFacts> {
+  return Object.fromEntries(nodes.flatMap((node) => {
+    const view: { content?: string; width?: number; height?: number; duration?: number; sizeBytes?: number; mimeType?: string } | undefined = asContentView(node.data);
+    return !view?.content
+      ? []
+      : [[view.content, { width: view.width, height: view.height, bytes: view.sizeBytes, mimeType: view.mimeType, duration: view.duration }]];
+  }));
+}
+
+/** What an entry shows a run's files under, and speaks of as what runs it. */
+export interface ShownFiles {
+  /** The rows of its rail. */
+  readonly references?: readonly Pick<ReferenceRailItem, 'mediaUrl' | 'sourceNodeName'>[];
+  /** The slots it draws, each with its label. */
+  readonly slots?: readonly { param: string; labelKey: string }[];
+  /** The tool, or the way picked in it, where the entry shows no model. */
+  readonly by?: RefusalShown['by'];
+}
+
+/** An entry that shows no file by a name of its own. */
+const NOTHING_SHOWN: ShownFiles = {};
+
+/**
+ * What the user knows a file of the run as: the label of the slot it fills, or the name of its row in the rail.
+ * @param file - The file refused.
+ * @param shown - What the entry shows.
+ * @param t - The translator.
+ * @returns The name, or undefined when the entry shows none for it.
+ */
+function shownName(file: MediaRefusal, shown: ShownFiles, t: (key: string) => string): string | undefined {
+  const { field, item } = file.media;
+  const slot = shown.slots?.find((one) => one.param === field);
+  if (slot !== undefined) return `${t(slot.labelKey)}${item === undefined ? '' : ` ${String(item)}`}`;
+  return shown.references?.find((row) => row.mediaUrl === file.url)?.sourceNodeName;
+}
+
 /** What a generation entry shows and says about one run as set up. */
 export interface RunCheck {
   /** What prints beside the star, or the short name of the payer's key; undefined until the estimate resolves. */
@@ -114,6 +160,9 @@ export interface RunCheck {
  * @param creditMultiplier - Credits per US cent, off the catalog.
  * @param projectId - The project the entry is in, whose key plan decides whose key runs it; empty or undefined reads
  *   none and prices on the default route.
+ * @param nodes - The canvas's nodes, whose files are held to the model's limits before the press sends them; one not
+ *   on a node is held to them by the server.
+ * @param shown - What the entry shows the run's files under and speaks of as what runs it, which a refusal names them by.
  * @returns The estimate's text, the refusal sentence and a ref to the latest one.
  */
 export function useRunCheck(
@@ -121,6 +170,8 @@ export function useRunCheck(
   input: EstimateInput,
   creditMultiplier: number,
   projectId?: string,
+  nodes: readonly { data: NodeView }[] = NO_NODES,
+  shown: ShownFiles = NOTHING_SHOWN,
 ): RunCheck {
   // Read so both sentences follow an in-session language switch.
   const t = useTranslation();
@@ -136,8 +187,12 @@ export function useRunCheck(
     () => (upstream === undefined ? DEFAULT_ROUTE : { mode: 'upstream', upstream }),
     [upstream],
   );
-  const { estimate, refusal } = useRunAnswer(asked, input, creditMultiplier, route);
-  const refusalText = refusal === undefined || model === undefined ? undefined : inputRefusalText(refusal, model.display_name);
+  const { estimate, refusal: refused } = useRunAnswer(asked, input, creditMultiplier, route);
+  const facts = React.useMemo(() => factsOf(nodes), [nodes]);
+  const file = refused || model === undefined ? undefined : mediaRefusals(model.params, input.params, facts)[0];
+  const refusal = refused ?? file;
+  const named = file === undefined ? undefined : shownName(file, shown, t);
+  const refusalText = refusal === undefined || model === undefined ? undefined : inputRefusalText(refusal, model.display_name, { file: named || undefined, by: shown.by });
   const latestRefusal = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     latestRefusal.current = refusalText;

@@ -14,6 +14,7 @@ import type { LegacyRows, MediaInput } from "@breatic/provider/media";
 const h = vi.hoisted(() => ({
   runMedia: vi.fn(),
   rewrittenPrompt: vi.fn(),
+  preparedFiles: vi.fn(),
   createMediaRunner: vi.fn(),
   getByIdInternal: vi.fn(),
   listSteps: vi.fn(),
@@ -48,6 +49,7 @@ vi.mock("@breatic/domain", () => ({
 vi.mock("@breatic/shared", async (importOriginal) => ({ ...(await importOriginal<typeof sharedModule>()) }));
 vi.mock("@breatic/provider/media", async (importOriginal) => ({ ...(await importOriginal<object>()), createMediaRunner: h.createMediaRunner }));
 vi.mock("@worker/handlers/media-run.js", () => ({ runMedia: h.runMedia }));
+vi.mock("@worker/handlers/prepare-files.js", () => ({ preparedFiles: h.preparedFiles }));
 vi.mock("@worker/handlers/prompt-rewrite.js", () => ({ rewrittenPrompt: h.rewrittenPrompt, REWRITTEN_MODELS: new Set(["nano-banana-2"]) }));
 // The validator behaves like the real one: it drops every key the model does not declare.
 vi.mock("@worker/handlers/model-params.js", () => ({
@@ -117,6 +119,7 @@ async function handed(task: ModelTask, legacy: LegacyRows = {}): Promise<{ run: 
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.preparedFiles.mockImplementation(async (params: unknown) => params);
   h.runMedia.mockResolvedValue({ outputs: [], costs: [], servedBy: "wavespeed" });
   h.resolveOwnerStudioId.mockResolvedValue("studio-1");
   h.rewrittenPrompt.mockResolvedValue({ prompt: '{"subject":"rewritten"}' });
@@ -147,12 +150,14 @@ describe("runModelTask", () => {
   });
 
   it("reads a source's hash, length and size off its asset, and nothing for a url that is not ours", async () => {
-    h.findLiveByStorageKey.mockResolvedValueOnce({ contentHash: "sha-1", durationSeconds: 7.5, width: 1280, height: 720 }).mockResolvedValueOnce(null);
+    h.findLiveByStorageKey.mockImplementation(async (key: string) => (key === "k/a.mp3" ? { contentHash: "sha-1", durationSeconds: 7.5, width: 1280, height: 720 } : null));
     await runModelTask(TASK);
     const deps = h.runMedia.mock.calls[0]![1] as MediaRunDeps;
 
     expect(await deps.sourceOf("https://assets/k/a.mp3")).toEqual({ sha256: "sha-1", durationSeconds: 7.5, width: 1280, height: 720 });
     expect(h.findLiveByStorageKey).toHaveBeenCalledWith("k/a.mp3");
+    expect(await deps.sourceOf("https://assets/k/a.mp3.agent-v1-4096-q90.jpg")).toMatchObject({ sha256: "sha-1" });
+    expect(await deps.sourceOf("https://assets/k/a.mp3.model-v1-192k.mp3")).toMatchObject({ sha256: "sha-1", durationSeconds: 7.5 });
     expect(await deps.sourceOf("https://assets/k/gone.mp3")).toBeNull();
     expect(await deps.sourceOf("https://elsewhere/a.png")).toBeNull();
   });
@@ -219,6 +224,29 @@ describe("Nano Banana 2's rewrite", () => {
   it("leaves every other model's prompt as written", async () => {
     await handed(TASK);
     expect(h.rewrittenPrompt).not.toHaveBeenCalled();
+  });
+});
+
+describe("the pictures a model does not take as they are (inner#2134)", () => {
+  it("are replaced before the run goes out, their messages waking the task's job", async () => {
+    h.preparedFiles.mockResolvedValue({ image: "https://cdn/x.jpg", duration: 5 });
+    const { input } = await handed({ ...TASK, sync: { job: { id: "job-9" } as never, token: "t" } });
+
+    expect(input.params).toEqual({ image: "https://cdn/x.jpg", duration: 5 });
+    expect(h.preparedFiles).toHaveBeenCalledWith({ image: "https://cdn/x.png", duration: 5 }, MODELS["kling-o3-pro"]!.params, {
+      taskId: "task-1", deadlineAt: TASK.deadlineAt, waiter: { queue: "tasks", jobId: "job-9" },
+    });
+  });
+
+  it("are waited for before the prompt rewrite, which is paid for", async () => {
+    h.preparedFiles.mockRejectedValue(new Error("still running"));
+    await expect(handed({ ...TASK, modality: "image", model: "nano-banana-2" })).rejects.toThrow("still running");
+    expect(h.rewrittenPrompt).not.toHaveBeenCalled();
+  });
+
+  it("are left alone for a run from before provider that an upstream already took", async () => {
+    await handed(TASK, { providerTaskId: "pred-1", steps: [] });
+    expect(h.preparedFiles).not.toHaveBeenCalled();
   });
 });
 

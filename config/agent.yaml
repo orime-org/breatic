@@ -17,10 +17,12 @@ chat_models:
     name: MiniMax M4
   - id: anthropic/claude-sonnet-5.6
     name: Claude Sonnet 5.6
-  - id: anthropic/claude-opus-5.6
-    name: Claude Opus 5.6
+  - id: google/gemini-4-neon
+    name: Gemini 4 Neon
   - id: openai/gpt-6.3-astra
     name: GPT 6.3 Astra
+  - id: anthropic/claude-opus-5.6
+    name: Claude Opus 5.6
 
 # The model for a conversation and a user with no pick yet. Must be one of
 # chat_models.
@@ -153,7 +155,8 @@ consolidation_max_operations: 50
 max_output_tokens: 128000
 
 # How many times one turn goes on by itself after a call was cut at the line
-# above. Past it the user is told the reply is unfinished.
+# above, or at the upstream's own limit for one request (Gemini 4 straight to
+# Google: 65,536). Past it the user is told the reply is unfinished.
 length_continuations_per_turn: 3
 
 # How long the words of one turn's question may be, in characters.

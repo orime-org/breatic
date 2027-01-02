@@ -375,6 +375,29 @@ describe("a direct price that changes on a stated date (critical path)", () => {
     expect(result.providerMetadata?.breatic?.upstream).toBe(first);
   });
 
+  // Google's caching page: from 2027-01-12 a cache write on a Gemini 4 model costs 1.25 times the input price, on by
+  // default. Its answers state no written count, so input the cache did not hold is priced as written.
+  it.each([
+    ["before cache writes are charged", "2027-01-11T23:59:59.999Z", 3],
+    ["once cache writes are charged", "2027-01-12T00:00:00Z", 3.75],
+  ])("books a Gemini 4 Neon call straight to Google %s at the shipped price", (_name, at, miss) => {
+    const config = llmConfig(fakes);
+    config.llm!.prices!["google/gemini-4-neon"] = SHIPPED.prices["google/gemini-4-neon"]!;
+    const provider = createProvider({ config, keyOf: () => "k", llmMaxRetries: 0, cleanText: (t) => t });
+    const cost = provider.llm.costOf({
+      model: "google/gemini-4-neon",
+      usage: {
+        inputTokens: 300_000,
+        inputTokenDetails: { noCacheTokens: 100_000, cacheReadTokens: 200_000, cacheWriteTokens: undefined },
+        outputTokens: 1_000,
+        outputTokenDetails: { textTokens: 400, reasoningTokens: 600 },
+        totalTokens: 301_000,
+      },
+      providerMetadata: { breatic: { upstream: "google", cacheTtl: "1h", sentAt: Date.parse(at) } },
+    });
+    expect((cost as { usd: number }).usd).toBeCloseTo((100_000 * miss + 200_000 * 0.15 + 1_000 * 15) / 1_000_000, 12);
+  });
+
   it.each(["2026-12-31T12:00:00Z", "2027-01-01T12:00:00Z"])("ranks a cheapest Gemini 3.8 Flash call planned at %s with the shipped prices google first", async (at) => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.parse(at) });
     const shipped = yaml<NonNullable<ReturnType<typeof llmConfig>["llm"]>>("provider/llm.yaml");

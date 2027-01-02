@@ -40,7 +40,18 @@
         "default": 5
       }
     ],
-    "images": [
+    "keep_original_sound": [
+      {
+        "type": "boolean",
+        "default": false
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ],
+    "reference_images": [
       {
         "type": "array",
         "maxItems": 10,
@@ -56,18 +67,7 @@
         }
       }
     ],
-    "keep_original_sound": [
-      {
-        "type": "boolean",
-        "default": false
-      }
-    ],
-    "prompt": [
-      {
-        "type": "string"
-      }
-    ],
-    "videos": [
+    "reference_videos": [
       {
         "type": "array",
         "maxItems": 5,

@@ -8,6 +8,8 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
+import { isRemade, limitsOf } from "@breatic/shared";
+
 import { fullModelEntry, getFullModelConfig, MODALITIES, type FullModelEntry } from "@domain/model-catalog/model-catalog.js";
 import { LIST_GENERATION_MODELS } from "@domain/agent/tools/tool-names.js";
 
@@ -31,11 +33,14 @@ const inputSchema = z.object({
 function render(entry: FullModelEntry): string {
   const { usage } = entry;
   const inputs = Object.entries(usage.inputs);
+  const params = entry.params ?? {};
+  const remade = Object.keys(params).filter((name) => isRemade(limitsOf(params[name]!, params)));
   return [
     `## ${entry.display_name ?? entry.name} (${entry.name})`,
     `Strengths: ${usage.strengths}`,
     `Limits: ${usage.limits}`,
     ...(inputs.length === 0 ? [] : ["Inputs:", ...inputs.map(([slot, meaning]) => `  ${slot}: ${meaning}`)]),
+    ...(remade.length === 0 ? [] : [`Made into a JPEG or an MP3 the model takes before it is sent, when in another format or too large: ${remade.join(", ")}`]),
     `Prompt: ${usage.prompt}`,
   ].join("\n");
 }

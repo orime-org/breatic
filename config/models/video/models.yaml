@@ -54,6 +54,19 @@
 #                          The video panel draws duration as buttons, and as a
 #                          slider when the model offers more than eight evenly
 #                          spaced lengths.
+#   param.containers, max_bytes, min_side, max_side, min_pixels, max_pixels, max_ratio, sizes
+#                        — what each file of a media param may be: its format by
+#                          extension, its size, each side and the pixels in all
+#                          of its frame, how many times the long side may be the
+#                          short one, and the only frames a video may have. Only
+#                          what the vendor's documentation states, or every
+#                          upstream's where the vendor says nothing, with the
+#                          pages in `limits_source`. A video outside one is
+#                          refused before the run; a picture over containers,
+#                          max_bytes, max_side or max_pixels is sent as a JPEG
+#                          within them, and an audio over containers or max_bytes
+#                          as an MP3, so write the strictest of the vendor's and
+#                          the upstreams' there.
 #   param.default        — what the param holds when the user sets nothing.
 #   param.absent_value   — the value that stands for "let the upstream decide"
 #                          (`auto`); whether holding it sends nothing is set
@@ -525,6 +538,9 @@ models:
         type: "list"
         max_items: 3
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://platform.minimax.io/docs/api-reference/video-generation-v2-create.md"]
         optional: true
         fill: "pool"
         mention: "<Audio {n}>"
@@ -535,6 +551,11 @@ models:
         # The upstream takes 9 images; 3 of them are kept for the style slot.
         max_items: 6
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 256
+        max_side: 5760
+        max_ratio: 2.5
+        limits_source: ["https://platform.minimax.io/docs/api-reference/video-generation-v2-create.md"]
         optional: true
         fill: "pool"
         mention: "<Picture {n}>"
@@ -554,6 +575,12 @@ models:
         type: "list"
         max_items: 3
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 50000000
+        min_side: 256
+        max_side: 5760
+        max_ratio: 2.5
+        limits_source: ["https://platform.minimax.io/docs/api-reference/video-generation-v2-create.md"]
         optional: true
         fill: "pool"
         mention: "<Video {n}>"
@@ -633,6 +660,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         optional: true
         fill: "pool"
         mention: "Audio {n}"
@@ -643,6 +673,13 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
+        max_bytes: 20000000
+        min_side: 240
+        max_side: 8000
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         optional: true
         fill: "pool"
         mention: "Image {n}"
@@ -662,6 +699,12 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 100000000
+        min_side: 240
+        max_side: 4096
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         optional: true
         fill: "pool"
         mention: "Video {n}"
@@ -741,6 +784,9 @@ models:
         type: "list"
         max_items: 10
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference.md"]
         optional: true
         fill: "pool"
         mention: "Audio {n}"
@@ -750,6 +796,11 @@ models:
         type: "list"
         max_items: 50
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 240
+        max_side: 8000
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference.md"]
         optional: true
         fill: "pool"
         mention: "Image {n}"
@@ -759,6 +810,12 @@ models:
         type: "list"
         max_items: 10
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 240
+        max_side: 4096
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference.md"]
         optional: true
         fill: "pool"
         mention: "Video {n}"
@@ -849,6 +906,8 @@ models:
         type: "list"
         max_items: 5
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        limits_source: ["https://dev.meta.ai/docs/muse-video.md"]
         optional: true
         fill: "pool"
         mention: "@Audio{n}"
@@ -867,6 +926,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        containers: ["mp4", "mov"]
+        sizes: [[1280, 720], [720, 1280], [960, 720], [720, 960], [720, 720], [1680, 720]]
+        limits_source: ["https://dev.meta.ai/docs/muse-video.md"]
         optional: true
         fill: "pool"
         mention: "@Video{n}"
@@ -938,6 +1000,10 @@ models:
         type: "list"
         max_items: 30
         accepts: "image"
+        max_bytes: 10000000
+        max_side: 4096
+        max_ratio: 4
+        limits_source: ["https://docs.platform.pixverse.ai/upload-image-13016631e0.md", "https://docs.toapis.com/docs/en/api-reference/videos/pixverse-v7/generation.md"]
         optional: true
         fill: "pool"
         mention: "@image{n}"
@@ -947,6 +1013,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        max_bytes: 50000000
+        max_ratio: 4
+        limits_source: ["https://docs.platform.pixverse.ai/upload-media-video-and-audio-43051206e0.md", "https://docs.toapis.com/docs/en/api-reference/videos/pixverse-v7/generation.md"]
         optional: true
         fill: "pool"
         mention: "@video{n}"
@@ -956,6 +1025,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "audio"
+        containers: ["mp3", "wav", "m4a"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.platform.pixverse.ai/upload-media-video-and-audio-43051206e0.md", "https://docs.toapis.com/docs/en/api-reference/videos/pixverse-v7/generation.md"]
         optional: true
         fill: "pool"
         mention: "@audio{n}"
@@ -998,6 +1070,9 @@ models:
         # The upstream takes 9 images; 3 of them are kept for the style slot.
         max_items: 6
         accepts: "image"
+        max_bytes: 20000000
+        min_side: 400
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/happyhorse-reference-to-video-api-reference.md"]
         fill: "pool"
         mention: "[Image {n}]"
       style_images:
@@ -1079,6 +1154,8 @@ models:
         type: "list"
         max_items: 3
         accepts: "audio"
+        containers: ["mp3", "wav"]
+        limits_source: ["https://kling.ai/document-api/api/video/4-0/voice-customization.md"]
         optional: true
         fill: "pool"
         mention: "@Audio{n}"
@@ -1089,6 +1166,11 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_side: 300
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-0/video-omni.md"]
         optional: true
         fill: "pool"
         mention: "@Image{n}"
@@ -1108,6 +1190,13 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 300000000
+        min_side: 700
+        max_side: 4553
+        max_pixels: 8294400
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-0/video-omni.md"]
         optional: true
         fill: "pool"
         mention: "@Video{n}"
@@ -1181,6 +1270,11 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_side: 300
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-0-flash/video-omni.md"]
         optional: true
         fill: "pool"
         mention: "@Image{n}"
@@ -1200,6 +1294,13 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 300000000
+        min_side: 700
+        max_side: 4553
+        max_pixels: 8294400
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-0-flash/video-omni.md"]
         optional: true
         fill: "pool"
         mention: "@Video{n}"
@@ -1272,6 +1373,8 @@ models:
         type: "list"
         max_items: 10
         accepts: "audio"
+        containers: ["mp3", "wav"]
+        limits_source: ["https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation", "https://platform.sand.ai/docs/api-reference/"]
         optional: true
         fill: "pool"
         mention: "Audio {n}"
@@ -1301,6 +1404,8 @@ models:
         type: "list"
         max_items: 10
         accepts: "video"
+        containers: ["mp4", "mov"]
+        limits_source: ["https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation", "https://platform.sand.ai/docs/api-reference/"]
         optional: true
         fill: "pool"
         mention: "Video {n}"
@@ -1380,6 +1485,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation", "https://platform.sand.ai/docs/api-reference/"]
         optional: true
         fill: "pool"
         mention: "Audio {n}"
@@ -1390,6 +1498,11 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 16
+        max_side: 10000
+        max_pixels: 16000000
+        limits_source: ["https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation", "https://platform.sand.ai/docs/api-reference/"]
         optional: true
         fill: "pool"
         mention: "Image {n}"
@@ -1409,6 +1522,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        limits_source: ["https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation", "https://platform.sand.ai/docs/api-reference/"]
         optional: true
         fill: "pool"
         mention: "Video {n}"
@@ -1481,6 +1597,9 @@ models:
         type: "list"
         max_items: 10
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1492,6 +1611,11 @@ models:
         # The upstream takes 30 images; 3 of them are kept for the style slot.
         max_items: 27
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1513,6 +1637,14 @@ models:
         type: "list"
         max_items: 10
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 300
+        max_side: 6000
+        min_pixels: 407696
+        max_pixels: 8847360
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1606,6 +1738,9 @@ models:
         type: "list"
         max_items: 10
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1617,6 +1752,11 @@ models:
         # The upstream takes 30 images; 3 of them are kept for the style slot.
         max_items: 27
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1638,6 +1778,14 @@ models:
         type: "list"
         max_items: 10
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 300
+        max_side: 6000
+        min_pixels: 407696
+        max_pixels: 8847360
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1718,6 +1866,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1729,6 +1880,11 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1750,6 +1906,14 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 300
+        max_side: 6000
+        min_pixels: 407696
+        max_pixels: 8847360
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1830,6 +1994,9 @@ models:
         type: "list"
         max_items: 5
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1841,6 +2008,11 @@ models:
         # The upstream takes 10 images; 3 of them are kept for the style slot.
         max_items: 7
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1862,6 +2034,14 @@ models:
         type: "list"
         max_items: 5
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 300
+        max_side: 6000
+        min_pixels: 407696
+        max_pixels: 8847360
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1943,6 +2123,9 @@ models:
         type: "list"
         max_items: 3
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1954,6 +2137,11 @@ models:
         # The upstream takes 9 images; 3 of them are kept for the style slot.
         max_items: 6
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -1975,6 +2163,14 @@ models:
         type: "list"
         max_items: 3
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 300
+        max_side: 6000
+        min_pixels: 407696
+        max_pixels: 8295044
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         optional: true
         modes: ["ref"]
         fill: "pool"
@@ -2499,11 +2695,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 256
+        max_side: 5760
+        max_ratio: 2.5
+        limits_source: ["https://platform.minimax.io/docs/api-reference/video-generation-v2-create.md"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 256
+        max_side: 5760
+        max_ratio: 2.5
+        limits_source: ["https://platform.minimax.io/docs/api-reference/video-generation-v2-create.md"]
         modes: ["first_last"]
         fill: "canvas"
       resolution:
@@ -2576,11 +2782,25 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
+        max_bytes: 20000000
+        min_side: 240
+        max_side: 8000
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
+        max_bytes: 20000000
+        min_side: 240
+        max_side: 8000
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         modes: ["first_last"]
         fill: "canvas"
       resolution:
@@ -2653,11 +2873,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 240
+        max_side: 8000
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference.md"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 240
+        max_side: 8000
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference.md"]
         modes: ["first_last"]
         fill: "canvas"
       prime:
@@ -2741,11 +2971,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         modes: ["first_last"]
         fill: "canvas"
       resolution:
@@ -2826,11 +3066,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         modes: ["first_last"]
         fill: "canvas"
       resolution:
@@ -2897,11 +3147,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         modes: ["first_last"]
         fill: "canvas"
       resolution:
@@ -2968,11 +3228,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         modes: ["first_last"]
         fill: "canvas"
       resolution:
@@ -3031,11 +3301,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_side: 300
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-5-preview/image-to-video.md"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_side: 300
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-5-preview/image-to-video.md"]
         modes: ["first_last"]
         fill: "canvas"
       draft:
@@ -3108,6 +3388,10 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 10000000
+        max_side: 4096
+        max_ratio: 4
+        limits_source: ["https://docs.platform.pixverse.ai/upload-image-13016631e0.md", "https://docs.toapis.com/docs/en/api-reference/videos/pixverse-v7/generation.md"]
         fill: "canvas"
       shots:
         description: "Shots, each with its own prompt, written into the prompt in order"
@@ -3172,11 +3456,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_side: 300
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-0/image-to-video.md"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_side: 300
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-0/image-to-video.md"]
         modes: ["first_last"]
         fill: "canvas"
       shots:
@@ -3235,6 +3529,11 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 30000000
+        min_side: 300
+        max_ratio: 2.5
+        limits_source: ["https://kling.ai/document-api/api/video/4-0-flash/image-to-video.md"]
         fill: "canvas"
       shots:
         description: "Shots, each with its own prompt, written into the prompt in order"
@@ -3376,11 +3675,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 16
+        max_side: 10000
+        max_pixels: 16000000
+        limits_source: ["https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation", "https://platform.sand.ai/docs/api-reference/"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 16
+        max_side: 10000
+        max_pixels: 16000000
+        limits_source: ["https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation", "https://platform.sand.ai/docs/api-reference/"]
         modes: ["first_last"]
         fill: "canvas"
       relaxed_moderation:
@@ -3460,11 +3769,21 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         fill: "canvas"
       end_image:
         description: "Last frame image"
         default: null
         accepts: "image"
+        max_bytes: 30000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/create-video-generation-task-api"]
         modes: ["first_last"]
         fill: "canvas"
       shots:
@@ -3612,11 +3931,18 @@ models:
         description: "Source image"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 4700000
+        min_pixels: 230400
+        limits_source: ["https://docs.volcengine.com/docs/jimeng-ai/action-imitation-20-interface-documentation?lang=zh"]
         fill: "canvas"
       video:
         description: "Source video"
         default: null
         accepts: "video"
+        min_pixels: 40000
+        max_pixels: 2949120
+        limits_source: ["https://docs.volcengine.com/docs/jimeng-ai/action-imitation-20-interface-documentation?lang=zh"]
         fill: "canvas"
 
   - name: "flux-3-start-end-to-video"
@@ -3837,6 +4163,9 @@ models:
         default: null
         type: "list"
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         max_items: 5
         max_total_duration: 15
         optional: true
@@ -3846,6 +4175,13 @@ models:
         default: null
         type: "list"
         accepts: "image"
+        # The maker takes a PNG only with no transparent part, which nothing records: every PNG goes as a JPEG.
+        containers: ["jpg", "webp"]
+        max_bytes: 20000000
+        min_side: 240
+        max_side: 8000
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         max_items: 10
         optional: true
         fill: "tool"
@@ -3853,6 +4189,12 @@ models:
         description: "Source video"
         default: null
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 100000000
+        min_side: 240
+        max_side: 4096
+        max_ratio: 8
+        limits_source: ["https://www.alibabacloud.com/help/en/model-studio/wan3-video-generation-api-reference.md"]
         fill: "tool"
       duration:
         description: "Output length in seconds"
@@ -3938,11 +4280,17 @@ models:
         description: "Source audio"
         default: null
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        limits_source: ["https://wavespeed.ai/docs/docs-api/bytedance/bytedance-avatar-omni-human-1.5"]
         fill: "canvas"
       image:
         description: "Source image"
         default: null
         accepts: "image"
+        containers: ["jpg", "png"]
+        max_bytes: 5000000
+        max_side: 4096
+        limits_source: ["https://docs.byteplus.com/en/docs/byteplus-vision/omnihuman1_5overview"]
         fill: "canvas"
 
   - name: "seedance-2.5-talking-avatar"
@@ -4057,11 +4405,15 @@ models:
         description: "Source audio"
         default: null
         accepts: "audio"
+        containers: ["mp3", "wav", "m4a"]
+        limits_source: ["https://sync.so/docs/compatibility-and-tips/media-formats-support.md"]
         fill: "canvas"
       video:
         description: "Source video"
         default: null
         accepts: "video"
+        max_pixels: 8847360
+        limits_source: ["https://sync.so/docs/compatibility-and-tips/media-formats-support.md"]
         fill: "canvas"
 
   - name: "infinitetalk-video-to-video"
@@ -4174,6 +4526,8 @@ models:
         description: "Source audio"
         default: null
         accepts: "audio"
+        containers: ["mp3", "wav", "m4a"]
+        limits_source: ["https://sync.so/docs/compatibility-and-tips/media-formats-support.md"]
         fill: "canvas"
       emotion:
         description: "Emotion of the delivery"
@@ -4191,6 +4545,8 @@ models:
         description: "Source video"
         default: null
         accepts: "video"
+        max_pixels: 8847360
+        limits_source: ["https://sync.so/docs/compatibility-and-tips/media-formats-support.md"]
         fill: "canvas"
 
   - name: "ltx-2.3-lipsync"
@@ -4365,10 +4721,11 @@ models:
         description: "Source video"
         default: null
         accepts: "video"
-        max_total_duration: 60
-        max_bytes: 52428800
-        max_frame: [2560, 1440]
         containers: ["mp4"]
+        max_bytes: 52428800
+        max_pixels: 3686400
+        limits_source: ["https://docs.bfl.ml/api-reference/models/upscale-a-video-with-flux-3-v2.md"]
+        max_total_duration: 60
         fill: "tool"
 
   - name: "p-video-replace"
@@ -4467,6 +4824,14 @@ models:
         description: "Source video"
         default: null
         accepts: "video"
+        containers: ["mp4", "mov"]
+        max_bytes: 200000000
+        min_side: 300
+        max_side: 6000
+        min_pixels: 172800
+        max_pixels: 2086876
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/seed-audio-1-5"]
         fill: "tool"
         max_total_duration: 360
       language:

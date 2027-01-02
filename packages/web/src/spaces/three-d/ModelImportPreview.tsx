@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { Box3, DirectionalLight, GridHelper, HemisphereLight, PerspectiveCamera, Scene, SkinnedMesh, Vector3, WebGLRenderer } from 'three';
+import { DirectionalLight, GridHelper, HemisphereLight, PerspectiveCamera, Scene, SkinnedMesh, Vector3, WebGLRenderer } from 'three';
 import type { Group } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { useTranslation } from '@web/i18n/use-translation';
+import { modelBox } from '@web/spaces/three-d/viewport/model-resources';
 import { applySceneGridTheme } from '@web/spaces/three-d/viewport/scene-grid-theme';
 
 /**
@@ -39,7 +40,7 @@ export const ModelImportPreview = React.memo(function ModelImportPreview({ root 
     const camera = new PerspectiveCamera(45, 1, 0.01, 2000);
     const orbit = new OrbitControls(camera, renderer.domElement);
     const instance = clone(root);
-    const bounds = new Box3().setFromObject(instance);
+    const bounds = modelBox(instance);
     const center = bounds.getCenter(new Vector3());
     const size = bounds.getSize(new Vector3());
     const diameter = Math.max(size.length(), 0.01);

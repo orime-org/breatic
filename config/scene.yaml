@@ -34,6 +34,11 @@ capture:
   # How long to wait for a closed canvas to sync before giving up without writing anything.
   canvas_sync_timeout_ms: 10000
 
+# Code a local Agent writes to make a model, run shut off in the desktop client's own page (inner#2488).
+model_script:
+  # How long a script may run before it is stopped, in milliseconds.
+  timeout_ms: 60000
+
 # Director console in the 3D Space, served with the capture parameters by GET /projects/:id/three-d/config.
 director:
   # Shortest gap between two redraws of a director monitor, in milliseconds.

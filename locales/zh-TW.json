@@ -261,9 +261,6 @@
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
       "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-      "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
-      "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
-      "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
       "resultTooLarge": "這張圖片太大，不能再放大這麼多倍。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
@@ -326,16 +323,24 @@
       "not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
       "upstream_not_bound": "{model} 不透過 {upstream} 提供。",
       "input_limit": {
-        "characters_max": "{model} 的{field}最多 {max, number} 個字元。",
-        "characters_min": "{model} 的{field}至少要 {min, number} 個字元。",
-        "line_characters_max": "{model} 的{field}每行最多 {max, number} 個字元。",
-        "item_characters_max": "{model} 的{field}每條最多 {max, number} 個字元。",
-        "lines_max": "{model} 的{field}最多 {max, number} 行。",
-        "chinese_characters_max": "{model} 的{field}最多 {max, number} 個漢字。",
-        "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
-        "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
-        "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。",
+        "characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 個字元。",
+        "characters_min": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}至少要 {min, number} 個字元。",
+        "line_characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}每行最多 {max, number} 個字元。",
+        "item_characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}每條最多 {max, number} 個字元。",
+        "lines_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 行。",
+        "chinese_characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 個漢字。",
+        "bytes_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
+        "seconds_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}每次呼叫的{field}最長 {max, number} 秒。",
+        "seconds_min": "{by, select, way {這種方式} tool {這個工具} other {{model} }}每次呼叫的{field}至少要 {min, number} 秒。",
+        "media_format": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}只接受 {formats} 格式的檔案，這個是 {actual}。",
+        "media_bytes_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}最大接受 {max} 的檔案，這個是 {actual}。",
+        "media_side_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求寬和高都不超過 {max, number} 像素，這個是 {actual}。",
+        "media_side_min": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求寬和高都至少 {min, number} 像素，這個是 {actual}。",
+        "media_pixels_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求總像素（寬 × 高）不超過 {max, number}，這個是 {actual}。",
+        "media_pixels_min": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求總像素（寬 × 高）至少 {min, number}，這個是 {actual}。",
+        "media_ratio_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求長邊不超過短邊的 {max, number} 倍，這個是 {actual}。",
+        "media_sizes": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}只接受這些尺寸：{sizes}，這個是 {actual}。",
+        "unsupported": "{by, select, way {這種方式無法以目前的設定執行，請修改設定或選另一種方式。} tool {這個工具無法以目前的設定執行，請修改設定。} other {{model} 無法以目前的設定執行，請修改設定或選另一個模型。}}",
         "relaxed_moderation": "開啟寬鬆審核時，{model} 不支援目前的{field}設定。請修改它，或關閉寬鬆審核。"
       },
       "input_field": {
@@ -345,7 +350,9 @@
         "style": "風格",
         "video": "影片",
         "audio": "音訊",
-        "source_audio": "原錄音"
+        "source_audio": "原錄音",
+        "reference_image": "參考圖片",
+        "style_image": "風格圖片"
       }
     },
     "document": {
@@ -750,6 +757,11 @@
         "always": "你設為一律允許：{detail}",
         "deny": "你沒有允許：{detail}"
       },
+      "cost": {
+        "atLeast": "至少 {credits} 點數",
+        "atMost": "最多 {credits} 點數",
+        "leftOut": "約 {credits} 點數，另有 {count} 個未定價"
+      },
       "step": {
         "command": "執行了 {detail}",
         "write": "寫了 {detail}",
@@ -767,7 +779,10 @@
         "replied": "回覆了「{space}」裡的註解",
         "space": "建立了「{space}」",
         "undone": "復原了在「{space}」的上一步",
-        "uploaded": "上傳了 {detail}"
+        "uploaded": "上傳了 {detail}",
+        "imported": "在「{space}」匯入了「{detail}」",
+        "generatingModel": "開始在「{space}」裡生成 3D 模型",
+        "viewed": "看了「{space}」的畫面"
       },
       "ending": {
         "local_signed_out": "{name} 尚未登入。登入後傳送「繼續」，它會接著做。",
@@ -2140,9 +2155,6 @@
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
         "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-        "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
-        "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
-        "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
         "noUsableFactor": "這張圖片太大，用這種方式不能再放大。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",

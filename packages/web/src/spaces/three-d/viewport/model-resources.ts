@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { Box3, Group, InstancedMesh, MeshStandardMaterial, SkinnedMesh, Texture, Vector3 } from 'three';
-import type { BufferGeometry, Material, Skeleton, WebGLRenderer } from 'three';
+import type { BufferGeometry, Material, Object3D, Skeleton, WebGLRenderer } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { SCENE_LOOK_DEFAULT_PART, httpRequest, isSceneModelMediaType } from '@breatic/shared';
 import type { SceneImportLimits, SceneModelFile } from '@breatic/shared';
@@ -257,6 +257,19 @@ export interface MeasuredSceneModelLease {
 }
 
 /**
+ * The box around a model as it stands now, by its own corners: what three.js
+ * measures by default is the box around the turned boxes of its parts, which
+ * is larger.
+ * @param root - The model.
+ * @returns The box.
+ */
+export function modelBox(root: Object3D): Box3 {
+  // A skin is measured by where its bones are.
+  root.updateMatrixWorld(true);
+  return new Box3().setFromObject(root, true);
+}
+
+/**
  * Hold a model for placing it: measure the shared template's bounds so the object
  * can be put on the ground, and keep the template until the viewport holds it too.
  * @param cache - The viewport's own cache, so the viewport reuses what this loads.
@@ -268,7 +281,7 @@ export function acquireMeasured(cache: ModelResourceCache, source: SceneModelSou
   const lease = cache.acquire(source);
   return {
     bounds: lease.ready.then((instance) => {
-      const box = new Box3().setFromObject(instance);
+      const box = modelBox(instance);
       return { center: box.getCenter(new Vector3()).toArray(), min: box.min.toArray() };
     }),
     release: lease.release,

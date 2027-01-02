@@ -348,7 +348,7 @@ function forProgram(taken: TakenMessage): LocalRunMessage {
   return {
     id: taken.id,
     // Without prepared pictures it is one text; the program opens the files itself.
-    text: userTurnForModel({ ...taken.space, chips: taken.chips, message: taken.message }) as string,
+    text: userTurnForModel({ ...taken.space, runsOn: "local", chips: taken.chips, message: taken.message }) as string,
     files: taken.chips.flatMap(({ name, data_snapshot: { url } }) => (typeof url === "string" && url !== "" ? [{ name, url }] : [])),
   };
 }

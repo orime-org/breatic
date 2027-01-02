@@ -401,7 +401,7 @@ export {
   type DesktopProject,
   type DesktopProjectFolder,
   type LocalRunEvent,
-  type LocalRunStart,
+  type LocalRunStart, type LocalToolResult,
   type LocalToolKind,
 } from "@shared/desktop-bridge.js";
 
@@ -877,7 +877,7 @@ export {
 // How many beats in a row may go missing before the agent chat stream is
 // called dead. How often they arrive is `config/agent.yaml`'s, served to the
 // browser at `GET /chat/stream-config`.
-export { canvasesRead, documentsRead, SPACE_READ_DESCRIPTION, spacesForModel, summariesOf } from "@shared/agent/space-read.js";
+export { canvasesRead, documentsRead, spaceReadDescription, spacesForModel, summariesOf } from "@shared/agent/space-read.js";
 export type { SharedSpaceSummary } from "@shared/agent/space-read.js";
 export { SSE_HEARTBEAT_MISSES_ALLOWED } from "@shared/agent/heartbeat.js";
 export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/agent/extract-prompt.js";
@@ -1218,7 +1218,8 @@ export {
 export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
 export { readTemplateStyle, setTemplateStyle, storedParagraphWords, TEMPLATE_STYLE_ATTR, templateStyleEdited, templateStyleOf, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
-export { inputRefusalText, refusalFacts, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
+export { audioBitrates, isRemade, limitsOf, mediaLimitSchema, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaLimit, type MediaParam, type MediaRefusal } from "@shared/media-limits.js";
+export { inputRefusalText, refusalFacts, type InputLimitShape, type InputRefusalShape, type RefusalShown } from "@shared/input-refusal.js";
 export {
   STAND_IN_ON,
   dialogueSideOf,
@@ -1263,7 +1264,10 @@ export {
   agentPictureSpecSchema,
   type AgentPictureSpec,
   type AgentPictureRead,
+  copySourceKey,
 } from "@shared/upload/agent-picture.js";
+export { modelAudioKeyFor, modelAudioSpecSchema } from "@shared/upload/model-audio.js";
+export type { ModelAudioRead, ModelAudioSpec } from "@shared/upload/model-audio-types.js";
 
 // Sending bytes to the ingest Worker. Whoever holds them sends them: the
 // browser for a file a person picked, our own backend for what it produced
@@ -1418,6 +1422,7 @@ export {
   uploadableFormatList,
   hasCoverFrame,
   extensionOfMediaType,
+  MEDIA_EXTENSIONS,
 } from "@shared/upload/media-type.js";
 // A video tool's work object a model reads is keyed with its extension (inner#2048 §12.4).
 export { modelReadWorkKeyFor, isWorkKeyOf } from "@shared/upload/model-read-work-key.js";
@@ -1627,7 +1632,7 @@ export {
   type VideoPresentationUsageFact,
 } from "@shared/upload/video-presentation-ingest.js";
 export { SCENE_OBJECT_NAME_MAX, SCENE_POSE_KEY_PREFIX, SCENE_POSE_KEY_MAX_LENGTH, SCENE_POSE_MAX_KEYS, SCENE_POSE_HIPS_KEY, SceneVectorSchema, SceneRotationSchema, SceneScaleSchema, SceneModelSchema, ScenePoseSchema, SceneObjectValuesSchema, SceneObjectSchema, gatherScenePose, expandScenePose, isSceneModelMediaType, isSceneLookImageMediaType,
-  SCENE_LOOK_KEY_PREFIX, SCENE_LOOK_MAX_PARTS, SCENE_LOOK_DEFAULT_PART, SCENE_LOOK_FIELDS, SCENE_LOOK_PICTURE_COLOR, SCENE_LOOK_EMISSIVE_DEFAULT, SCENE_LOOK_REPEAT_MIN, SCENE_LOOK_REPEAT_MAX, SCENE_LOOK_OFFSET_MAX, SCENE_LOOK_ROTATION_MAX, SceneLookSchema, SceneLookMapSchema, isSceneLookPartKey, gatherSceneLook, expandSceneLook,
+  SCENE_LOOK_KEY_PREFIX, SCENE_LOOK_MAX_PARTS, SCENE_LOOK_DEFAULT_PART, SCENE_LOOK_FIELDS, SCENE_LOOK_PICTURE_COLOR, SCENE_LOOK_EMISSIVE_DEFAULT, SCENE_LOOK_REPEAT_MIN, SCENE_LOOK_REPEAT_MAX, SCENE_LOOK_OFFSET_MAX, SCENE_LOOK_ROTATION_MAX, SceneLookSchema, SceneLookPartSchema, SceneLookMapSchema, isSceneLookPartKey, gatherSceneLook, expandSceneLook,
   SCENE_LIGHT_TYPES, VIEWFINDER_RATIOS, DEFAULT_VIEWFINDER_RATIO, SCENE_FREE_RATIO_MIN, SCENE_FREE_RATIO_MAX, SCENE_FOCAL_LENGTH_MIN, SCENE_FOCAL_LENGTH_MAX, SCENE_FOCAL_LENGTH_DEFAULT,
   SCENE_SPOT_ANGLE_MIN, SCENE_SPOT_ANGLE_MAX, SCENE_SPOT_ANGLE_DEFAULT, SCENE_LIGHT_INTENSITY, SCENE_LIGHT_COLOR_DEFAULT, SCENE_AMBIENT_COLOR_DEFAULT, SCENE_AMBIENT_INTENSITY_DEFAULT, SCENE_AMBIENT_INTENSITY_MAX,
   SceneColorSchema, SCENE_CAMERA_KEYS, SCENE_LIGHT_KEYS, isSceneCamera, isSceneLight, compareDirectorRecords, nextDirectorNumber, isSceneModelFile,

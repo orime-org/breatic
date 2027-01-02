@@ -58,8 +58,12 @@ describe.each(MODES)("magi-2.5-%s", (mode) => {
     expect(model(name).mode).toEqual(from.mode);
     const more = mode === "reference-to-video" ? { images: 47, videos: 10, audios: 10 } : {};
     const { resolution: _resolution, ...shared } = from.params as Record<string, Record<string, unknown>>;
-    expect(model(name).params).toEqual(Object.fromEntries(Object.entries(shared).map(([param, spec]) =>
-      [param, { ...spec, ...(param in more && { max_items: more[param as keyof typeof more] }) }])));
+    // The limits on a source file are each model's own.
+    const LIMITS = ["containers", "max_bytes", "max_side", "max_pixels", "min_side", "min_pixels", "max_ratio", "limits_source"];
+    const withoutLimits = (spec: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(spec).filter(([key]) => !LIMITS.includes(key)));
+    const own = model(name).params as Record<string, Record<string, unknown>>;
+    expect(Object.fromEntries(Object.entries(own).map(([param, spec]) => [param, withoutLimits(spec)]))).toEqual(Object.fromEntries(Object.entries(shared).map(([param, spec]) =>
+      [param, { ...withoutLimits(spec), ...(param in more && { max_items: more[param as keyof typeof more] }) }])));
   });
 
   it("refuses a length outside 4 to 30 whole seconds and a prompt past 15000 characters", async () => {

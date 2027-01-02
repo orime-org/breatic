@@ -87,8 +87,8 @@ export type CanvasNodeView = TypedNodeView & {
  * `source → target` means `source` is a reference input for `target`'s
  * generation. (The former `kind: 'primary' | 'reference'` discriminant was
  * removed — every connection is a reference; there is no other edge kind.)
- * `toolId` is optional lineage metadata stamped by a mini-tool that created
- * the target node.
+ * `toolId` says what put the target node there from the source (a mini-tool, a
+ * reading, results placed beside it); a connection somebody drew has none.
  */
 export interface CanvasEdge {
   id: string;
@@ -193,7 +193,7 @@ export const MAX_UNDO_DEPTH = 50;
 
 /**
  * The canvas's undo manager. A Group a step made stays while it holds a node
- * the step did not put in: that node's position is counted from the Group's,
+ * neither made nor put in: that node's position is counted from the Group's,
  * so without it the node would stand elsewhere.
  */
 class CanvasUndoManager extends KeepingUndoManager {
@@ -208,7 +208,7 @@ class CanvasUndoManager extends KeepingUndoManager {
     const kept = [...nodes.values()].flatMap((node) => {
       const joined = node._map.get('parentId');
       const group = nodes.get(node.get('parentId') as string)?._item;
-      return joined && group && made.has(group) && !made.has(joined) ? [group] : [];
+      return joined && group && made.has(group) && !made.has(joined) && !made.has(node._item!) ? [group] : [];
     });
     return { kept };
   }

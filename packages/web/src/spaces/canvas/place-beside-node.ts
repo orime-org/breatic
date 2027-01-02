@@ -96,7 +96,7 @@ export function placeBesideNode(projectId: string, spaceId: string, nodeId: stri
   const written = runCanvasUndoBatch(projectId, spaceId, { kind: 'add' }, () => {
     for (const { node: each } of built) {
       addNode(projectId, spaceId, each);
-      addEdge(projectId, spaceId, { id: `${nodeId}->${each.id}`, source: nodeId, target: each.id });
+      addEdge(projectId, spaceId, { id: `${nodeId}->${each.id}`, source: nodeId, target: each.id, toolId: 'place-beside' });
     }
     if (built.length < 2) return;
     const plan = planGroupAround(

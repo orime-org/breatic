@@ -1039,14 +1039,14 @@ models:
           generate_audio:
             field: generate_audio
           images:
-            field: images
+            field: reference_images
             item_key: image
             item_fixed:
               ref_name: "image{n}"
           videos:
-            field: videos
+            field: reference_videos
           audios:
-            field: audios
+            field: reference_audios
         # PixVerse reads a reference as @name followed by a space, for every kind; WaveSpeed names videos and audio by place.
         mentions:
           images: "@image{n} "
@@ -1056,14 +1056,14 @@ models:
           - when: $length(prompt) > 20000
             limit: { field: prompt, measure: characters, max: 20000 }
             reason: WaveSpeed prompt maxLength 20000
-          - when: $count(audios) > 0 and $count(images) = 0 and $count(videos) = 0
+          - when: $count(reference_audios) > 0 and $count(reference_images) = 0 and $count(reference_videos) = 0
             reason: "WaveSpeed PixVerse V7 references: at least one image or video, with audio alongside"
         # WaveSpeed's pages: $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k; reference video seconds
         # are billed with the output's.
         pricing:
           kind: formula
           base_price: 40000
-          formula: '{"total_price": (resolution = "2k" ? 300000 : resolution = "1080p" ? 160000 : resolution = "720p" ? 80000 : base_price) * (duration + $ceil(get_duration(videos)))}'
+          formula: '{"total_price": (resolution = "2k" ? 300000 : resolution = "1080p" ? 160000 : resolution = "720p" ? 80000 : base_price) * (duration + $ceil(get_duration(reference_videos)))}'
           discount_rate: 100
   kling-v4.0-text-to-video:
     rejects:
@@ -1860,11 +1860,11 @@ models:
           keep_original_sound:
             field: keep_original_sound
           audios:
-            field: audios
+            field: reference_audios
           images:
-            field: images
+            field: reference_images
           videos:
-            field: videos
+            field: reference_videos
         drops:
           style_images: "*"
           shots: "*"
@@ -1877,7 +1877,7 @@ models:
         pricing:
           kind: formula
           base_price: 157000
-          formula: '{"total_price": ($refs := $ceil(get_duration(videos, min=0, max=30, total=30)); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
+          formula: '{"total_price": ($refs := $ceil(get_duration(reference_videos, min=0, max=30, total=30)); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
           discount_rate: 90
   kling-v4.0-flash-reference-to-video:
     rejects:
@@ -1908,9 +1908,9 @@ models:
           keep_original_sound:
             field: keep_original_sound
           images:
-            field: images
+            field: reference_images
           videos:
-            field: videos
+            field: reference_videos
         drops:
           style_images: "*"
           shots: "*"
@@ -1922,7 +1922,7 @@ models:
         pricing:
           kind: formula
           base_price: 94000
-          formula: '{"total_price": ($count(videos) > 0 ? 126000 : base_price) * duration}'
+          formula: '{"total_price": ($count(reference_videos) > 0 ? 126000 : base_price) * duration}'
           discount_rate: 100
   magi-2.5-reference-to-video:
     rejects:
@@ -1960,11 +1960,11 @@ models:
           generate_audio:
             field: generate_audio
           audios:
-            field: audios
+            field: reference_audios
           images:
-            field: images
+            field: reference_images
           videos:
-            field: videos
+            field: reference_videos
         drops:
           style_images: "*"
           relaxed_moderation:
@@ -1977,7 +1977,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": base_price * duration}'
+          formula: '{"total_price": base_price * duration + 60000 * $ceil(get_duration(reference_videos, min=2, max=30, total=30))}'
           discount_rate: 100
   magi-2-reference-to-video:
     rejects:
@@ -2020,11 +2020,11 @@ models:
           generate_audio:
             field: generate_audio
           audios:
-            field: audios
+            field: reference_audios
           images:
-            field: images
+            field: reference_images
           videos:
-            field: videos
+            field: reference_videos
         drops:
           style_images: "*"
           resolution:
@@ -2234,7 +2234,7 @@ models:
           duration:
             field: duration
           images:
-            field: images
+            field: reference_images
           resolution:
             field: resolution
         drops:
@@ -2740,7 +2740,7 @@ models:
           fps:
             field: fps
           images:
-            field: images
+            field: reference_images
           resolution:
             field: resolution
           save_audio:

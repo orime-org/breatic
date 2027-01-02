@@ -17,6 +17,7 @@ export * from "@shared/mini-tools/video-draft.js";
 export * from "@shared/mini-tools/video-encode-plan.js";
 export * from "@shared/mini-tools/video-plan.js";
 export * from "@shared/mini-tools/canonical-value.js";
+export { serializeCanonicalJson } from "@shared/mini-tools/canonical-json.js";
 export * from "@shared/mini-tools/execution-record.js";
 export * from "@shared/mini-tools/tracking-clips.js";
 export * from "@shared/mini-tools/model-windows.js";

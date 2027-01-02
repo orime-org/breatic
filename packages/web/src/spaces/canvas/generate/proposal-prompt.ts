@@ -20,7 +20,7 @@
 
 import * as Y from 'yjs';
 
-import { type CanvasProposal, type NodeType, promptLines, type PromptSegment, setTemplateStyle, type TemplateStyleIdentity } from '@breatic/shared';
+import { type CanvasProposal, type NodeType, promptLines, type PromptSegment, setTemplateStyle, type TemplateStyleIdentity, typedSpeaker } from '@breatic/shared';
 
 import { PROMPT_NOTE_LABEL_ATTR, PROMPT_NOTE_NODE } from '@web/features/prompt-note/prompt-note';
 import { MENTION_SOURCE_ID_ATTR, REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
@@ -230,12 +230,14 @@ export function writeProposalPrompt(
  * notes of every line on top. Replacement, as {@link writeProposalPrompt}.
  * @param prompt - The node's prompt fragment for that mode.
  * @param lines - Each line's speaker, from 1, and words.
+ * @param names - The speakers' names, from speaker 1.
  * @param mentionOf - What each ref mentions; a template's lines have none.
  * @throws {never} Never.
  */
 export function writeDialogueLines(
   prompt: Y.XmlFragment,
   lines: ReadonlyArray<{ readonly speaker: number; readonly prompt: readonly PromptSegment[] }>,
+  names: readonly string[],
   mentionOf: MentionOf = () => undefined,
 ): void {
   const laid = lines.map((line) => ({ speaker: line.speaker, ...layOut(line.prompt, mentionOf) }));
@@ -249,8 +251,10 @@ export function writeDialogueLines(
         if (typeof part === 'string' && typeof last === 'string') joined[joined.length - 1] = last + part;
         else joined.push(part);
       }
-      const block = lineBlock(joined);
-      block.setAttribute(SPEAKER_ATTR, speaker as unknown as string);
+      // A name in front is taken off as the editor would, so that opening it changes nothing.
+      const typed = typeof joined[0] === 'string' ? typedSpeaker(joined[0], names) : null;
+      const block = lineBlock(typed === null ? joined : [(joined[0] as string).slice(typed.strip), ...joined.slice(1)]);
+      block.setAttribute(SPEAKER_ATTR, (typed?.speaker ?? speaker) as unknown as string);
       return block;
     }),
   ];

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { readConfigYaml } from "@core/config/read-config-yaml.js";
 
-/** Runtime parameters for the versioned 3D scene controls adapter, the model import budgets, the viewfinder capture and the director console. */
+/** Runtime parameters for the versioned 3D scene controls adapter, the model import budgets, the viewfinder capture, a local Agent's model scripts and the director console. */
 export const sceneConfigSchema = z.object({
   scale_sensitivity: z.number().finite().positive().default(0.01),
   import: z.object({
@@ -24,6 +24,9 @@ export const sceneConfigSchema = z.object({
     long_edge_px: z.number().int().positive().default(2048),
     min_frame_px: z.number().int().positive().default(120),
     canvas_sync_timeout_ms: z.number().int().positive().default(10000),
+  }).prefault({}),
+  model_script: z.object({
+    timeout_ms: z.number().int().positive().default(60000),
   }).prefault({}),
   director: z.object({
     monitor_refresh_ms: z.number().int().positive().default(200),
