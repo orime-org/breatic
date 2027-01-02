@@ -37,6 +37,7 @@ How a run goes from the server to a program and back is in [docs/ARCHITECTURE.md
 
 ## Packaging
 
+- **The packed app holds only what `scripts/stage-app.mjs` lays out; a file the app needs at run time is added there.** `afterPack` fails the build on any other file (`scripts/packed-files.mjs`), because electron-builder left to collect `node_modules` searches up to the repository's root and packs native modules of the wrong architecture.
 - **After changing this package's dependencies, regenerate the shipped notice with `pnpm --filter @breatic/repo-lint licences`.** repo-lint `notice-travels-with-the-bundle` fails until `resources/third-party-licences.txt` matches.
 - **What macOS guards and a page may use (the microphone) needs its key in `resources/entitlements.mac.plist`; that file replaces electron-builder's default entitlements, so the three defaults stay in it.** Under the hardened runtime macOS refuses a client signed without the key.
 - **Never write `linux.desktop.entry.Exec` in `electron-builder.config.mjs`; electron-builder adds `%U` for the scheme itself and fails the build on a custom one.** The AppImage and the deb are built in separate runs (`scripts/dist.mjs`), because the deb run leaves `resources/package-type` behind and an AppImage carrying it updates like a deb.
