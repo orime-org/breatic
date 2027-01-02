@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fc from 'fast-check';
+import WebGL from 'three/addons/capabilities/WebGL.js';
 import * as Y from 'yjs';
 import { newId, SCENE_FORMAT_VERSION, SPACE_TASKS_KEY, SPACE_TASKS_VERSION, type SceneObject } from '@breatic/shared';
 
@@ -338,6 +339,15 @@ describe('view_scene', () => {
     await callAgentTool(agent(), 'view_scene', { space_id: SCENE, keep: true }, stop.signal);
     expect(uploadMedia.mock.lastCall?.[3]).toBe(stop.signal);
   });
+
+  it('tells a computer that cannot draw 3D apart from a failure worth another try', async () => {
+    const fault = new Error('Error creating WebGL context.');
+    drawScene.mockRejectedValue(fault);
+    const able = vi.spyOn(WebGL, 'isWebGL2Available').mockReturnValue(false);
+    expect(await call(agent(), 'view_scene', {})).toEqual({ error: true, text: expect.stringContaining('cannot draw 3D') as string });
+    able.mockReturnValue(true);
+    await expect(call(agent(), 'view_scene', {})).rejects.toBe(fault);
+  });
 });
 
 describe('import_model', () => {
@@ -370,6 +380,16 @@ describe('import_model', () => {
     expect(openScene).toHaveBeenCalledWith(NAME, true);
     expect(dispose).toHaveBeenCalledTimes(1);
     expect(document.querySelector('input')).toBeNull();
+  });
+
+  it('tells a computer that cannot draw 3D apart from a failure worth another try', async () => {
+    const fault = new Error('Error creating WebGL context.');
+    prepareSceneModel.mockRejectedValue(fault);
+    const able = vi.spyOn(WebGL, 'isWebGL2Available').mockReturnValue(false);
+    const importing = (): ReturnType<typeof callAgentTool> => call(holding(new File(['glb'], 'chair.glb')), 'import_model', { path: 'chair.glb' });
+    expect(await importing()).toEqual({ error: true, text: expect.stringContaining('cannot draw 3D') as string });
+    able.mockReturnValue(true);
+    await expect(importing()).rejects.toBe(fault);
   });
 
   it('waits until the Space\'s list has the model, or says why it will not', async () => {

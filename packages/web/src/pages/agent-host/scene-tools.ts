@@ -4,6 +4,7 @@
 /** The tools a local Agent builds 3D scenes with (inner#2488). */
 
 import { encodeBase64Bytes, isSceneCamera, isSceneModelFile, newId, SCENE_OBJECT_NAME_MAX, SCENE_POSE_HIPS_KEY, SceneVectorSchema, SPACE_TASKS_KEY, t, type SceneGenerationBody, type SceneGenerationProposal, type SceneImportLimits, type SceneModelFile, type SceneObject } from '@breatic/shared';
+import WebGL from 'three/addons/capabilities/WebGL.js';
 import { z } from 'zod';
 
 import { assetsApi } from '@web/data/api/assets';
@@ -43,6 +44,15 @@ async function openScene(deps: PageToolDeps, spaceId: string, writes: boolean): 
   const scene = readSceneDocument(held.doc);
   if (scene.status !== 'ready') throw new ToolRefusal('This scene was made with another version of Breatic and cannot be read here.');
   return { held, scene };
+}
+
+/**
+ * What to tell of a failure where three.js draws: on a computer that cannot draw 3D, another try fails the same way.
+ * @param err - The failure.
+ * @returns A refusal that says so, or the failure itself.
+ */
+function drawingFault(err: unknown): unknown {
+  return WebGL.isWebGL2Available() ? err : new ToolRefusal('This computer cannot draw 3D: its graphics hardware is missing, switched off or too old for WebGL 2. Another try ends the same way; tell the user.');
 }
 
 /**
@@ -359,7 +369,7 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       const file = kind.toLowerCase() === 'js' ? await modelOf(source, stem, modelScriptTimeoutMs, signal) : source;
       const { prepareSceneModel } = await import('@web/spaces/three-d/model-import-preparation');
       const ready = await prepareSceneModel([{ path: file.name, file }], entry, signal, limits).catch((err: unknown) => {
-        throw err instanceof ModelImportError ? new ToolRefusal(`${path} cannot be brought in: ${modelFault(err)}.`) : err;
+        throw err instanceof ModelImportError ? new ToolRefusal(`${path} cannot be brought in: ${modelFault(err)}.`) : drawingFault(err);
       });
       // Named as the import dialog names it: after the model that was taken, which a .zip may hold several of.
       const label = name ?? (ready.entry.slice(ready.entry.lastIndexOf('/') + 1).replace(/\.(glb|gltf)$/iu, '').slice(0, SCENE_OBJECT_NAME_MAX) || path);
@@ -390,7 +400,9 @@ export const SCENE_TOOLS: Readonly<Record<string, PageTool>> = {
       }
       const from: SceneLookout | null = camera !== undefined ? { camera } : position !== undefined && target !== undefined ? { view: { position, target } } : null;
       const [controls, { drawScene }] = await Promise.all([getSceneControls(projectId, signal), import('@web/pages/agent-host/scene-view')]);
-      const { pictures: [seen, large], missing } = await drawScene(scene, from, keep ? [SEEN_LONG_EDGE, controls.capture.longEdgePx] : [SEEN_LONG_EDGE], controls, signal);
+      const { pictures: [seen, large], missing } = await drawScene(scene, from, keep ? [SEEN_LONG_EDGE, controls.capture.longEdgePx] : [SEEN_LONG_EDGE], controls, signal).catch((err: unknown) => {
+        throw drawingFault(err);
+      });
       const address = large === undefined ? undefined : await storeFile(new File([large], `${camera?.name ?? '3D'}.png`.replace(/[\\/:*?"<>|]/gu, '_'), { type: 'image/png' }), { projectId, spaceId }, signal);
       return {
         text: ['The scene as it is now.', ...missing.map((one) => `${one}.`), ...(address === undefined ? [] : [`Saved as ${address}.`])].join(' '),
