@@ -434,6 +434,44 @@ describe("the alert mail (acceptance 7, 8)", () => {
     expect(logs.lines.some((l) => l.level === "error")).toBe(true);
   });
 
+  it("writes the alert in Chinese with the conversion time in UTC and Beijing time (design 5.5)", async () => {
+    const { conversionKey } = await converted();
+    await pastDeadline(conversionKey);
+    await runEnterpriseRenewalStopSweep();
+    const [mail] = mailsFor(conversionKey);
+    // A long header is folded onto continuation lines that start with a space.
+    expect(mail!.text.replace(/\n /g, "")).toContain(`Subject: 企业版转版：原订阅续费待核对（${conversionKey}）`);
+    expect(mail!.text).toContain("截止时间前收款服务没有发送回执。");
+    expect(mail!.text).toMatch(/企业版生效时间：\d{4}-\d{2}-\d{2}T[^（]+（UTC），[^（]+（北京时间）/);
+  });
+
+  it("skips an alert another sweep is sending, and sends it once that sweep lets go", async () => {
+    const { conversionKey } = await converted();
+    await pastDeadline(conversionKey);
+    initDeployment({ EMAIL_BACKEND: "disabled" });
+    await runEnterpriseRenewalStopSweep();
+    initDeployment();
+    await sql.begin(async (held) => {
+      await held`select 1 from enterprise_renewal_stops where conversion_key=${conversionKey} for update`;
+      await runEnterpriseRenewalStopSweep();
+      expect(mailsFor(conversionKey)).toEqual([]);
+    });
+    await runEnterpriseRenewalStopSweep();
+    expect(mailsFor(conversionKey)).toHaveLength(1);
+  });
+
+  it("logs one error per sweep for every alert waiting on a recipient", async () => {
+    const a = await converted();
+    const b = await converted();
+    await pastDeadline(a.conversionKey);
+    await pastDeadline(b.conversionKey);
+    initDeployment({ ALERT_EMAIL_TO: "" });
+    await runEnterpriseRenewalStopSweep();
+    expect(logs.lines.filter((l) => l.level === "error")).toHaveLength(1);
+    expect(logged("renewal_stop_alert_recipient_missing", "error")).toBe(true);
+    for (const { conversionKey } of [a, b]) expect((await task(conversionKey)).alert_last_error).toBe("recipient_missing");
+  });
+
   it("names the conversion without a link while BACK_OFFICE_URL is empty", async () => {
     const { conversionKey } = await converted();
     await pastDeadline(conversionKey);

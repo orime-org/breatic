@@ -246,6 +246,14 @@
         "every_year": "会员每年续费一次，直到你取消。",
         "cancel": "不想继续用，请在这之前到会员页面取消。取消后用到本期结束，不再扣费。",
         "action": "管理会员"
+      },
+      "renewal_stop_alert": {
+        "subject": "企业版转版：原订阅续费待核对（{conversionKey}）",
+        "reason_no_receipt": "截止时间前收款服务没有发送回执。",
+        "reason_billing_failed": "收款服务无法确认该账号的自助订阅已停止续费。",
+        "body": "{reason}请在 Stripe 核对该账号的订阅，再在后台重试停续费。",
+        "facts": "转版编号：{conversionKey}\n轮次：{round}\n企业版生效时间：{convertedAtUtc}（UTC），{convertedAtBeijing}（北京时间）\n回执截止：{deadline}（UTC）",
+        "link": "后台记录：{recordUrl}"
       }
     },
     "mini_tool": {

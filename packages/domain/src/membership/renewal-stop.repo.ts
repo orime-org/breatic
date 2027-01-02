@@ -175,35 +175,58 @@ export async function markOverdue(): Promise<string[]> {
 
 /**
  * The rounds whose alert is open and not yet taken by the mail server, oldest first.
- * @returns Those rows.
+ * @returns Each round's conversion and number.
  */
-export async function listUnmailedAlerts(): Promise<RenewalStopRow[]> {
-  const rows = await db.select(COLUMNS).from(enterpriseRenewalStops).where(and(
-    eq(enterpriseRenewalStops.status, "needs_reconciliation"),
-    isNull(enterpriseRenewalStops.alertMailedAt),
-    isNull(enterpriseRenewalStops.deletedAt),
-  )).orderBy(asc(enterpriseRenewalStops.alertOpenedAt));
-  return rows.map(toRow);
+export async function listUnmailedAlerts(): Promise<Array<{ conversionKey: string; attempt: number }>> {
+  return await db.select({ conversionKey: enterpriseRenewalStops.conversionKey, attempt: enterpriseRenewalStops.attempt })
+    .from(enterpriseRenewalStops).where(and(
+      eq(enterpriseRenewalStops.status, "needs_reconciliation"),
+      isNull(enterpriseRenewalStops.alertMailedAt),
+      isNull(enterpriseRenewalStops.deletedAt),
+    )).orderBy(asc(enterpriseRenewalStops.alertOpenedAt));
 }
 
 /**
- * Record how one round's alert mail went. Only the same round, still needing
- * reconciliation and not yet mailed, is changed: a receipt or a retry that
- * landed during the send wins.
+ * Claim one round's alert for sending: the same round, still needing
+ * reconciliation and not yet mailed. A row another sweep is sending is
+ * skipped, so each alert goes out once; a receipt or retry waits for the send.
  * @param conversionKey - The conversion.
- * @param attempt - The round the mail was for.
- * @param outcome - `mailed`, or why the mail server did not take it.
- * @returns Whether the row was changed.
+ * @param attempt - The round.
+ * @param tx - The transaction that sends the alert and records how it went.
+ * @returns The row, or null when it is being sent, was mailed or moved on.
  */
-export async function recordAlertMail(conversionKey: string, attempt: number, outcome: { mailed: true } | { mailed: false; error: string }): Promise<boolean> {
-  const rows = await db.update(enterpriseRenewalStops).set(outcome.mailed
-    ? { alertMailedAt: sql`now()`, alertLastError: null, updatedAt: sql`now()` }
-    : { alertLastError: outcome.error.slice(0, 500), updatedAt: sql`now()` },
-  ).where(and(
+export async function claimUnmailedAlert(conversionKey: string, attempt: number, tx: DbTx): Promise<RenewalStopRow | null> {
+  const rows = await tx.select(COLUMNS).from(enterpriseRenewalStops).where(and(
     eq(enterpriseRenewalStops.conversionKey, conversionKey),
     eq(enterpriseRenewalStops.attempt, attempt),
     eq(enterpriseRenewalStops.status, "needs_reconciliation"),
     isNull(enterpriseRenewalStops.alertMailedAt),
-  )).returning({ conversionKey: enterpriseRenewalStops.conversionKey });
-  return rows.length > 0;
+    isNull(enterpriseRenewalStops.deletedAt),
+  )).for("update", { skipLocked: true });
+  return rows[0] ? toRow(rows[0]) : null;
+}
+
+/**
+ * Record how one claimed alert's mail went.
+ * @param conversionKey - The conversion, claimed by the caller.
+ * @param outcome - `mailed`, or why the mail server did not take it.
+ * @param tx - The claiming transaction.
+ */
+export async function recordAlertMail(conversionKey: string, outcome: { mailed: true } | { mailed: false; error: string }, tx: DbTx): Promise<void> {
+  await tx.update(enterpriseRenewalStops).set(outcome.mailed
+    ? { alertMailedAt: sql`now()`, alertLastError: null, updatedAt: sql`now()` }
+    : { alertLastError: outcome.error.slice(0, 500), updatedAt: sql`now()` },
+  ).where(eq(enterpriseRenewalStops.conversionKey, conversionKey));
+}
+
+/**
+ * Mark every unmailed alert as having no recipient, leaving rows already marked alone.
+ */
+export async function markAlertsWithoutRecipient(): Promise<void> {
+  await db.update(enterpriseRenewalStops).set({ alertLastError: "recipient_missing", updatedAt: sql`now()` }).where(and(
+    eq(enterpriseRenewalStops.status, "needs_reconciliation"),
+    isNull(enterpriseRenewalStops.alertMailedAt),
+    isNull(enterpriseRenewalStops.deletedAt),
+    sql`${enterpriseRenewalStops.alertLastError} is distinct from 'recipient_missing'`,
+  ));
 }

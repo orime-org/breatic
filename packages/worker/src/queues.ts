@@ -10,6 +10,7 @@
 import { ADS_CONVERSION_QUEUE, MINI_TOOL_SETTLEMENT_QUEUE, createQueue } from "@breatic/core";
 import { MAIL_QUEUE, TIMELINE_QUEUE, UPLOAD_FINISH_QUEUE, USAGE_LOOKUP_QUEUE, VIDEO_PRESENTATION_QUEUE } from "@breatic/domain";
 
+import { ENTERPRISE_RENEWAL_STOP_SWEEP_QUEUE } from "@worker/handlers/enterprise-renewal-stop-sweep.js";
 import { PROVIDER_SYNC_QUEUE } from "@worker/handlers/provider-sync-wait.js";
 
 /** Queue holding the recurring sweep of Timeline executions that have not ended (inner#1711). */
@@ -49,6 +50,7 @@ export const WORKER_QUEUES: readonly string[] = [
   CREDIT_CHARGE_SWEEP_QUEUE,
   MEDIA_READ_SWEEP_QUEUE,
   COMMERCE_LOT_MIRROR_QUEUE,
+  ENTERPRISE_RENEWAL_STOP_SWEEP_QUEUE,
   SLOT_WAIT_SWEEP_QUEUE,
   PLANNED_RUN_SWEEP_QUEUE,
   RUN_STEP_SWEEP_QUEUE,

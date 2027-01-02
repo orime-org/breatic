@@ -246,6 +246,14 @@
         "every_year": " A assinatura é renovada todo ano até você cancelar.",
         "cancel": "Se não quiser continuar, cancele antes disso na página da assinatura. Você continua com ela até o fim do período atual e não é cobrado de novo.",
         "action": "Gerenciar assinatura"
+      },
+      "renewal_stop_alert": {
+        "subject": "Mudança para Empresarial: a renovação da assinatura anterior precisa de conferência ({conversionKey})",
+        "reason_no_receipt": "O serviço de cobrança não enviou confirmação antes do prazo.",
+        "reason_billing_failed": "O serviço de cobrança não conseguiu confirmar que as assinaturas de autoatendimento da conta deixaram de renovar.",
+        "body": "{reason} Confira as assinaturas da conta no Stripe e depois tente novamente pelo painel de administração.",
+        "facts": "Mudança: {conversionKey}\nRodada: {round}\nEmpresarial em vigor: {convertedAtUtc} (UTC), {convertedAtBeijing} (horário de Pequim)\nPrazo da confirmação: {deadline} (UTC)",
+        "link": "Registro no painel de administração: {recordUrl}"
       }
     },
     "mini_tool": {

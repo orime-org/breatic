@@ -246,6 +246,14 @@
         "every_year": " Die Mitgliedschaft verlängert sich jedes Jahr, bis du sie kündigst.",
         "cancel": "Wenn du nicht weitermachen möchtest, kündige vorher auf der Seite „Mitgliedschaft“. Du behältst sie bis zum Ende des aktuellen Zeitraums, und es wird nicht erneut abgebucht.",
         "action": "Mitgliedschaft verwalten"
+      },
+      "renewal_stop_alert": {
+        "subject": "Enterprise-Umstellung: Verlängerung des bisherigen Abos muss geprüft werden ({conversionKey})",
+        "reason_no_receipt": "Der Abrechnungsdienst hat vor Ablauf der Frist keine Bestätigung gesendet.",
+        "reason_billing_failed": "Der Abrechnungsdienst konnte nicht bestätigen, dass die selbst abgeschlossenen Abos des Kontos nicht mehr verlängert werden.",
+        "body": "{reason} Prüfe die Abos des Kontos in Stripe und versuche das Beenden der Verlängerung dann in der Verwaltung erneut.",
+        "facts": "Umstellung: {conversionKey}\nRunde: {round}\nEnterprise gültig ab: {convertedAtUtc} (UTC), {convertedAtBeijing} (Pekinger Zeit)\nFrist für die Bestätigung: {deadline} (UTC)",
+        "link": "Eintrag in der Verwaltung: {recordUrl}"
       }
     },
     "mini_tool": {

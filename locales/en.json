@@ -246,6 +246,14 @@
         "every_year": " The membership renews every year until you cancel.",
         "cancel": "If you do not want to continue, cancel on the membership page before then. You keep it until the current period ends and are not charged again.",
         "action": "Manage membership"
+      },
+      "renewal_stop_alert": {
+        "subject": "Enterprise conversion: renewal of the earlier subscription needs reconciliation ({conversionKey})",
+        "reason_no_receipt": "The billing service sent no receipt before the deadline.",
+        "reason_billing_failed": "The billing service could not confirm that the account's self-service subscriptions no longer renew.",
+        "body": "{reason} Check the account's subscriptions in Stripe, then retry from the back office.",
+        "facts": "Conversion: {conversionKey}\nRound: {round}\nEnterprise effective: {convertedAtUtc} (UTC), {convertedAtBeijing} (Beijing time)\nReceipt deadline: {deadline} (UTC)",
+        "link": "Back office record: {recordUrl}"
       }
     },
     "mini_tool": {

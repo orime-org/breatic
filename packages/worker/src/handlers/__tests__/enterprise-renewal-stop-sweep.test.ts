@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { getCommerceConfig } from "@breatic/core";
+import { getCommerceConfig, getWorkerConfig } from "@breatic/core";
 
 const { ENTERPRISE_RENEWAL_STOP_SWEEP_QUEUE, runEnterpriseRenewalStopSweep } = await import("@worker/handlers/enterprise-renewal-stop-sweep.js");
 
@@ -69,5 +69,9 @@ describe("the worker entry schedules the renewal-stop sweep", () => {
 
   it("reads a sixty-second interval from the tracked config", () => {
     expect(getCommerceConfig().renewal_stop_sweep_seconds).toBe(60);
+  });
+
+  it("runs one sweep at a time, so no alert is sent twice", () => {
+    expect(getWorkerConfig().concurrency.per_queue[ENTERPRISE_RENEWAL_STOP_SWEEP_QUEUE]).toBe(1);
   });
 });

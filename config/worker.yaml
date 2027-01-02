@@ -36,6 +36,8 @@ concurrency:
     credit-charge-sweep: 1
     # One lot-mirror resend runs at a time; each lot is locked in turn.
     commerce-lot-mirror: 1
+    # One renewal-stop sweep runs at a time; each alert is also held while it is sent.
+    enterprise-renewal-stop-sweep: 1
 
 # ── BullMQ Job Retry ──────────────────────────────
 # Max attempts per job. BullMQ schedules retries with exponential

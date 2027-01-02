@@ -11,7 +11,8 @@
  * operations. The back office may then open the next round.
  */
 
-import { commerceOutboxRepo, env, getCommerceConfig, sendMail, type DbTx, type EnterpriseRenewalStop, type RenewalStopReceipt, type RenewalStopReceiptAnswer } from "@breatic/core";
+import { commerceOutboxRepo, db, env, getCommerceConfig, runWithLocale, sendMail, type DbTx, type EnterpriseRenewalStop, type RenewalStopReceipt, type RenewalStopReceiptAnswer } from "@breatic/core";
+import { t } from "@breatic/shared";
 import type { LogLine } from "@domain/log-line.js";
 import * as renewalStopRepo from "@domain/membership/renewal-stop.repo.js";
 import type { RenewalStopRow } from "@domain/membership/renewal-stop.repo.js";
@@ -111,34 +112,45 @@ export async function readRenewalStop(conversionKey: string): Promise<Enterprise
   return row === null ? null : renewalStopView(row);
 }
 
+/** The language operations read alerts in (inner#2537 §5.5). */
+const ALERT_LOCALE = "zh-CN";
+
 /**
- * The alert mail for one round: the conversion, its times and where the back
- * office shows it, with no customer details.
+ * An instant as Beijing time, the zone operations work in.
+ * @param at - The instant.
+ * @returns It, in Beijing time.
+ */
+function beijingTime(at: Date): string {
+  return at.toLocaleString(ALERT_LOCALE, { timeZone: "Asia/Shanghai", hour12: false });
+}
+
+/**
+ * The alert mail for one round, in operations' language: the conversion, its
+ * times in UTC and Beijing time, why it needs reconciliation and where the
+ * back office shows it, with no customer details.
  * @param row - The round needing reconciliation.
  * @returns The subject and bodies.
  */
 function alertMail(row: RenewalStopRow): { subject: string; text: string; html: string } {
-  const base = env.BACK_OFFICE_URL.replace(/\/+$/, "");
-  const link = base === "" ? null : `${base}/enterprise-memberships/operations/${row.conversionKey}`;
-  const cause = row.reason === "billing_failed"
-    ? "The billing service could not confirm that the account's self-service subscriptions stopped renewing."
-    : "The billing service sent no receipt before the deadline.";
-  const facts = [
-    `Conversion: ${row.conversionKey}`,
-    `Round: ${row.attempt}`,
-    `Converted at: ${row.convertedAt.toISOString()}`,
-    `Deadline: ${row.deadlineAt.toISOString()}`,
-    ...(link === null ? [] : [`Back office: ${link}`]),
-  ];
-  const text = [cause, "Check the account's subscriptions in Stripe, then retry the renewal stop from the back office.", "", ...facts].join("\n");
-  const html = [
-    `<p>${cause}</p>`,
-    "<p>Check the account's subscriptions in Stripe, then retry the renewal stop from the back office.</p>",
-    "<ul>",
-    ...facts.map((fact) => `<li>${fact}</li>`),
-    "</ul>",
-  ].join("");
-  return { subject: `[breatic] Enterprise conversion ${row.conversionKey} needs renewal reconciliation`, text, html };
+  return runWithLocale(ALERT_LOCALE, () => {
+    const base = env.BACK_OFFICE_URL.replace(/\/+$/, "");
+    const reason = row.reason === "billing_failed" ? t("server.mail.renewal_stop_alert.reason_billing_failed") : t("server.mail.renewal_stop_alert.reason_no_receipt");
+    const body = t("server.mail.renewal_stop_alert.body", { reason });
+    const facts = t("server.mail.renewal_stop_alert.facts", {
+      conversionKey: row.conversionKey,
+      round: row.attempt,
+      convertedAtUtc: row.convertedAt.toISOString(),
+      convertedAtBeijing: beijingTime(row.convertedAt),
+      deadline: row.deadlineAt.toISOString(),
+    }).split("\n");
+    const link = base === "" ? [] : [t("server.mail.renewal_stop_alert.link", { recordUrl: `${base}/enterprise-memberships/operations/${row.conversionKey}` })];
+    const lines = [...facts, ...link];
+    return {
+      subject: t("server.mail.renewal_stop_alert.subject", { conversionKey: row.conversionKey }),
+      text: [body, "", ...lines].join("\n"),
+      html: [`<p>${body}</p>`, "<ul>", ...lines.map((line) => `<li>${line}</li>`), "</ul>"].join(""),
+    };
+  });
 }
 
 /**
@@ -151,25 +163,18 @@ function sendError(err: unknown): string {
 }
 
 /**
- * One sweep: move overdue rounds to needs reconciliation, then mail every
- * open alert the mail server has not taken yet. A mail counts as sent only
- * when the mail server accepted it; anything else is recorded and the next
- * sweep sends it again.
- * @returns The lines to log.
- * @throws {Error} When the rows cannot be read or moved; the next sweep starts over.
+ * Send one round's alert while holding its row, and record how it went in the
+ * same transaction, so a concurrent sweep never sends it a second time.
+ * @param round - The round.
+ * @param round.conversionKey - Its conversion.
+ * @param round.attempt - Its number.
+ * @returns The line to log, or null when another sweep holds the row or the round moved on.
  */
-export async function sweepRenewalStops(): Promise<LogLine[]> {
-  const lines: LogLine[] = [];
-  for (const conversionKey of await renewalStopRepo.markOverdue()) {
-    lines.push({ level: "warn", event: "renewal_stop_overdue", fields: { conversionKey } });
-  }
-  for (const row of await renewalStopRepo.listUnmailedAlerts()) {
+async function mailAlert(round: { conversionKey: string; attempt: number }): Promise<LogLine | null> {
+  return await db.transaction(async (tx): Promise<LogLine | null> => {
+    const row = await renewalStopRepo.claimUnmailedAlert(round.conversionKey, round.attempt, tx);
+    if (row === null) return null;
     const fields = { conversionKey: row.conversionKey, attempt: row.attempt, reason: row.reason };
-    if (env.ALERT_EMAIL_TO === "") {
-      await renewalStopRepo.recordAlertMail(row.conversionKey, row.attempt, { mailed: false, error: "recipient_missing" });
-      lines.push({ level: "error", event: "renewal_stop_alert_mail_failed", fields: { ...fields, error: "recipient_missing" } });
-      continue;
-    }
     let error: string | null = null;
     try {
       const result = await sendMail({ to: env.ALERT_EMAIL_TO, ...alertMail(row) });
@@ -178,10 +183,37 @@ export async function sweepRenewalStops(): Promise<LogLine[]> {
     } catch (err) {
       error = sendError(err);
     }
-    await renewalStopRepo.recordAlertMail(row.conversionKey, row.attempt, error === null ? { mailed: true } : { mailed: false, error });
-    lines.push(error === null
+    await renewalStopRepo.recordAlertMail(row.conversionKey, error === null ? { mailed: true } : { mailed: false, error }, tx);
+    return error === null
       ? { level: "info", event: "renewal_stop_alert_mailed", fields }
-      : { level: "error", event: "renewal_stop_alert_mail_failed", fields: { ...fields, error } });
+      : { level: "error", event: "renewal_stop_alert_mail_failed", fields: { ...fields, error } };
+  });
+}
+
+/**
+ * One sweep: move overdue rounds to needs reconciliation, then mail every
+ * open alert the mail server has not taken yet. A mail counts as sent only
+ * when the mail server accepted it; anything else is recorded and the next
+ * sweep sends it again. Without a recipient nothing is sent, and the sweep
+ * logs one error for all the alerts waiting.
+ * @returns The lines to log.
+ * @throws {Error} When the rows cannot be read or moved; the next sweep starts over.
+ */
+export async function sweepRenewalStops(): Promise<LogLine[]> {
+  const lines: LogLine[] = [];
+  for (const conversionKey of await renewalStopRepo.markOverdue()) {
+    lines.push({ level: "warn", event: "renewal_stop_overdue", fields: { conversionKey } });
+  }
+  const unmailed = await renewalStopRepo.listUnmailedAlerts();
+  if (unmailed.length === 0) return lines;
+  if (env.ALERT_EMAIL_TO === "") {
+    await renewalStopRepo.markAlertsWithoutRecipient();
+    lines.push({ level: "error", event: "renewal_stop_alert_recipient_missing", fields: { waiting: unmailed.length } });
+    return lines;
+  }
+  for (const round of unmailed) {
+    const line = await mailAlert(round);
+    if (line !== null) lines.push(line);
   }
   return lines;
 }

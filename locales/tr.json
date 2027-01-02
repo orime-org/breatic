@@ -246,6 +246,14 @@
         "every_year": " Üyelik, siz iptal edene kadar her yıl yenilenir.",
         "cancel": "Devam etmek istemiyorsanız bu tarihten önce üyelik sayfasından iptal edin. Üyeliğiniz geçerli dönemin sonuna kadar sürer ve sizden bir daha ücret alınmaz.",
         "action": "Üyeliği yönet"
+      },
+      "renewal_stop_alert": {
+        "subject": "Kurumsal'a geçiş: önceki aboneliğin yenilenmesi kontrol edilmeli ({conversionKey})",
+        "reason_no_receipt": "Ödeme hizmeti süre dolmadan onay göndermedi.",
+        "reason_billing_failed": "Ödeme hizmeti, hesabın kendi başlattığı aboneliklerinin artık yenilenmediğini onaylayamadı.",
+        "body": "{reason} Hesabın aboneliklerini Stripe'ta kontrol edin, ardından yenilemeyi durdurmayı yönetim panelinden yeniden deneyin.",
+        "facts": "Geçiş: {conversionKey}\nTur: {round}\nKurumsal başlangıcı: {convertedAtUtc} (UTC), {convertedAtBeijing} (Pekin saati)\nOnay süresi: {deadline} (UTC)",
+        "link": "Yönetim panelindeki kayıt: {recordUrl}"
       }
     },
     "mini_tool": {
