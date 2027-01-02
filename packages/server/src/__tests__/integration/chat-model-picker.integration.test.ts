@@ -65,6 +65,7 @@ const DEEPSEEK = { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1
 const MINIMAX = { id: "minimax/minimax-m4", name: "MiniMax M4" };
 const SONNET = { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" };
 const OPUS = { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" };
+const NEON = { id: "google/gemini-4-neon", name: "Gemini 4 Neon" };
 const ASTRA = { id: "openai/gpt-6.3-astra", name: "GPT 6.3 Astra" };
 
 let seq = 0;
@@ -175,7 +176,7 @@ describe("GET /chat/models", () => {
     const body = (await res.json()) as { data: { models: unknown; lastUsed: string } };
 
     expect(res.status).toBe(200);
-    expect(body.data.models).toEqual([DEEPSEEK, MINIMAX, SONNET, OPUS, ASTRA]);
+    expect(body.data.models).toEqual([DEEPSEEK, MINIMAX, SONNET, NEON, ASTRA, OPUS]);
     expect(body.data.lastUsed).toBe(getAgentConfig().default_model);
   });
 });
