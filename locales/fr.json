@@ -1141,7 +1141,6 @@
       "audioLegacyNoPrompt": "Ce nœud est trop ancien. Créez un nouveau nœud audio.",
       "audioParams": "Paramètres",
       "voiceStability": "Stabilité",
-      "voiceSimilarity": "Similarité",
       "voiceSpeed": "Vitesse",
       "voiceVolume": "Volume",
       "sfxDuration": "Durée",

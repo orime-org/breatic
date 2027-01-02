@@ -42,7 +42,6 @@ const ELEVENLABS = model({
     default: 0.5,
     value_labels: { 0: 'Creative', 0.5: 'Natural', 1: 'Robust' },
   },
-  similarity: { description: '', min: 0, max: 1, step: 0.05, default: 0.75 },
 });
 const FISH = model({
   reference_id: { description: '', default: null, remote_source: 'voices' },
@@ -51,7 +50,7 @@ const FISH = model({
 });
 
 describe('audioParamControls — each model states its own speaking params', () => {
-  it('reads ElevenLabs\' pair, both ranges, stability carrying its stops', () => {
+  it('reads ElevenLabs\' stability, a range carrying its stops', () => {
     expect(audioParamControls(ELEVENLABS)).toEqual([
       {
         name: 'stability',
@@ -68,24 +67,12 @@ describe('audioParamControls — each model states its own speaking params', () 
           { value: 1, label: 'Robust' },
         ],
       },
-      {
-        name: 'similarity',
-        labelKey: 'canvas.generatePanel.voiceSimilarity',
-        kind: 'range',
-        min: 0,
-        max: 1,
-        step: 0.05,
-      },
     ]);
   });
 
   it('leaves a range without stops when nobody named a position on it', () => {
-    // Similarity runs the same 0-1 as stability and has no named positions:
-    // the stops belong to the param, not to the shape of the control.
-    const similarity = audioParamControls(ELEVENLABS).find(
-      (c) => c.name === 'similarity',
-    );
-    expect(similarity).not.toHaveProperty('stops');
+    // The stops belong to the param, not to the shape of the control.
+    for (const control of audioParamControls(FISH)) expect(control).not.toHaveProperty('stops');
   });
 
   it('reads Fish\'s pair: speed and volume, both ranges', () => {
@@ -115,6 +102,10 @@ describe('audioParamControls — each model states its own speaking params', () 
     const names = audioParamControls(ELEVENLABS).map((c) => c.name);
     expect(names).not.toContain('voice_id');
     expect(audioParamControls(FISH).map((c) => c.name)).not.toContain('reference_id');
+  });
+
+  it('shows no similarity, which no upstream reads (inner#1873)', () => {
+    expect(audioParamControls(model({ similarity: { description: '', min: 0, max: 1, step: 0.05, default: 1 } }))).toEqual([]);
   });
 
   it('shows nothing for a param nobody has named', () => {
@@ -203,9 +194,8 @@ const t = (
     : key;
 
 describe('formatAudioParam — a value reads in its own unit', () => {
-  it('reads the two 0-1 params to two decimals', () => {
+  it('reads stability to two decimals', () => {
     expect(formatAudioParam('stability', 0.5, t)).toBe('0.50');
-    expect(formatAudioParam('similarity', 0.75, t)).toBe('0.75');
   });
 
   it('marks speed as a multiplier', () => {
@@ -219,8 +209,8 @@ describe('formatAudioParam — a value reads in its own unit', () => {
 
   it('writes the decimals as German does (inner#2466)', () => {
     setLocale('de');
-    expect([formatAudioParam('stability', 0.5, t), formatAudioParam('similarity', 0.75, t), formatAudioParam('speed', 1.25, t), formatAudioParam('volume', 1, t), formatAudioParam('duration', 2.5, translate)])
-      .toEqual(['0,50', '0,75', '1,25x', '1,00x', '2,5\u00a0s']);
+    expect([formatAudioParam('stability', 0.5, t), formatAudioParam('speed', 1.25, t), formatAudioParam('volume', 1, t), formatAudioParam('duration', 2.5, translate)])
+      .toEqual(['0,50', '1,25x', '1,00x', '2,5\u00a0s']);
   });
 
   it('falls back to the bare number for a param it does not know', () => {

@@ -1117,7 +1117,6 @@
       "audioLegacyNoPrompt": "此節點過舊。請建立新的音訊節點。",
       "audioParams": "參數",
       "voiceStability": "穩定性",
-      "voiceSimilarity": "相似度",
       "voiceSpeed": "語速",
       "voiceVolume": "音量",
       "sfxDuration": "時長",

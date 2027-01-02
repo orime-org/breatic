@@ -1141,7 +1141,6 @@
       "audioLegacyNoPrompt": "هذه العقدة قديمة جدًا. يرجى إنشاء عقدة صوت جديدة.",
       "audioParams": "المعلمات",
       "voiceStability": "الثبات",
-      "voiceSimilarity": "التشابه",
       "voiceSpeed": "السرعة",
       "voiceVolume": "مستوى الصوت",
       "sfxDuration": "المدة",

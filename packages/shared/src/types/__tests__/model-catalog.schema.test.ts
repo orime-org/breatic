@@ -488,12 +488,12 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
     const raw = catalog([
       entry("elevenlabs-v3", {
         params: {
-          similarity: { description: "", default: 0.75, min: 0, max: 1, step: 0.05 },
+          stability: { description: "", default: 0.5, min: 0, max: 1, step: 0.05 },
         },
       }),
     ]);
     const out = sanitizeModelCatalog(raw);
-    expect(out.image[0]?.params.similarity?.step).toBe(0.05);
+    expect(out.image[0]?.params.stability?.step).toBe(0.05);
   });
 
   it("keeps a param's English label, shape and list fields, and leaves its upstream name behind", () => {
