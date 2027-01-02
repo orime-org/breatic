@@ -67,8 +67,14 @@ describe("the renewal-stop receipt", () => {
     expect(renewalStopReceiptSchema.safeParse(one).success).toBe(true);
   });
 
+  it("accepts a subscription whose price places no tier", () => {
+    const unplaced = { ...RECEIPT, subscriptions: [{ subscriptionId: "sub_legacy", tier: null, result: "stopped" }] };
+    expect(renewalStopReceiptSchema.parse(unplaced)).toEqual(unplaced);
+  });
+
   it.each([
     ["another version", { version: 2 }],
+    ["a tier that is no membership tier", { subscriptions: [{ subscriptionId: "sub_1", tier: "enterprise", result: "stopped" }] }],
     ["an unknown outcome", { outcome: "partial" }],
     ["a decision time that is no instant", { decidedAt: "yesterday" }],
     ["upstream text beside the receipt", { upstream: "raw Stripe answer" }],
