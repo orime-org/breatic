@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from '@web/lib/toast';
 
 import { authApi } from '@web/data/api/auth';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { PasswordInput } from '@web/components/ui/password-input';
@@ -91,8 +91,7 @@ function TokenResetForm({
       toast.success(t('auth.reset.success'), { id: 'auth-feedback' });
       onSuccess();
     } catch (err) {
-      const message =
-        err instanceof ApiException ? err.message : t('auth.reset.failed');
+      const message = serverMessage(err, t('auth.reset.failed'));
       setFormError(message);
     } finally {
       setSubmitting(false);
@@ -191,8 +190,7 @@ function RecoveryResetForm(): React.JSX.Element {
         replace: true,
       });
     } catch (err) {
-      const message =
-        err instanceof ApiException ? err.message : t('auth.reset.failed');
+      const message = serverMessage(err, t('auth.reset.failed'));
       setFormError(message);
     } finally {
       setSubmitting(false);

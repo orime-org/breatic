@@ -29,7 +29,7 @@ import {
 import { projectInvitationsApi } from '@web/data/api/project-invitations';
 import { studiosApi } from '@web/data/api/studios';
 import type { Member } from '@web/data/api/members';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { readTierLimits } from '@web/data/tier-limit/tier-room';
@@ -136,7 +136,7 @@ export function ShareDialog({
       await queryClient.invalidateQueries({ queryKey: invitationsKey });
       toast.success(t('share.revokeSuccess'));
     },
-    onError: (err) => toast.error(err instanceof ApiException ? err.message : t('share.revokeFailed')),
+    onError: (err) => toast.error(serverMessage(err, t('share.revokeFailed'))),
   });
   const revokingIds = useMutationState({
     filters: { mutationKey: revokeKey, status: 'pending' },
@@ -235,7 +235,7 @@ export function ShareDialog({
       await queryClient.invalidateQueries({ queryKey: invitationsKey });
       const sent = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
       const refused = results.flatMap((r, i) => (r.status === 'rejected'
-        ? [[recipients[i] ?? '', isTierLimitRefusal(r.reason) ? null : r.reason instanceof ApiException ? r.reason.message : t('share.inviteFailed')] as const]
+        ? [[recipients[i] ?? '', isTierLimitRefusal(r.reason) ? null : serverMessage(r.reason, t('share.inviteFailed'))] as const]
         : []));
       if (refused.length === 0) {
         const only = recipients.length === 1 ? recipients[0] : undefined;
@@ -492,7 +492,7 @@ function ReadState({ status, error, retrying, onRetry, retryTestId }: ReadStateP
   return (
     <div className='flex items-center gap-2 px-2 pb-2'>
       <p role='alert' className='text-xs text-status-error-foreground'>
-        {error instanceof ApiException ? error.message : t('common.pageUnavailable.message')}
+        {serverMessage(error, t('common.pageUnavailable.message'))}
       </p>
       <Button variant='outline' size='sm' loading={retrying} onClick={onRetry} data-testid={retryTestId}>
         {t('common.pageUnavailable.action')}

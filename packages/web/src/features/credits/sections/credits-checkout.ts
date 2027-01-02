@@ -13,6 +13,7 @@
 
 import { t } from '@breatic/shared';
 
+import { serverMessage } from '@web/data/api/server-message';
 import { paymentApi, type CheckoutRequest, type CreditPack } from '@web/data/api/payment';
 import { toast } from '@web/lib/toast';
 import { runOnce, useRunning } from '@web/stores/task-actions-in-flight';
@@ -58,8 +59,8 @@ export function startCreditsCheckout(pack: CreditPack): void {
       window.location.assign(url);
       return 'leaving';
     },
-    onFailure: () => {
-      toast.error(t('credits.buy.failed'));
+    onFailure: (err) => {
+      toast.error(serverMessage(err, t('credits.buy.failed')));
     },
   });
 }

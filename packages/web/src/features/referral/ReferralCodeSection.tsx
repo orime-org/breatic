@@ -5,6 +5,7 @@ import * as React from 'react';
 import { REFERRAL_CODE_INPUT_MAX } from '@breatic/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { referralApi, type AccountReferral } from '@web/data/api/referral';
+import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { Badge } from '@web/components/ui/badge';
 import { Button } from '@web/components/ui/button';
@@ -149,7 +150,7 @@ function BindForm({ view }: { view: AccountReferral }): React.JSX.Element {
           if (!isReferralFormOnScreen('bind')) toast.error(err.message);
           return;
         }
-        toast.error(err instanceof ApiException ? err.message : t('membership.referral.loadFailed'));
+        toast.error(serverMessage(err, t('membership.actionFailed')));
         if (err instanceof ApiException && err.reason !== undefined && ACCOUNT_REFUSALS.has(err.reason)) {
           void client.invalidateQueries({ queryKey: referralQueryKey(userId) });
         }

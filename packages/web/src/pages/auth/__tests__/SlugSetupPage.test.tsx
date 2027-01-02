@@ -257,7 +257,7 @@ describe('SlugSetupPage', () => {
 
   it('surfaces a 409 on a taken slug as the inline "taken" line (no navigation)', async () => {
     vi.mocked(authApi.setupStudio).mockRejectedValueOnce(
-      new ApiException({ status: 409, message: 'slug taken' }),
+      new ApiException({ status: 409, message: 'slug taken', fromServer: true }),
     );
     // The real re-ask refreshes the cached answer the live hook reads.
     vi.mocked(slugFieldShowsConflict).mockImplementationOnce(
@@ -290,7 +290,7 @@ describe('SlugSetupPage', () => {
 
   it('shows the server message when a 409 is not about the slug', async () => {
     vi.mocked(authApi.setupStudio).mockRejectedValueOnce(
-      new ApiException({ status: 409, message: 'slug taken' }),
+      new ApiException({ status: 409, message: 'slug taken', fromServer: true }),
     );
     vi.mocked(slugFieldShowsConflict).mockResolvedValueOnce(false);
     const user = userEvent.setup();
@@ -304,7 +304,7 @@ describe('SlugSetupPage', () => {
 
   it('surfaces a non-409 failure as the form-level error line (no navigation)', async () => {
     vi.mocked(authApi.setupStudio).mockRejectedValueOnce(
-      new ApiException({ status: 500, message: 'boom' }),
+      new ApiException({ status: 500, message: 'boom', fromServer: true }),
     );
     const user = userEvent.setup();
     setup();
@@ -344,7 +344,7 @@ describe('SlugSetupPage', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByRole('button', { name: 'Setting up...' })).toHaveAttribute('aria-busy', 'true');
 
-    fail(new ApiException({ status: 500, message: 'boom' }));
+    fail(new ApiException({ status: 500, message: 'boom', fromServer: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent('boom');
     const idle = screen.getByRole('button', { name: 'Continue' });
     expect(idle).not.toHaveAttribute('aria-busy');

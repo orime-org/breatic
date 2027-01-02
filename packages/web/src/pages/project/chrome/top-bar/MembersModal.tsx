@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from '@web/components/ui/select';
 import { useExclusiveOverlay } from '@web/features/exclusive-overlay/use-exclusive-overlay';
+import { toastFailure } from '@web/features/project-manage/toast-failure';
 import { useTranslation } from '@web/i18n/use-translation';
 import { expiresInLabel } from '@web/lib/expires-in';
 import { membersApi } from '@web/data/api/members';
@@ -115,8 +116,8 @@ export function MembersModal({
         queryKey: ['project-members', projectId],
       });
       toast.success(t('members.modal.roleChanged'));
-    } catch {
-      toast.error(t('members.modal.roleChangeFailed'));
+    } catch (err) {
+      toastFailure(t('members.modal.roleChangeFailed'))(err);
     } finally {
       setPendingRowId(null);
     }
@@ -140,8 +141,8 @@ export function MembersModal({
       // owner can retry, and a confirmation opened for someone else meanwhile
       // stays open.
       setConfirmRemove((c) => (c?.id === member.id ? null : c));
-    } catch {
-      toast.error(t('members.modal.removeFailed'));
+    } catch (err) {
+      toastFailure(t('members.modal.removeFailed'))(err);
     } finally {
       setPendingRowId(null);
     }
@@ -313,8 +314,8 @@ function TransferOwnershipSection({
       await projectsApi.withdrawTransfer(projectId, live.id);
       toast.success(t('members.modal.transferWithdrawn'));
       await queryClient.invalidateQueries({ queryKey: liveKey });
-    } catch {
-      toast.error(t('members.modal.transferWithdrawFailed'));
+    } catch (err) {
+      toastFailure(t('members.modal.transferWithdrawFailed'))(err);
     } finally {
       setWithdrawing(false);
     }
@@ -345,8 +346,8 @@ function TransferOwnershipSection({
       setSelected('');
       // The section flips to its pending state off this read.
       await queryClient.invalidateQueries({ queryKey: liveKey });
-    } catch {
-      toast.error(t('members.modal.transferFailed'));
+    } catch (err) {
+      toastFailure(t('members.modal.transferFailed'))(err);
     } finally {
       setSending(false);
     }

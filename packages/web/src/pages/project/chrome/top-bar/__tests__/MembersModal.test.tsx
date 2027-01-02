@@ -39,6 +39,7 @@ vi.mock('@web/data/api/projects', async (importOriginal) => {
 import { MembersModal } from '@web/pages/project/chrome/top-bar/MembersModal';
 import { membersApi } from '@web/data/api/members';
 import { projectsApi } from '@web/data/api/projects';
+import { ApiException } from '@web/data/api/types';
 import type { Member } from '@web/data/api/members';
 import { useUIStore } from '@web/stores/ui';
 import { expectNoA11yViolations } from '@web/test-utils/a11y';
@@ -281,6 +282,15 @@ describe('MembersModal waiting buttons', () => {
     reply.reject();
     await waitFor(() => expect(action).not.toHaveAttribute('aria-busy'));
     expect(screen.getByTestId('members-modal-remove-confirm')).toBeInTheDocument();
+  });
+
+  it('says why the server refused a removal under the headline', async () => {
+    vi.mocked(membersApi.remove).mockRejectedValue(new ApiException({ status: 409, message: 'This project is archived.', fromServer: true }));
+    await openRemoveConfirm();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Could not remove the member. Please try again.', { description: 'This project is archived.' }),
+    );
   });
 
   it('leaves a second member\'s remove confirmation open when the earlier removal answers', async () => {

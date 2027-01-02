@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@web/components/ui/select';
 import { studiosApi } from '@web/data/api/studios';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { useTranslation } from '@web/i18n/use-translation';
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
@@ -94,9 +94,7 @@ export function TransferStudioSection({
     },
     onError: (err) =>
       toast.error(
-        err instanceof ApiException
-          ? err.message
-          : t('studio.container.members.actionFailed'),
+        serverMessage(err, t('studio.container.members.actionFailed')),
       ),
   });
 
@@ -109,9 +107,7 @@ export function TransferStudioSection({
     },
     onError: (err) =>
       toast.error(
-        err instanceof ApiException
-          ? err.message
-          : t('studio.container.settings.transferWithdrawFailed'),
+        serverMessage(err, t('studio.container.settings.transferWithdrawFailed')),
       ),
   });
 

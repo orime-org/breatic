@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { serverWords } from '@web/data/api/server-message';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { toast } from '@web/lib/toast';
 
@@ -13,7 +14,6 @@ import { toast } from '@web/lib/toast';
 export function toastFailure(title: string): (err: unknown) => void {
   return (err) => {
     if (isTierLimitRefusal(err)) return;
-    const message = err instanceof Error ? err.message : '';
-    toast.error(title, { description: message || undefined });
+    toast.error(title, { description: serverWords(err) ?? undefined });
   };
 }

@@ -4,6 +4,7 @@
 import * as React from 'react';
 import { Button } from '@web/components/ui/button';
 import { authApi } from '@web/data/api/auth';
+import { serverMessage } from '@web/data/api/server-message';
 import { useTranslation } from '@web/i18n/use-translation';
 import { getDesktopBridge } from '@web/lib/desktop-bridge';
 import { toast } from '@web/lib/toast';
@@ -48,8 +49,8 @@ export function DesktopGoogleSignIn({ referralCode, next, busy }: DesktopGoogleS
     try {
       const { user } = await authApi.desktopExchange(result);
       if (mounted.current) completeSignIn(user, next);
-    } catch {
-      toast.error(failedText);
+    } catch (err) {
+      toast.error(serverMessage(err, failedText));
       if (mounted.current) setWaiting(false);
     } finally {
       if (mounted.current) setExchanging(false);

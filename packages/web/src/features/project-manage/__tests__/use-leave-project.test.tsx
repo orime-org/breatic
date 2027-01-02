@@ -114,6 +114,15 @@ describe('useLeaveProject', () => {
     expect(client.getQueryData(['project', 'p1'])).toEqual({ id: 'p1' });
   });
 
+  it('toasts the headline alone when the request never reached us', async () => {
+    vi.mocked(projectsApi.leave).mockRejectedValue(new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true }));
+    const { result } = setup();
+
+    act(() => result.current.leave());
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Couldn\'t leave', { description: undefined }));
+  });
+
   it('reports pending while the request is in flight', async () => {
     const pending = deferred<{ ok: true }>();
     vi.mocked(projectsApi.leave).mockReturnValue(pending.promise);

@@ -12,6 +12,7 @@ vi.mock('@web/data/api/projects', async (importOriginal) => ({
 }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 import { isStudioProjectsListKey, projectsApi, studioProjectsListKey } from '@web/data/api/projects';
+import { ApiException } from '@web/data/api/types';
 import { toast } from 'sonner';
 import { t } from '@breatic/shared';
 import { useRenameProject } from '@web/features/project-manage/use-rename-project';
@@ -114,7 +115,7 @@ describe('useRenameProject (#1068: rename refreshes the studio list)', () => {
   });
 
   it('shows an i18n toast (not a hardcoded English string) and rolls back on failure (#1091)', async () => {
-    vi.mocked(projectsApi.rename).mockRejectedValueOnce(new Error('boom'));
+    vi.mocked(projectsApi.rename).mockRejectedValueOnce(new ApiException({ status: 409, message: 'This project is archived.', fromServer: true }));
     const client = new QueryClient({
       defaultOptions: {
         queries: { retry: false },
@@ -141,9 +142,9 @@ describe('useRenameProject (#1068: rename refreshes the studio list)', () => {
     const [title, opts] = vi.mocked(toast.error).mock.calls[0];
     expect(title).toBe(t('project.header.renameFailed'));
     expect(title).not.toBe('Project rename failed');
-    // The error detail is surfaced as the toast description.
+    // The server's own reason is surfaced as the toast description.
     expect((opts as { description?: string } | undefined)?.description).toBe(
-      'boom',
+      'This project is archived.',
     );
     // Optimistic update rolled back to the previous name.
     expect(

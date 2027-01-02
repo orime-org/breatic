@@ -101,7 +101,7 @@ import {
 } from '@web/spaces/canvas/group-geometry';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { canvasApi } from '@web/data/api/canvas';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { toast } from '@web/lib/toast';
 
@@ -840,7 +840,7 @@ export function useNodeCreation(
           });
           nodes = fillMissingMedia(replaceAddresses(nodes, new Map(Object.entries(map))), media);
         } catch (err) {
-          if (!isTierLimitRefusal(err)) toast.error(err instanceof ApiException && err.fromServer ? err.message : t('canvas.paste.failed'));
+          if (!isTierLimitRefusal(err)) toast.error(serverMessage(err, t('canvas.paste.failed')));
           return null;
         }
       }

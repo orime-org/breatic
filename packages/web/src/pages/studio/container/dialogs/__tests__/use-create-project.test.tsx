@@ -100,6 +100,13 @@ describe('useCreateProject — navigates INTO the new project (decision B)', () 
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
   });
 
+  it('toasts the headline alone for an answer our server did not write', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(new ApiException({ status: 403, message: 'Request failed with status code 403', fromServer: false }));
+    setup();
+    screen.getByRole('button', { name: 'go' }).click();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Couldn\'t create the project', { description: undefined }));
+  });
+
   // inner#1490: one press, one project, however often it is pressed while
   // the first is out.
   it('creates one project for presses made while the first is out', async () => {

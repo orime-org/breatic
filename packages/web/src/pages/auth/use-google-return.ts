@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { authApi } from '@web/data/api/auth';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { reportConversion } from '@web/data/analytics';
 import { toCurrentUser, useCurrentUserStore } from '@web/stores/current-user';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -114,7 +114,7 @@ export function useGoogleReturn(arrival: GoogleArrival, handling: GoogleReturnHa
       void changeLocale(user.locale);
       navigate(latest.current.destination(answer.created), { replace: true });
     }).catch((err: unknown) => {
-      setError(err instanceof ApiException ? err.message : t('auth.login.failed'));
+      setError(serverMessage(err, t('auth.login.failed')));
     });
   }, [arrival, navigate, setParams, signIn, t]);
 

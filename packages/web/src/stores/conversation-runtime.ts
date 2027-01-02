@@ -21,6 +21,7 @@ import { t } from '@breatic/shared';
 import { toast } from '@web/lib/toast';
 
 import { chatApi } from '@web/data/api/chat';
+import { serverMessage } from '@web/data/api/server-message';
 import { UploadFailedError, uploadMedia } from '@web/data/upload/media-upload';
 import { getRunning, runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { ApiException } from '@web/data/api/types';
@@ -1553,13 +1554,13 @@ async function move(projectId: string, { id, beforeId }: { id: string; beforeId:
       const rail = s.listByProject[projectId];
       return rail === undefined ? s : { listByProject: { ...s.listByProject, [projectId]: rail.map((c, at) => ({ ...c, sortOrder: at })) } };
     });
-  } catch {
+  } catch (err) {
     if (visit.signal.aborted) return;
     useStore.setState((s) => {
       const back = placed(s.listByProject[projectId] ?? [], id, wasBefore);
       return back === null ? s : { listByProject: { ...s.listByProject, [projectId]: back } };
     });
-    toast.error(t('chat.agent.moveFailed'));
+    toast.error(serverMessage(err, t('chat.agent.moveFailed')));
   }
 }
 

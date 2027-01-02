@@ -26,6 +26,7 @@ import { CREDIT_SOURCE_KINDS, isPurchased } from '@breatic/shared';
 import type { PurchaseRow } from '@breatic/shared';
 import en from '@locales/en.json';
 
+import { ApiException } from '@web/data/api/types';
 import { PurchasesSection } from '@web/features/credits/sections/PurchasesSection';
 
 const history = vi.fn();
@@ -614,5 +615,17 @@ describe('sending the confirmation again', () => {
       expect(toastError).toHaveBeenCalled();
     });
     expect(toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['what the server said', new ApiException({ status: 429, message: 'Too many requests, please try again later', fromServer: true }), 'Too many requests, please try again later'],
+    ['our own words when the request never reached us', new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true }), 'That letter still could not be sent.'],
+  ])('tells a refused resend with %s', async (_what, err, told) => {
+    const user = userEvent.setup();
+    resendConfirmation.mockRejectedValue(err);
+    history.mockResolvedValue({ items: [row({ paymentId: 'b', canResend: true })], nextCursor: null });
+    renderHistory();
+    await user.click(await screen.findByTestId('resend-confirmation'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(told));
   });
 });

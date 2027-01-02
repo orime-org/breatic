@@ -23,6 +23,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { authApi } from '@web/data/api/auth';
+import { ApiException } from '@web/data/api/types';
 import LoginPage from '@web/pages/auth/LoginPage';
 import { useCurrentUserStore } from '@web/stores';
 import { getLocale } from '@breatic/shared';
@@ -198,6 +199,16 @@ describe('LoginPage', () => {
     const idle = await screen.findByRole('button', { name: 'Sign in' });
     expect(idle).not.toHaveAttribute('aria-busy');
     expect(idle).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('says sign-in failed in our own words when the request never reached us', async () => {
+    vi.mocked(authApi.login).mockRejectedValueOnce(new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true }));
+
+    setup();
+    await signIn();
+
+    expect(await screen.findByText('Sign-in failed. Please try again.')).toBeInTheDocument();
+    expect(screen.queryByText('Network Error')).toBeNull();
   });
 
   // #302: the terms line sits at the foot of the card, after the cross-link.

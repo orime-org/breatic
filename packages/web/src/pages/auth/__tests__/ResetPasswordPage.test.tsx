@@ -95,7 +95,7 @@ describe('ResetPasswordPage with a reset link', () => {
     await submitToken(user);
     expect(screen.getByRole('button', { name: 'Saving...' })).toHaveAttribute('aria-busy', 'true');
 
-    fail(new ApiException({ status: 400, message: 'This link has expired.' }));
+    fail(new ApiException({ status: 400, message: 'This link has expired.', fromServer: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This link has expired.');
     const idle = screen.getByRole('button', { name: 'Save password' });
     expect(idle).not.toHaveAttribute('aria-busy');
@@ -140,7 +140,7 @@ describe('ResetPasswordPage with a recovery code', () => {
     await submitRecovery(user);
     expect(screen.getByRole('button', { name: 'Saving...' })).toHaveAttribute('aria-busy', 'true');
 
-    fail(new ApiException({ status: 400, message: 'That recovery code is wrong.' }));
+    fail(new ApiException({ status: 400, message: 'That recovery code is wrong.', fromServer: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent('That recovery code is wrong.');
     const idle = screen.getByRole('button', { name: 'Save password' });
     expect(idle).not.toHaveAttribute('aria-busy');

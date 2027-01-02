@@ -15,6 +15,7 @@ import {
   fetchAgentInstructions,
   saveAgentInstructions,
 } from '@web/data/api/agent-instructions';
+import { serverMessage } from '@web/data/api/server-message';
 import { useTranslation } from '@web/i18n/use-translation';
 import { compositionEnd, keyBelongsToInputMethod } from '@web/lib/composition-end';
 import { withNames } from '@web/lib/slotted-text';
@@ -42,8 +43,8 @@ async function saveInstructions(client: QueryClient, projectId: string, text: st
     client.setQueryData(key, saved);
     toast.success(translate(saved.text === '' ? 'chat.instructions.cleared' : 'chat.instructions.saved'));
     return true;
-  } catch {
-    toast.error(translate('chat.instructions.saveFailed'));
+  } catch (err) {
+    toast.error(serverMessage(err, translate('chat.instructions.saveFailed')));
     return false;
   }
 }

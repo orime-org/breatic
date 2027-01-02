@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { authApi } from '@web/data/api/auth';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { applyPersonalStudio, useCurrentUserStore } from '@web/stores/current-user';
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -88,9 +88,7 @@ export default function SlugSetupPage(): React.JSX.Element {
       // while submitting), so a slug taken in the meantime is always its to
       // show; anything else goes to the form line.
       if (!(await slugFieldShowsConflict(queryClient, err, trimmed, () => true))) {
-        setFormError(
-          err instanceof ApiException ? err.message : t('auth.onboarding.failed'),
-        );
+        setFormError(serverMessage(err, t('auth.onboarding.failed')));
       }
     } finally {
       setSubmitting(false);

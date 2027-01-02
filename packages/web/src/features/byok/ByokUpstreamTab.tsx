@@ -32,6 +32,7 @@ import { Label } from '@web/components/ui/label';
 import { PasswordInput } from '@web/components/ui/password-input';
 import { ScrollArea } from '@web/components/ui/scroll-area';
 import { byokApi, type ByokSavedKey, type ByokUpstream, type ByokView } from '@web/data/api/byok';
+import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { rereadByok } from '@web/features/byok/byok-query';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -579,7 +580,7 @@ function SavedKeyActions({
       setDeleting(false);
       toast.success(t('byok.deleted', { upstream: upstream.name }));
     },
-    onError: () => toast.error(t('byok.deleteFailed')),
+    onError: (err) => toast.error(serverMessage(err, t('byok.deleteFailed'))),
   });
 
   const set = models.filter((m) => m.upstream === id).map((m) => m.model);

@@ -11,7 +11,7 @@ import { DesktopGoogleSignIn } from '@web/pages/auth/DesktopGoogleSignIn';
 import { getDesktopBridge } from '@web/lib/desktop-bridge';
 
 import { authApi } from '@web/data/api/auth';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { trackEvent } from '@web/data/analytics';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
@@ -198,8 +198,7 @@ export default function LoginPage(): React.JSX.Element {
       if (!mounted.current) return;
       completeSignIn(user, next);
     } catch (err) {
-      const message =
-        err instanceof ApiException ? err.message : t('auth.login.failed');
+      const message = serverMessage(err, t('auth.login.failed'));
       if (mounted.current) setFormError(message);
     } finally {
       pending.current = false;

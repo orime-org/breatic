@@ -220,13 +220,23 @@ describe('ShareDialog pending invitations', () => {
 
   it('keeps a refused revoke visible and reports the server message', async () => {
     listPending.mockResolvedValue([EMAIL]);
-    revoke.mockRejectedValueOnce(new ApiException({ status: 409, message: 'The invitation has already changed.' }));
+    revoke.mockRejectedValueOnce(new ApiException({ status: 409, message: 'The invitation has already changed.', fromServer: true }));
     const user = userEvent.setup();
     setup();
     await screen.findByText(EMAIL.email);
     await user.click(screen.getByRole('button', { name: t('share.revoke') }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The invitation has already changed.'));
     expect(screen.getByText(EMAIL.email)).toBeInTheDocument();
+  });
+
+  it('reports a revoke that never reached us in our own words', async () => {
+    listPending.mockResolvedValue([EMAIL]);
+    revoke.mockRejectedValueOnce(new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true }));
+    const user = userEvent.setup();
+    setup();
+    await screen.findByText(EMAIL.email);
+    await user.click(screen.getByRole('button', { name: t('share.revoke') }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('share.revokeFailed')));
   });
 
   it('tracks the revoke wait on its own row while another invitation is revoked', async () => {

@@ -16,7 +16,7 @@ import {
 import { Button } from '@web/components/ui/button';
 import { Textarea } from '@web/components/ui/textarea';
 import { roleUpgradeRequestsApi } from '@web/data/api/role-upgrade-requests';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { useTranslation } from '@web/i18n/use-translation';
 import { canRequestEditorAccess, type ProjectRole } from '@breatic/shared';
 
@@ -123,8 +123,7 @@ function ClickableRequestRoleTag({
       await queryClient.invalidateQueries({ queryKey: liveKey });
     },
     onError: (err) => {
-      const msg =
-        err instanceof ApiException ? err.message : t('roleTag.upgradeRequest.toast.failed');
+      const msg = serverMessage(err, t('roleTag.upgradeRequest.toast.failed'));
       toast.error(msg);
     },
   });
@@ -138,10 +137,7 @@ function ClickableRequestRoleTag({
       await queryClient.invalidateQueries({ queryKey: liveKey });
     },
     onError: (err) => {
-      const msg =
-        err instanceof ApiException
-          ? err.message
-          : t('roleTag.upgradeRequest.toast.withdrawFailed');
+      const msg = serverMessage(err, t('roleTag.upgradeRequest.toast.withdrawFailed'));
       toast.error(msg);
     },
   });
