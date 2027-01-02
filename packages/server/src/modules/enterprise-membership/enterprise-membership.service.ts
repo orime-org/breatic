@@ -2,8 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { changeMembershipTier, db, enterpriseMembershipResultSchema, getEnterpriseMembershipProfile, getEnterpriseMembershipList, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@breatic/core";
-import type { EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@breatic/core";
+import type { EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, EnterpriseMembershipWrite, EnterpriseRenewalStop } from "@breatic/core";
+import { openNextRenewalStopRound, openRenewalStop, readRenewalStop } from "@breatic/domain";
+import { wakeCommerceRelay } from "@server/modules/commerce/commerce-relay.js";
 import * as operationRepo from "@server/modules/enterprise-membership/enterprise-membership.repo.js";
+import * as retryRepo from "@server/modules/enterprise-membership/renewal-stop-retry.repo.js";
 import { getEnterpriseAccountPageLimits } from "@server/config/limits.js";
 
 /** The signed identity and validated facts of one save. */
@@ -20,6 +23,9 @@ export type MembershipAnswer<T> =
   | { status: 200; body: T }
   | { status: 404; body: { code: "not_found" } }
   | { status: 409; body: { code: "idempotency_conflict" } };
+
+/** A stored operation with its renewal stop, when the conversion opened one (inner#2537). */
+export type OperationRead = EnterpriseMembershipResult & { renewalStop?: EnterpriseRenewalStop };
 
 /**
  * Read current membership facts and effective entitlement from one snapshot.
@@ -51,9 +57,11 @@ export async function list(query: { page: number; pageSize: number }): Promise<M
  * @returns The original result or the currently missing record.
  * @throws {Error} When the database fails or the stored result is invalid.
  */
-export async function operation(key: string): Promise<MembershipAnswer<EnterpriseMembershipResult>> {
+export async function operation(key: string): Promise<MembershipAnswer<OperationRead>> {
   const found = await operationRepo.findOperation(key);
-  return found === null ? { status: 404, body: { code: "not_found" } } : { status: 200, body: found.result };
+  if (found === null) return { status: 404, body: { code: "not_found" } };
+  const renewalStop = await readRenewalStop(key);
+  return { status: 200, body: renewalStop === null ? found.result : { ...found.result, renewalStop } };
 }
 
 /**
@@ -63,7 +71,8 @@ export async function operation(key: string): Promise<MembershipAnswer<Enterpris
  * @throws {Error} When any database write fails; the enclosing transaction rolls back.
  */
 export async function save(request: MembershipSaveRequest): Promise<MembershipAnswer<EnterpriseMembershipResult>> {
-  return db.transaction(async (tx): Promise<MembershipAnswer<EnterpriseMembershipResult>> => {
+  let opened = false;
+  const answer = await db.transaction(async (tx): Promise<MembershipAnswer<EnterpriseMembershipResult>> => {
     await operationRepo.lockOperationKey(request.key, tx);
     const previous = await operationRepo.findOperation(request.key, tx);
     if (previous !== null) {
@@ -86,9 +95,55 @@ export async function save(request: MembershipSaveRequest): Promise<MembershipAn
       const enterprise = await writeEnterpriseMembershipRecord(request.userId, request.body, fallbackTier, (before.enterprise?.revision ?? 0) + 1, tx);
       await changeMembershipTier(request.userId, "enterprise", "manual", request.key, tx);
       result = { status: "applied", operation: metadata, before, after: { userId: request.userId, storedTier: "enterprise", enterprise } };
+      opened = await openRenewalStop({ conversionKey: request.key, userId: request.userId, fromTier: before.storedTier }, tx);
     }
     result = enterpriseMembershipResultSchema.parse(result);
     await operationRepo.insertOperation({ ...request, result }, tx);
     return { status: 200, body: result };
   });
+  if (opened) wakeCommerceRelay();
+  return answer;
+}
+
+/** The signed identity of one back-office retry of a renewal stop. */
+export interface RenewalStopRetryRequest {
+  key: string;
+  hash: string;
+  conversionKey: string;
+  adminId: string;
+}
+
+/** The answer to a retry: the stop's next round (200), or why it may not be retried (409), as stored. */
+export interface RetryAnswer {
+  status: 200 | 409;
+  body: Record<string, unknown>;
+}
+
+/**
+ * Open the next round of a renewal stop that needs reconciliation (inner#2537
+ * checklist 12). Every answer, a refusal included, is stored under the
+ * retry's key in the same transaction and replayed for the same request; the
+ * key sent with another request is a conflict.
+ * @param request - The signed retry.
+ * @returns The stop's new round, or a 409.
+ * @throws {Error} When any database write fails; the transaction rolls back.
+ */
+export async function retryRenewalStop(request: RenewalStopRetryRequest): Promise<RetryAnswer> {
+  let opened = false;
+  const answer = await db.transaction(async (tx): Promise<RetryAnswer> => {
+    await retryRepo.lockRetryKey(request.key, tx);
+    const previous = await retryRepo.findRetry(request.key, tx);
+    if (previous !== null) {
+      return previous.requestHash === request.hash
+        ? { status: previous.status, body: previous.body }
+        : { status: 409, body: { code: "idempotency_conflict" } };
+    }
+    const next = await openNextRenewalStopRound(request.conversionKey, tx);
+    opened = next !== null;
+    const decided: RetryAnswer = next === null ? { status: 409, body: { code: "renewal_stop_not_retryable" } } : { status: 200, body: next };
+    await retryRepo.insertRetry({ ...request, status: decided.status, body: decided.body }, tx);
+    return decided;
+  });
+  if (opened) wakeCommerceRelay();
+  return answer;
 }

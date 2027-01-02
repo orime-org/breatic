@@ -13,10 +13,12 @@ import { z } from "zod";
 import {
   REFUND_STEPS,
   accountLookupRequestSchema,
+  backOfficeOperationKeySchema,
   conversionReportSchema,
   paymentGrantRequestSchema,
   refundLotFactsRequestSchema,
   refundStepRequestSchema,
+  renewalStopReceiptSchema,
   subscriptionFactRequestSchema,
   validate,
 } from "@breatic/core";
@@ -24,6 +26,7 @@ import { lookupAccounts, readAccount } from "@server/modules/commerce/commerce-a
 import { reportConversion } from "@server/modules/commerce/commerce-conversions.service.js";
 import { readRefundLotFacts } from "@server/modules/commerce/commerce-refund-lots.service.js";
 import { applyRefundStep } from "@server/modules/commerce/commerce-refund-steps.service.js";
+import { receiveRenewalStopReceipt } from "@server/modules/commerce/commerce-renewal-stops.service.js";
 import { applySubscriptionFact } from "@server/modules/commerce/commerce-subscription-facts.service.js";
 import { grantPayment } from "@server/modules/commerce/payment-grant.service.js";
 
@@ -81,5 +84,17 @@ export function registerCommerceRoutes(app: Hono): void {
   );
   app.post(`${BASE}/conversions`, validate("json", conversionReportSchema), async (c) =>
     send(c, await reportConversion(c.req.valid("json"))),
+  );
+  app.put(
+    `${BASE}/enterprise-renewal-stops/:conversionKey/attempts/:attempt`,
+    validate("param", z.object({
+      conversionKey: backOfficeOperationKeySchema,
+      attempt: z.string().regex(/^[1-9][0-9]{0,8}$/).transform(Number),
+    })),
+    validate("json", renewalStopReceiptSchema),
+    async (c) => {
+      const { conversionKey, attempt } = c.req.valid("param");
+      return send(c, await receiveRenewalStopReceipt(conversionKey, attempt, c.req.valid("json")));
+    },
   );
 }
