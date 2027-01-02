@@ -25,7 +25,7 @@ vi.mock('@web/data/yjs/space-rpc-client', async (importOriginal) => ({ ...(await
 import { byokApi, type KeyPlan } from '@web/data/api/byok';
 import { canvasApi } from '@web/data/api/canvas';
 import { modelsApi } from '@web/data/api';
-import { uploadMedia } from '@web/data/upload/media-upload';
+import { uploadMedia, UploadFailedError } from '@web/data/upload/media-upload';
 import { waitForUploadEnding } from '@web/data/upload/upload-status';
 import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
 import * as canvasSpace from '@web/data/yjs/canvas-space';
@@ -657,6 +657,15 @@ describe('the other tools of the page', () => {
     fillFileInput.mockResolvedValueOnce(false);
     expect((await call(agent(), 'upload_file', { path: '../secret' })).error).toBe(true);
     expect(document.querySelector('input')).toBeNull();
+  });
+
+  it.each([['storage', 'storageFull'], ['unsupportedType', 'unsupportedType']] as const)('says why a file was not stored: %s', async (reason, sentence) => {
+    vi.mocked(uploadMedia).mockRejectedValueOnce(new UploadFailedError(reason));
+    fillFileInput.mockImplementationOnce(async (_run: string, _path: string, id: string) => {
+      Object.defineProperty(document.getElementById(id), 'files', { value: [new File(['x'], 'x.png')] });
+      return true;
+    });
+    expect(await call(agent(), 'upload_file', { path: 'x.png' })).toEqual({ text: `The file was not stored: ${t(`spaces.document.media.failure.${sentence}`)}`, error: true });
   });
 
   it('hears on the Project document that its upload ended, and only while it uploads', async () => {

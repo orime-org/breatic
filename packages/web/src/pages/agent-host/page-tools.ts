@@ -22,6 +22,7 @@ import {
   spaceRequestInputSchema,
   spacesForModel,
   summariesOf,
+  t,
   withCanvasReads,
   withoutProposed,
   type DesktopAgentHost,
@@ -33,7 +34,8 @@ import {
 import { z } from 'zod';
 
 import type { localAgentApi } from '@web/data/api/local-agent';
-import { uploadMedia } from '@web/data/upload/media-upload';
+import { uploadMedia, UploadFailedError } from '@web/data/upload/media-upload';
+import { FAILURE_MESSAGE, FILE_FAILURE_REASON } from '@web/data/upload/upload-failure-text';
 import { hearUploadEndings } from '@web/data/upload/upload-status';
 import { AnnotationWriteRefused, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { isNodeLocked, readNodes, runCanvasUndoBatch, setNodeName } from '@web/data/yjs/canvas-space';
@@ -236,7 +238,10 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
         const filled = await host.fillFileInput(runId, path, field.id);
         const file = field.files?.[0];
         if (!filled || file === undefined) throw new ToolRefusal(`${path} is not a file inside the project folder.`);
-        const stored = await uploadMedia(file, { projectId, derived: true }, undefined, signal);
+        const stored = await uploadMedia(file, { projectId, derived: true }, undefined, signal).catch((err: unknown) => {
+          if (err instanceof UploadFailedError) throw new ToolRefusal(`The file was not stored: ${t(FAILURE_MESSAGE[FILE_FAILURE_REASON[err.reason]])}`);
+          throw err;
+        });
         return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
       } finally {
         field.remove();
