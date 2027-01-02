@@ -38,13 +38,16 @@ CREATE TABLE enterprise_renewal_stops (
   ),
   CONSTRAINT enterprise_renewal_stops_alert_check CHECK (alert_mailed_at IS NULL OR alert_opened_at IS NOT NULL)
 );
+--> statement-breakpoint
 
 -- The sweep's two reads: rounds past their deadline, and alerts not yet mailed.
 CREATE INDEX enterprise_renewal_stops_pending_deadline_idx
   ON enterprise_renewal_stops (deadline_at) WHERE status = 'pending' AND deleted_at IS NULL;
+--> statement-breakpoint
 CREATE INDEX enterprise_renewal_stops_unmailed_idx
   ON enterprise_renewal_stops (alert_opened_at)
   WHERE status = 'needs_reconciliation' AND alert_mailed_at IS NULL AND deleted_at IS NULL;
+--> statement-breakpoint
 
 CREATE TABLE enterprise_renewal_stop_retry_operations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
