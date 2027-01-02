@@ -32,9 +32,9 @@ describe("PixVerse V7 bodies", () => {
     );
     expect(body).toEqual({
       prompt: "@image2  runs like @video1 的运镜, to @audio1 ",
-      images: [{ image: IMAGE, ref_name: "image1" }, { image: IMAGE, ref_name: "image2" }],
-      videos: [CLIP],
-      audios: [VOICE],
+      reference_images: [{ image: IMAGE, ref_name: "image1" }, { image: IMAGE, ref_name: "image2" }],
+      reference_videos: [CLIP],
+      reference_audios: [VOICE],
       aspect_ratio: "auto",
       duration: 5,
       resolution: "720p",

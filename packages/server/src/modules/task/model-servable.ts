@@ -9,6 +9,7 @@
 import { logger } from "@breatic/core";
 import { inputRefusalError, inputRefusalFor, llmServability, servability, unservableError, type Servability } from "@breatic/domain";
 import type { KeySet, Route } from "@breatic/provider";
+import type { RefusalShown } from "@breatic/shared";
 import type { EstimateInput } from "@breatic/shared/pricing";
 
 /**
@@ -58,6 +59,7 @@ function refuseUnservable(served: Servability, displayName: string): void {
  * @param route - How the run chooses its upstream; the weights when left out.
  * @param context - Who and where, for the log line.
  * @param keys - The key set the run goes out on (inner#1953); the deployment's when absent.
+ * @param by - The tool, or the way picked in it, the run is of; left out where the user picked the model.
  * @returns Nothing when an upstream takes the run.
  * @throws {ValidationError} When none does, naming the limit.
  */
@@ -68,9 +70,10 @@ export async function assertTakesInput(
   route: Route | undefined,
   context: Record<string, unknown>,
   keys?: KeySet,
+  by?: RefusalShown["by"],
 ): Promise<void> {
   const refusal = await inputRefusalFor(model, input, route, keys);
   if (refusal === null) return;
   logger.warn({ ...context, model, reason: "input_refused", refusal }, "execute_gate_rejected");
-  throw inputRefusalError(refusal, displayName);
+  throw inputRefusalError(refusal, displayName, by);
 }

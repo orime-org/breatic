@@ -125,6 +125,54 @@ describe("/probe", () => {
   });
 
   /**
+   * Encode a tone.
+   * @param args - How ffmpeg writes it, its file name last.
+   * @returns The bytes.
+   */
+  function tone(...args: string[]): Buffer {
+    const path = join(dir, args.at(-1)!);
+    execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-f", "lavfi", "-i", ...args.slice(0, -1), path]);
+    return readFileSync(path);
+  }
+
+  it.each([
+    ["an M4A cut to a model's longest", 15, ["sine=f=440:sample_rate=48000:d=15", "-ac", "2", "-c:a", "aac", "-movflags", "+faststart", "whole.m4a"]],
+    ["an M4A cut to a model's shortest", 2, ["sine=f=440:sample_rate=48000:d=2", "-c:a", "aac", "-movflags", "+faststart", "short.m4a"]],
+    ["one of many channels at a rate MP3 has none of", 3.3, ["sine=f=440:sample_rate=96000:d=3.3", "-af", "pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0", "-c:a", "aac", "-movflags", "+faststart", "many.m4a"]],
+    ["a narrow recording", 2, ["sine=f=440:sample_rate=8000:d=2", "-c:a", "pcm_s16le", "narrow.wav"]],
+  ])("makes an MP3 of %s that plays exactly as long as it", async (_what, seconds, args) => {
+    const answer = await readProbeAnswer(await probe(await objectUrl(tone(...args)), { modelAudio: { version: 1, kbps: 192 } }));
+
+    const path = join(dir, "made.mp3");
+    writeFileSync(path, answer.modelAudio!);
+    const [codec, rate, duration] = execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate:format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }).split(/[\n,]/);
+    expect([codec, rate]).toEqual(["mp3", "44100"]);
+    expect(Number(duration)).toBeCloseTo(seconds, 3);
+  });
+
+  it("keeps the whole sound of an MP3 that states no length and reads as a shorter one", async () => {
+    const source = tone("anoisesrc=d=4:a=0.8:r=44100", "-af", "apad=whole_dur=12", "-c:a", "libmp3lame", "-q:a", "2", "-write_xing", "0", "unstated.mp3");
+    const answer = await readProbeAnswer(await probe(await objectUrl(source), { modelAudio: { version: 1, kbps: 192 } }));
+
+    const path = join(dir, "made.mp3");
+    writeFileSync(path, answer.modelAudio!);
+    expect(answer.report.durationSeconds).toBeLessThan(11);
+    expect(Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }))).toBeCloseTo(12, 1);
+  });
+
+  it("makes no MP3 of a file that holds no sound", async () => {
+    const answer = await readProbeAnswer(await probe(await objectUrl(film), { modelAudio: { version: 1, kbps: 192 } }));
+
+    expect(answer).toMatchObject({ answered: true, modelAudio: null });
+  });
+
+  it("answers 500, and no shortened MP3, when the source breaks off while it is made", async () => {
+    const answer = await probe(await objectUrl(tone("sine=f=440:sample_rate=48000:d=30", "-c:a", "pcm_s16le", "long.wav"), 2), { modelAudio: { version: 1, kbps: 192 } });
+
+    expect(answer.status).toBe(500);
+  });
+
+  /**
    * Have one tool killed as soon as it starts, as the kernel does when memory
    * runs out: the container itself stays up.
    * @param program - The tool.

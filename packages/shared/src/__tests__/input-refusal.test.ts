@@ -11,7 +11,8 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { inputRefusalText } from "@shared/input-refusal.js";
-import { resetLocales, setLocale, setLocaleMessages } from "@shared/i18n/index.js";
+import type { MediaLimit } from "@shared/media-limits.js";
+import { resetLocales, setLocale, setLocaleMessages, setLocaleResolver } from "@shared/i18n/index.js";
 import { INTERFACE_LOCALE_CODES } from "@shared/i18n/interface-locales.js";
 
 const LOCALES = INTERFACE_LOCALE_CODES;
@@ -148,6 +149,120 @@ describe("inputRefusalText", () => {
         const text = inputRefusalText(refusal, model);
         expect(text, `${code}: ${JSON.stringify(refusal)}`).toContain(model);
         expect(text, `${code}: ${JSON.stringify(refusal)}`).not.toMatch(/server\.model/);
+      }
+    }
+  });
+});
+
+describe("inputRefusalText for a file the model does not take (inner#2134)", () => {
+  const model = "MiniMax H3";
+  const said = (media: MediaLimit): string => inputRefusalText({ reason: "r", media }, model);
+  const size = [240, 320] as const;
+  /** The sentence with each size held on one line. */
+  const tight = (text: string): string => text.replace(/(\d) × (?=\d)/g, "$1\u00a0×\u00a0").replace(/(\d) (?=MB)/g, "$1\u00a0");
+
+  it("names the file, the model's limit and what the file is", () => {
+    setLocaleMessages("en", catalog("en"));
+    setLocale("en");
+    expect(said({ field: "videos", name: "video", item: 2, measure: "bytes", max: 50_000_000, actual: { bytes: 82_000_000 } }))
+      .toBe(tight("Video 2: MiniMax H3 takes files up to 50 MB. This one is 82 MB."));
+    expect(said({ field: "videos", name: "video", measure: "format", containers: ["mp4", "mov"], actual: { mimeType: "video/webm" } }))
+      .toBe("Video: MiniMax H3 takes only MP4 / MOV files. This one is WebM.");
+    expect(said({ field: "image", name: "first_frame", measure: "side", min: 300, actual: { size } }))
+      .toBe(tight("First frame: MiniMax H3 needs at least 300 pixels on each side. This one is 240 × 320."));
+    expect(said({ field: "end_image", name: "end_frame", measure: "side", max: 100, actual: { size } }))
+      .toBe(tight("End frame: MiniMax H3 takes at most 100 pixels on each side. This one is 240 × 320."));
+    expect(said({ field: "style_images", name: "style", item: 1, measure: "ratio", max: 2.5, actual: { size } }))
+      .toBe(tight("Style picture 1: MiniMax H3 takes a long side up to 2.5 times the short side. This one is 240 × 320."));
+    expect(said({ field: "reference_images", name: "reference", item: 2, measure: "ratio", max: 2.5, actual: { size } }))
+      .toBe(tight("Reference picture 2: MiniMax H3 takes a long side up to 2.5 times the short side. This one is 240 × 320."));
+    expect(said({ field: "images", name: "image", measure: "pixels", min: 262_144, actual: { size } }))
+      .toBe(tight("Image: MiniMax H3 needs at least 262,144 pixels in all (width × height). This one is 240 × 320."));
+    expect(said({ field: "videos", name: "video", measure: "pixels", max: 70_000, actual: { size } }))
+      .toBe(tight("Video: MiniMax H3 takes at most 70,000 pixels in all (width × height). This one is 240 × 320."));
+    expect(said({ field: "videos", name: "video", measure: "sizes", sizes: [[1280, 720], [720, 720]], actual: { size } }))
+      .toBe(tight("Video: MiniMax H3 takes only these sizes: 1280 × 720 / 720 × 720. This one is 240 × 320."));
+  });
+
+  it("tells a song from a vocal, and calls a file by the name the user gave it", () => {
+    setLocaleMessages("en", catalog("en"));
+    setLocale("en");
+    const media = { measure: "bytes", max: 1e6, actual: { bytes: 2e6 } } as const;
+    expect(said({ field: "song", name: "song", ...media })).toMatch(/^Song: /);
+    expect(said({ field: "vocal", name: "vocal", ...media })).toMatch(/^Vocals: /);
+    expect(inputRefusalText({ reason: "r", media: { field: "videos", name: "video", item: 2, ...media } }, model, { file: "Dance take" })).toMatch(/^Dance take: /);
+  });
+
+  it("speaks of the tool, or of the way picked in it, where no model is shown", () => {
+    setLocaleMessages("en", catalog("en"));
+    setLocale("en");
+    const media = { field: "reference_images", name: "reference", measure: "ratio", max: 16, actual: { size } } as const;
+    expect(inputRefusalText({ reason: "r", media }, model, { by: "tool" }))
+      .toBe(tight("Reference picture: This tool takes a long side up to 16 times the short side. This one is 240 × 320."));
+    expect(inputRefusalText({ reason: "r", media }, model, { by: "way" })).toMatch(/^Reference picture: This way takes /);
+    expect(inputRefusalText({ reason: "r", limit: { field: "prompt", measure: "characters", max: 5 } }, model, { by: "tool" })).toBe("This tool takes at most 5 characters in the text.");
+    expect(inputRefusalText({ reason: "r" }, model, { by: "tool" })).toBe("This tool can’t take this run as set up. Change the settings.");
+    expect(inputRefusalText({ reason: "r" }, model, { by: "way" })).toBe("This way can’t take this run as set up. Change the settings or pick another way.");
+  });
+
+  it("writes sizes the way the request's language does, whatever language the process is in", () => {
+    setLocaleMessages("fr", catalog("fr"));
+    setLocaleMessages("ar", catalog("ar"));
+    setLocale("en");
+    try {
+      setLocaleResolver(() => "fr");
+      expect(said({ field: "a", name: "audio", measure: "bytes", max: 15_500_000, actual: { bytes: 2e7 } })).toMatch(/15,5\sMo/);
+      setLocaleResolver(() => "ar");
+      expect(said({ field: "v", name: "video", measure: "ratio", max: 8, actual: { size } })).toMatch(/[\u2066\u2068]240\u00a0×\u00a0320\u2069/);
+    } finally {
+      setLocaleResolver(null);
+    }
+  });
+
+  it.each([
+    ["ru", { 2: "2 раза", 2.5: "2,5 раза", 4: "4 раза", 8: "8 раз", 16: "16 раз" }],
+    ["uk", { 2: "2 рази", 2.5: "2,5 раза", 4: "4 рази", 8: "8 разів", 16: "16 разів" }],
+    ["ar", { 2: "ضعفي", 2.5: "2.5 ضعف", 4: "4 أضعاف", 8: "8 أضعاف", 16: "16 ضعف" }],
+  ])("counts how many times as long a side may be in %s", (code, forms) => {
+    setLocaleMessages(code, catalog(code));
+    setLocale(code);
+    for (const [max, form] of Object.entries(forms)) {
+      expect(said({ field: "v", name: "video", measure: "ratio", max: Number(max), actual: { size } })).toMatch(new RegExp(`${form.replace(".", "[.,٫]")}(?!\\p{L})`, "u"));
+    }
+  });
+
+  it("never shows a file over the limit as the same size as the limit", () => {
+    setLocaleMessages("en", catalog("en"));
+    setLocale("en");
+    expect(said({ field: "audios", name: "audio", measure: "bytes", max: 15_728_640, actual: { bytes: 15_728_641 } }))
+      .toBe(tight("Audio: MiniMax H3 takes files up to 15.7 MB. This one is 15.8 MB."));
+  });
+
+  it("fills every sentence in every language", () => {
+    const limits: MediaLimit[] = [
+      { field: "a", name: "audio", item: 1, measure: "format", containers: ["mp3"], actual: { mimeType: "audio/mp4" } },
+      { field: "a", name: "audio", measure: "bytes", max: 1e6, actual: { bytes: 2e6 } },
+      ...(["side", "pixels"] as const).flatMap((measure): MediaLimit[] => [
+        { field: "v", name: "video", measure, max: 300, actual: { size } },
+        { field: "v", name: "video", measure, min: 300, actual: { size } },
+      ]),
+      { field: "v", name: "video", measure: "ratio", max: 2.5, actual: { size } },
+      { field: "v", name: "video", measure: "sizes", sizes: [[1, 2]], actual: { size } },
+    ];
+    for (const code of LOCALES) {
+      setLocaleMessages(code, catalog(code));
+      setLocale(code);
+      const sentences = limits.map(said);
+      expect(new Set(sentences).size, code).toBe(limits.length);
+      for (const sentence of sentences) expect(sentence, code).toMatch(/MiniMax H3/);
+      for (const sentence of sentences) expect(sentence, code).not.toMatch(/[{}]|input_limit|undefined|NaN/);
+      const text = [...(["characters", "lines", "chinese_characters", "bytes", "seconds"] as const).map((measure) => ({ measure, max: 5 })), { measure: "characters", min: 5 }, { measure: "seconds", min: 5 },
+        { measure: "characters", max: 5, per: "line" }, { measure: "characters", max: 5, per: "item" }] as const;
+      const refusals = [{ reason: "r" }, ...limits.map((media) => ({ reason: "r", media })), ...text.map((limit) => ({ reason: "r", limit: { field: "prompt", ...limit } }))];
+      for (const refusal of refusals) {
+        const [named, tool, way] = [{}, { by: "tool" }, { by: "way" }].map((shown) => inputRefusalText(refusal, model, shown as { by?: "tool" | "way" }));
+        expect(new Set([named, tool, way]).size, `${code}: ${named}`).toBe(3);
+        for (const sentence of [tool, way]) expect(sentence, code).not.toMatch(/MiniMax H3|[{}]|input_limit|undefined| {2}|^ | [:：,，]/);
       }
     }
   });

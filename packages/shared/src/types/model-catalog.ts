@@ -177,10 +177,20 @@ export interface ParamDescriptor {
   max_total_duration?: number;
   /** The largest file the model takes here, in bytes (inner#1305). */
   max_bytes?: number;
+  /** The fewest pixels the width and the height of a file here may each have (inner#2134). */
+  min_side?: number;
+  /** The most pixels the width and the height of a file here may each have (inner#2134). */
+  max_side?: number;
+  /** The fewest pixels a file here may have in all (inner#2134). */
+  min_pixels?: number;
+  /** The most pixels a file here may have in all (inner#2496). */
+  max_pixels?: number;
+  /** The most times a file's long side may be its short one (inner#2134). */
+  max_ratio?: number;
+  /** The only widths and heights a file here may have (inner#2134). */
+  sizes?: readonly (readonly [number, number])[];
   /** The largest result the model makes, in pixels, for a param that multiplies the source's size (inner#2441). */
   max_result_pixels?: number;
-  /** The largest frame the model takes here, as width and height in pixels (inner#2496). */
-  max_frame?: readonly [number, number];
   /** The file containers the model takes, by extension (inner#2441). */
   containers?: readonly string[];
   /** The fewest entries a run takes; the panel keeps rows up to it. */
@@ -578,7 +588,12 @@ const paramDescriptorSchema = z
     max_total_duration: z.number().optional().catch(undefined),
     max_bytes: z.number().optional().catch(undefined),
     max_result_pixels: z.number().optional().catch(undefined),
-    max_frame: z.tuple([z.number(), z.number()]).optional().catch(undefined),
+    min_side: z.number().optional().catch(undefined),
+    max_side: z.number().optional().catch(undefined),
+    min_pixels: z.number().optional().catch(undefined),
+    max_pixels: z.number().optional().catch(undefined),
+    max_ratio: z.number().optional().catch(undefined),
+    sizes: z.array(z.tuple([z.number(), z.number()])).optional().catch(undefined),
     containers: z.array(z.string()).optional().catch(undefined),
     min_items: z.number().optional().catch(undefined),
     replaces: z.string().optional().catch(undefined),

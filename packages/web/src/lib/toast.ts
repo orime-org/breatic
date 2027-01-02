@@ -10,8 +10,8 @@ type ToastMessage = Parameters<typeof sonnerToast.error>[0];
 type ToastOptions = Parameters<typeof sonnerToast.error>[1];
 type ToastId = ReturnType<typeof sonnerToast.error>;
 
-/** How long the refusal while new generation is paused stays (inner#2522): its two lines take longer to read than the 3-second default allows. */
-const GENERATION_PAUSED_MS = 8000;
+/** How long a refusal of two lines or more stays (inner#2134, inner#2522): it takes longer to read than the 3-second default allows. */
+export const LONG_TOAST_MS = 8000;
 
 /** Set once the page must reload; see {@link muteToasts}. */
 let muted = false;
@@ -67,7 +67,7 @@ function withDedupId(
  */
 function withPausedDuration(message: ToastMessage, options?: ToastOptions): ToastOptions {
   if (options?.duration !== undefined || message !== t('server.generation.paused')) return options;
-  return { ...options, duration: GENERATION_PAUSED_MS };
+  return { ...options, duration: LONG_TOAST_MS };
 }
 
 /**

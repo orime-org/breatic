@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import type { InputLimit, RejectedInput } from "@breatic/provider";
+import type { MediaRefusal } from "@breatic/shared";
 
 /**
  * The words for a limit on a run, as the model reads them.
@@ -39,4 +40,16 @@ export function upstreamRefusal(name: string, model: string, refusal: RejectedIn
     : "";
   const limit = held === undefined ? "" : ` "${model}" takes ${limitWords(held)} here.${size}`;
   return `"${name}" breaks a limit of every upstream that serves "${model}" here.${limit} The upstream says: ${said}.`;
+}
+
+/**
+ * The refusal of a generation that would send its model a file it does not take (inner#2134).
+ * @param name - What the proposal calls the generation.
+ * @param model - Its model.
+ * @param refusal - The file and the limit it breaks.
+ * @returns The reason the answer gives.
+ * @throws {never} Never.
+ */
+export function mediaRefusalReason(name: string, model: string, refusal: MediaRefusal): string {
+  return `"${name}" would send "${model}" a file it does not take: ${refusal.url}. ${refusal.reason}.`;
 }

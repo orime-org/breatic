@@ -72,6 +72,7 @@
     "../../shared/src/audio-dynamics.ts",
     "../../shared/src/audio-peaks.ts",
     "../../shared/src/upload/agent-picture-types.ts",
+    "../../shared/src/upload/model-audio-types.ts",
     "../../shared/src/media/long-media-job-types.ts",
     "../../shared/src/mini-tools/types.ts",
     "../../shared/src/timeline/font-face.ts",

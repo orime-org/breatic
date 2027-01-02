@@ -49,7 +49,7 @@ export const workerConfigSchema = z.object({
     .prefault({}),
   /** How long the ingest Worker keeps a completion message nobody acknowledged. */
   completion_retention_ms: z.number().int().positive().default(7 * 24 * 3_600_000),
-  /** How long the ingest Worker keeps an Agent read request's result after it ends. */
+  /** How long the ingest Worker keeps a read request's result after it ends: an Agent's, or the worker's for a copy of a run's file. */
   request_retention_ms: z.number().int().positive().default(3_600_000),
   /** A waiting task not judged by the running-task gate for this long no longer holds its place in line (inner#1968). */
   slot_wait_stale_ms: z.number().int().positive().default(120_000),

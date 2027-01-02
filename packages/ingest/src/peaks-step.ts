@@ -3,7 +3,7 @@
 
 import { AUDIO_PEAK_RATE } from "@shared/audio-peaks.js";
 
-import { pickMediaMetadata, realVideoStream } from "@ingest/media-metadata.js";
+import { hasSound, pickMediaMetadata, realVideoStream } from "@ingest/media-metadata.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 
 /**
@@ -20,7 +20,7 @@ import type { ProbeReport } from "@ingest/media-metadata.js";
  */
 export function peaksSampleCount(run: { wantPeaks: boolean; report: ProbeReport }): number | null {
   if (!run.wantPeaks) return null;
-  if (!run.report.streams.some((stream) => stream.codecType === "audio")) return null;
+  if (!hasSound(run.report)) return null;
   if (realVideoStream(run.report) !== undefined) return null;
   const seconds = pickMediaMetadata(run.report).durationSeconds;
   return seconds === null ? null : Math.ceil(seconds * AUDIO_PEAK_RATE);

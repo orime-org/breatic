@@ -14,7 +14,8 @@ import type { TaskCreateInput } from '@breatic/shared';
 vi.mock('@web/data/api/canvas', () => ({
   canvasApi: { createTask: vi.fn() },
 }));
-vi.mock('@web/lib/toast', () => ({
+vi.mock('@web/lib/toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/lib/toast')>()),
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
@@ -164,7 +165,7 @@ describe('submitGeneration', () => {
     press();
     await flush();
 
-    expect(toast.error).toHaveBeenCalledWith(sentence);
+    expect(toast.error).toHaveBeenCalledWith(sentence, { duration: 8000 });
   });
 
   it('keeps the general sentence for a 422 our server did not word', async () => {

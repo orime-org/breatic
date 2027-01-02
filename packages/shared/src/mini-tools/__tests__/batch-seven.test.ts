@@ -17,7 +17,6 @@ import {
   placeholderKeyOf,
   promptOf,
   resultWithinCap,
-  sourceFrameAllowed,
   toolParamKeys,
   type ModelToolSpec,
 } from "@shared/mini-tools/index.js";
@@ -197,13 +196,6 @@ describe("a source's limits", () => {
     expect([15, 60, 120, 600].map(lengthLimitOf)).toEqual([
       { amount: 15, unit: "seconds" }, { amount: 60, unit: "seconds" }, { amount: 2, unit: "minutes" }, { amount: 10, unit: "minutes" },
     ]);
-  });
-
-  it("holds a frame to the largest one's pixels, whichever way it is turned, and leaves an unknown size to the model", () => {
-    const declared = { max_frame: [2560, 1440] as const };
-    const sizes = [{ width: 2560, height: 1440 }, { width: 1440, height: 2560 }, { width: 3840, height: 2160 }, { width: 3024, height: 1964 }, {}];
-    expect(sizes.map((size) => sourceFrameAllowed(declared, size))).toEqual([true, true, false, false, true]);
-    expect(sourceFrameAllowed({}, { width: 7680, height: 4320 })).toBe(true);
   });
 
   it("caps a listed factor alone: past a range's cap the model itself enlarges by less", () => {

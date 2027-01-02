@@ -27,7 +27,7 @@ describe.each([["magi-2", "Image 1 sings Audio 1 like Video 1"], ["magi-2.5", "@
 
   it("sends reference to video its three reference lists and names each reference by kind and number", () => {
     const body = bodyOf(`${name}-reference-to-video`, { images: [IMAGE], videos: [CLIP], audios: [SOUND] }, "{{ref:images:1}} sings {{ref:audios:1}} like {{ref:videos:1}}");
-    expect(body).toMatchObject({ images: [IMAGE], videos: [CLIP], audios: [SOUND], aspect_ratio: "16:9", duration: 5, generate_audio: true, prompt: referred });
+    expect(body).toMatchObject({ reference_images: [IMAGE], reference_videos: [CLIP], reference_audios: [SOUND], aspect_ratio: "16:9", duration: 5, generate_audio: true, prompt: referred });
     expect(body).not.toHaveProperty("style_images");
   });
 });

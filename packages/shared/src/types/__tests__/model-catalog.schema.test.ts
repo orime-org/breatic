@@ -82,15 +82,16 @@ describe("sanitizeModelCatalog — boundary validation for the model catalog", (
     expect(out.image[1]?.output_type).toBeUndefined();
   });
 
-  // inner#2496: the upscale slider ends by the largest result, and a clip past the largest frame is held back.
-  it("keeps a param's largest source frame and largest result", () => {
+  // inner#2496: the upscale slider ends by the largest result, and a file past a limit of the model is held back.
+  it("keeps a param's limits on a source file and its largest result", () => {
+    const limits = { containers: ["mp4"], max_bytes: 9, min_side: 1, max_side: 2, min_pixels: 3, max_pixels: 4, max_ratio: 2.5, sizes: [[1280, 720]] };
     const out = sanitizeModelCatalog(catalog([entry("upscale", {
       params: {
-        video: { description: "", default: null, accepts: "video", max_frame: [2560, 1440] },
+        video: { description: "", default: null, accepts: "video", ...limits },
         upscale_factor: { description: "", default: 2, min: 1.5, max: 5, step: 0.1, max_result_pixels: 13_750_000 },
       },
     })]));
-    expect(out.image[0]?.params.video?.max_frame).toEqual([2560, 1440]);
+    expect(out.image[0]?.params.video).toMatchObject(limits);
     expect(out.image[0]?.params.upscale_factor?.max_result_pixels).toBe(13_750_000);
   });
 

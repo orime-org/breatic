@@ -1762,7 +1762,46 @@ describe('GeneratePanelContainer — a run no upstream here takes (#1521)', () =
     await new Promise((resolve) => setTimeout(resolve, 300));
     fireEvent.click(await screen.findByTestId('generate-execute'));
 
-    expect(toast.warning).toHaveBeenCalledWith('Capped Image takes at most 5 characters in the text.', expect.anything());
+    expect(toast.warning).toHaveBeenCalledWith('Capped Image takes at most 5 characters in the text.', expect.objectContaining({ duration: 8000 }));
+    expect(createSpy).not.toHaveBeenCalled();
+    listSpy.mockRestore();
+    createSpy.mockRestore();
+  });
+});
+
+describe('GeneratePanelContainer — a picture its model does not take (inner#2134)', () => {
+  it('says which picture and what the model needs on press, and sends nothing', async () => {
+    _resetForTests();
+    vi.mocked(toast.warning).mockClear();
+    const url = 'https://cdn/strip.png';
+    const limited: ModelEntry = {
+      ...T2I_MODEL,
+      name: 'limited',
+      display_name: 'Limited',
+      params: {
+        ...T2I_MODEL.params,
+        style_images: { description: '', default: null, type: 'list', max_items: 3, fill: 'canvas', accepts: 'image', optional: true, min_side: 300 },
+      },
+    };
+    const listSpy = vi.spyOn(modelsApi, 'list').mockResolvedValue(imageCatalog([limited]));
+    const createSpy = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+    const data = { model: 'limited', mode: 't2i', styleImageUrls: [url] };
+    seedImageNode(data);
+    seedPromptText('a lighthouse at dusk');
+    mountContainer({
+      nodes: [
+        { id: 'target', type: 'image', data: { handling: false, ...data } },
+        { id: 'src', type: 'image', data: { handling: false, content: url, width: 1200, height: 200 } },
+      ],
+    });
+    act(() => {
+      canvasSessions.of('s').getState().openGeneratePanel('target', 'image');
+    });
+    const btn = await screen.findByTestId('generate-execute');
+    await waitFor(() => expect(btn).not.toBeDisabled());
+    fireEvent.click(btn);
+
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/Limited needs at least 300 pixels on each side\. This one is .*200/), expect.objectContaining({ duration: 8000 }));
     expect(createSpy).not.toHaveBeenCalled();
     listSpy.mockRestore();
     createSpy.mockRestore();
