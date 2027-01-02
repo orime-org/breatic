@@ -58,6 +58,7 @@ interface ShareDialogProps {
 
 /**
  * What stands where the invite form does in a Project with no seat left (inner#1040).
+ * It fills the popover without widening it: the rows below decide the width, and with none the popover's minimum does.
  * @param props - The reached ceiling.
  * @param props.reached - The ceiling.
  * @returns What the ceiling is and the step the owner can take.
@@ -66,10 +67,10 @@ function InviteLimit({ reached }: { reached: TierLimitReached }): React.JSX.Elem
   const t = useTranslation();
   const { title, body } = tierLimitWords({ reached, doing: 'upload', everyStudio: false }, t);
   return (
-    <div className='mx-2 mb-2 flex w-80 max-w-full flex-col items-start gap-3 rounded-content-md border border-border p-3' data-testid='share-full'>
+    <div className='mx-2 mb-2 flex w-0 min-w-[calc(100%-1rem)] flex-col items-start gap-3 rounded-content-sm border border-border p-3' data-testid='share-full'>
       <div className='flex flex-col gap-1'>
         <p className='text-sm font-semibold'>{title}</p>
-        <p className='text-sm text-muted-foreground'>{body}</p>
+        <p className='text-pretty text-sm text-muted-foreground'>{body}</p>
       </div>
       <TierLimitAction remedy={reached.remedy} />
     </div>
@@ -668,7 +669,7 @@ const ProjectInvitationRow = React.memo(function ProjectInvitationRow({
         </TooltipTrigger>
         <TooltipContent portal dir='ltr' className='max-w-sm break-all'>{invitation.email}</TooltipContent>
       </Tooltip>
-      <Badge variant='outline' className='shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
+      <Badge variant='outline' className='ms-auto shrink-0 whitespace-nowrap rounded-content-sm border-border bg-background text-2xs text-muted-foreground'>
         {invitation.awaitingSignup ? `${role} · ${t('share.awaitingSignup')}` : t('share.pendingBadge', { role })}
       </Badge>
       <Button variant='outline' size='sm' loading={revoking} onClick={handleRevoke}>

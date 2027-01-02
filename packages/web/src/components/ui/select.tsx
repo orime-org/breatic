@@ -152,7 +152,7 @@ const SelectItem = React.forwardRef<
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText dir='auto'>{children}</SelectPrimitive.ItemText>
-    {trailing === undefined ? null : <span className='-me-6 ms-auto shrink-0 ps-3 text-xs text-muted-foreground'>{trailing}</span>}
+    {trailing === undefined ? null : <span className='-me-6 ms-auto shrink-0 ps-3 text-xs'>{trailing}</span>}
   </SelectPrimitive.Item>
 ));
 SelectItem.displayName = SelectPrimitive.Item.displayName;

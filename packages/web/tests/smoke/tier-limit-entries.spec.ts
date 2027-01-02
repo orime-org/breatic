@@ -210,6 +210,23 @@ test('a project with no seat left says so in the Share popover, which gives the 
   await expect(popover.getByTestId('share-full')).toHaveCount(0);
 });
 
+test('the limit notice and every Revoke button end on one line in the Share popover', async ({ page }) => {
+  const invited = { avatarUrl: null, invitedByName: 'Lin', expiresAt: new Date(Date.now() + 86_400_000).toISOString() };
+  await page.route(/\/projects\/[^/]+\/invitations$/, (route) => route.fulfill({ json: { data: [
+    { ...invited, invitationId: 'long', invitedUserId: null, awaitingSignup: true, name: 'a.long.address.of.a.guest@example.com', email: 'a.long.address.of.a.guest@example.com', role: 'commenter' },
+    { ...invited, invitationId: 'short', invitedUserId: 'u2', awaitingSignup: false, name: 'Mo', email: 'mo@example.com', role: 'editor' },
+  ] } }));
+  await openSmokeProject(page);
+  await reach(page, 'project_members');
+  await page.getByRole('button', { name: 'Invite', exact: true }).click();
+  const popover = page.getByTestId('share-popover');
+  await expect(popover.getByRole('button', { name: 'Revoke' })).toHaveCount(2);
+  await expect.poll(() => popover.evaluate((box) => {
+    const ends = [box.querySelector('[data-testid="share-full"]')!, ...box.querySelectorAll('li > button')].map((each) => each.getBoundingClientRect().right);
+    return Math.max(...ends) - Math.min(...ends);
+  })).toBeLessThan(0.5);
+});
+
 test('a message being typed goes on after the prompt, after the membership, after a payment and after a reload', async ({ page }) => {
   await openSmokeProject(page);
   const spaceId = await createSpace(page, 'canvas', `limit ${Date.now()}`);

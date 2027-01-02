@@ -73,8 +73,8 @@ export default function TierLimitHost(): React.JSX.Element {
           <DialogHeader>
             <DialogTitle>{words?.title}</DialogTitle>
           </DialogHeader>
-          <DialogBody>
-            <DialogDescription>{words?.body}</DialogDescription>
+          <DialogBody className='pt-0'>
+            <DialogDescription className='text-pretty'>{words?.body}</DialogDescription>
           </DialogBody>
           <DialogFooter>
             <Button type='button' variant={steps ? 'outline' : 'default'} onClick={closePrompt}>
