@@ -265,8 +265,8 @@ export { getEnterpriseMembershipProfile, getEnterpriseMembershipList, getMembers
 export type { MembershipReading } from "@core/auth/membership.repo.js";
 export { writeOrdinaryMembershipGrant, revokeOrdinaryMembershipGrant } from "@core/auth/membership.repo.js";
 export { getSubscriptionSettlementNotice } from "@core/auth/membership.repo.js";
-export { enterpriseMembershipWriteSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, enterpriseMembershipResultSchema, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
-export type { EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, RawMembershipSnapshot, EnterpriseRecord } from "@core/auth/enterprise-membership-contract.js";
+export { enterpriseMembershipWriteSchema, enterpriseMembershipProfileSchema, enterpriseMembershipListSchema, enterpriseMembershipPageSchema, enterpriseMembershipResultSchema, enterpriseRenewalStopRetrySchema, enterpriseRenewalStopSchema, RENEWAL_STOP_REASONS, RENEWAL_STOP_STATUSES, runningTasksPerUserOf } from "@core/auth/enterprise-membership-contract.js";
+export type { EnterpriseRenewalStop, EnterpriseMembershipWrite, EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, RawMembershipSnapshot, EnterpriseRecord } from "@core/auth/enterprise-membership-contract.js";
 export { accountManagementWriteSchema, accountManagementSnapshotSchema, accountManagementDecisionSchema, accountManagementResultSchema, ordinaryMembershipGrantSchema, accountManagementProfileSchema, accountManagementHistorySchema, accountManagementListSchema, ACCOUNT_MANAGEMENT_SORT_COLUMNS, INITIAL_ACCOUNT_EFFECT_PROGRESS } from "@core/auth/account-management-contract.js";
 export type { AccountManagementWrite, AccountManagementSnapshot, AccountManagementDecision, AccountManagementResult, OrdinaryMembershipGrant, AccountManagementProfile, AccountManagementHistory, AccountManagementList, AccountManagementListQuery, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
 export { readManagedAccount, readAccountManagementClock, lockAccountOperationKey, lockManagedAccount, findAccountOperation, insertAccountOperation, writeAccountRestriction, observeAccountEffects, readAccountHistory, readManagedAccountList } from "@core/auth/account-management.repo.js";
@@ -528,6 +528,14 @@ export {
   type AccountFacts,
   type AccountLookupAnswer,
   type ReferralBindingEvent,
+  RENEWAL_STOP_RESULTS,
+  backOfficeOperationKeySchema,
+  enterpriseRenewalStopEventSchema,
+  renewalStopReceiptAnswerSchema,
+  renewalStopReceiptSchema,
+  type EnterpriseRenewalStopEvent,
+  type RenewalStopReceipt,
+  type RenewalStopReceiptAnswer,
 } from "@core/commerce/contract.js";
 export { appErrorBody, createErrorHandler, type ErrorHandlerEvent } from "@core/http/error-handler.js";
 export { createInternalErrorHandler, type InternalErrorHandlerDeps } from "@core/http/internal-errors.js";

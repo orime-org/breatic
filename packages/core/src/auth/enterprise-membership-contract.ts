@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { MEMBERSHIP_TIERS, tierLimitsSchema } from "@breatic/shared";
+import { backOfficeOperationKeySchema, renewalStopReceiptSchema } from "@core/commerce/contract.js";
 
 const tier = z.enum(MEMBERSHIP_TIERS);
 const instant = z.string().datetime({ offset: true });
@@ -85,7 +86,7 @@ export const rawMembershipSnapshotSchema = z.object({
 }).strict();
 
 const operation = z.object({
-  key: z.string().regex(/^bo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+  key: backOfficeOperationKeySchema,
   accountId: z.string().uuid(),
   adminId: z.string().min(1).max(255),
   requestHash: z.string().regex(/^[a-f0-9]{64}$/),
@@ -155,6 +156,33 @@ export const enterpriseMembershipListSchema = z.object({
   if (!validPage || !validAccounts) ctx.addIssue({ code: "custom", message: "Invalid enterprise membership page relationship" });
 });
 
+/** Where stopping a converted account's self-service renewal stands (inner#2537). */
+export const RENEWAL_STOP_STATUSES = ["pending", "confirmed", "needs_reconciliation"] as const;
+
+/** Why a renewal stop needs reconciliation: no receipt by the deadline, or the billing service could not confirm. */
+export const RENEWAL_STOP_REASONS = ["no_receipt", "billing_failed"] as const;
+
+/**
+ * The `renewalStop` the back office reads beside an enterprise conversion's
+ * stored result, version 1 (inner#2537 §5.4): the current round, its receipt
+ * and how its alert went. `alert` is null until the round opens one.
+ */
+export const enterpriseRenewalStopSchema = z.object({
+  version: z.literal(1),
+  status: z.enum(RENEWAL_STOP_STATUSES),
+  reason: z.enum(RENEWAL_STOP_REASONS).nullable(),
+  attempt: z.number().int().positive(),
+  convertedAt: instant,
+  deadlineAt: instant,
+  receipt: renewalStopReceiptSchema.nullable(),
+  alert: z.object({ openedAt: instant, mailedAt: instant.nullable(), lastError: z.string().max(500).nullable() }).strict().nullable(),
+  retryable: z.boolean(),
+}).strict();
+
+/** The back office's request to open a new renewal-stop round; it carries nothing beyond its key. */
+export const enterpriseRenewalStopRetrySchema = z.object({}).strict();
+
+export type EnterpriseRenewalStop = z.infer<typeof enterpriseRenewalStopSchema>;
 export type EnterpriseMembershipWrite = z.infer<typeof enterpriseMembershipWriteSchema>;
 export type EnterpriseRecord = z.infer<typeof enterpriseRecordSchema>;
 export type RawMembershipSnapshot = z.infer<typeof rawMembershipSnapshotSchema>;

@@ -297,7 +297,7 @@ export const accountLookupAnswerSchema = z.array(
 export type AccountLookupAnswer = z.infer<typeof accountLookupAnswerSchema>;
 
 /** What the product's outbox tells the billing service (inner#1993 §3.4). */
-export const COMMERCE_OUTBOX_TYPES = ["referral_binding", "lot_refund_lifecycle", "account_erasure", "influencer_status"] as const;
+export const COMMERCE_OUTBOX_TYPES = ["referral_binding", "lot_refund_lifecycle", "account_erasure", "influencer_status", "enterprise_renewal_stop"] as const;
 export type CommerceOutboxType = (typeof COMMERCE_OUTBOX_TYPES)[number];
 
 /** A bought lot's lifecycle, mirrored by the billing service for its refund views. */
@@ -324,6 +324,55 @@ export const influencerStatusEventSchema = z
   .object({ code: z.string().regex(/^[a-z0-9-]{1,32}$/), enabled: z.boolean(), changedAt: instant })
   .strict();
 export type InfluencerStatusEvent = z.infer<typeof influencerStatusEventSchema>;
+
+/** A back-office operation key, `bo-<uuid>`: an enterprise conversion is named by its save's key. */
+export const backOfficeOperationKeySchema = z.string().regex(/^bo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+
+/**
+ * An enterprise conversion whose account's self-service subscriptions the
+ * billing service must stop renewing (inner#2537): those created at or before
+ * `convertedAt`. `attempt` is the round; a retry sends the next one.
+ */
+export const enterpriseRenewalStopEventSchema = z
+  .object({ conversionKey: backOfficeOperationKeySchema, userId: uuid, convertedAt: instant, attempt: z.number().int().positive() })
+  .strict();
+export type EnterpriseRenewalStopEvent = z.infer<typeof enterpriseRenewalStopEventSchema>;
+
+/** What one subscription of a renewal-stop round came to. */
+export const RENEWAL_STOP_RESULTS = ["stopped", "already_stopping", "prepaid", "already_ended", "failed"] as const;
+
+/**
+ * The billing service's receipt for one renewal-stop round, version 1
+ * (inner#2537 §5.4): whole, sent once every subscription of the round is
+ * judged. `tier` is null for a price the billing service no longer sells;
+ * `reason` is on a failed subscription and on nothing else.
+ */
+export const renewalStopReceiptSchema = z
+  .object({
+    version: z.literal(1),
+    outcome: z.enum(["stopped", "no_action", "failed"]),
+    decidedAt: instant,
+    subscriptions: z.array(
+      z
+        .object({
+          subscriptionId: z.string().min(1).max(255),
+          tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS).nullable(),
+          result: z.enum(RENEWAL_STOP_RESULTS),
+          reason: z.string().regex(/^(stripe_rejected:[a-z0-9_]{1,100}|stripe_unavailable)$/).optional(),
+        })
+        .strict()
+        .refine((entry) => (entry.result === "failed") === (entry.reason !== undefined), { message: "A reason is on a failed subscription and on nothing else" }),
+    ).max(1000),
+  })
+  .strict();
+export type RenewalStopReceipt = z.infer<typeof renewalStopReceiptSchema>;
+
+/** The product's answer to a renewal-stop receipt; every one counts as delivered. */
+export const renewalStopReceiptAnswerSchema = z.discriminatedUnion("applied", [
+  z.object({ applied: z.literal(true) }).strict(),
+  z.object({ applied: z.literal(false), reason: z.enum(["superseded", "unknown_task"]) }).strict(),
+]);
+export type RenewalStopReceiptAnswer = z.infer<typeof renewalStopReceiptAnswerSchema>;
 
 /**
  * `POST /v1/inbox/:outboxId` on the billing service: one outbox row. `seq`

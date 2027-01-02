@@ -499,6 +499,13 @@ export const coreConfigSchema = z.object({
   // Verified sender address, optionally with a display name. Empty preserves
   // the legacy SMTP_USER sender; authentication always uses SMTP_USER.
   SMTP_FROM: z.string().trim().default(""),
+  // Where operational alerts go, such as an enterprise conversion whose
+  // self-service renewal the billing service did not confirm stopped
+  // (inner#2537). Empty: the alert is recorded but no mail is sent.
+  ALERT_EMAIL_TO: z.string().trim().default(""),
+  // The back office's address, for links in those alerts. Empty: the alert
+  // names the operation without a link.
+  BACK_OFFICE_URL: z.string().trim().default(""),
 })
   .extend(cloudSettings)
   .superRefine(checkCloudSettings)
