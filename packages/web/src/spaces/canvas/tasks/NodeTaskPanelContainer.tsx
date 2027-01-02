@@ -17,6 +17,7 @@ import type { NodeRef } from '@web/data/yjs/node-view';
 import type { NodeTaskCounts, NodeTaskEntry } from '@breatic/shared';
 
 import { canvasApi } from '@web/data/api/canvas';
+import { serverMessage } from '@web/data/api/server-message';
 import { modelCatalogQuery } from '@web/data/model-catalog-query';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
@@ -222,8 +223,8 @@ function OpenNodeTaskPanel({
           clearRetryFile(projectId, spaceId, taskId);
           rowLeft(taskId, counts);
         })
-        .catch(() => {
-          toast.error(t('canvas.task.dismissFailed'));
+        .catch((err: unknown) => {
+          toast.error(serverMessage(err, t('canvas.task.dismissFailed')));
         });
       trackTaskAction(taskActionKey(projectId, spaceId, taskId, 'dismiss'), request);
     },

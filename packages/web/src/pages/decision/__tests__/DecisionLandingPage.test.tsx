@@ -407,7 +407,7 @@ describe('answering', () => {
       .mockResolvedValueOnce(makeView())
       .mockResolvedValueOnce(makeView({ state: 'expired' }));
     vi.mocked(decisionsApi.respond).mockRejectedValueOnce(
-      new ApiException({ status: 409, code: 'CONFLICT', message: 'Too late' }),
+      new ApiException({ status: 409, code: 'CONFLICT', message: 'Too late', fromServer: true }),
     );
     setup();
     await user.click(await screen.findByRole('button', { name: 'Accept' }));
@@ -462,7 +462,7 @@ describe('answering', () => {
     expect(screen.getByRole('button', { name: 'Decline' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('button', { name: 'Accept' })).toBeDisabled();
 
-    fail(new ApiException({ status: 503, code: 'SERVICE_UNAVAILABLE', message: 'Try again' }));
+    fail(new ApiException({ status: 503, code: 'SERVICE_UNAVAILABLE', message: 'Try again', fromServer: true }));
     await waitFor(() => expect(decisionsApi.view).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Decline' })).not.toHaveAttribute('aria-busy'),
@@ -484,6 +484,7 @@ describe('answering', () => {
         status: 503,
         code: 'SERVICE_UNAVAILABLE',
         message: 'Try again',
+        fromServer: true,
       }),
     );
     setup();

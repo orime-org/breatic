@@ -121,7 +121,7 @@ describe('ShareDialog — invite by email flow', () => {
   it('keeps the popover open with the error when the invite is rejected', async () => {
     const user = userEvent.setup();
     vi.mocked(projectInvitationsApi.inviteMember).mockRejectedValueOnce(
-      new ApiException({ status: 409, code: 'CONFLICT', message: 'Already invited' }),
+      new ApiException({ status: 409, code: 'CONFLICT', message: 'Already invited', fromServer: true }),
     );
     setup();
     await user.type(
@@ -170,6 +170,7 @@ describe('ShareDialog — invite by email flow', () => {
         status: 409,
         code: 'CONFLICT',
         message: 'Already a member',
+        fromServer: true,
       }),
     );
     setup();

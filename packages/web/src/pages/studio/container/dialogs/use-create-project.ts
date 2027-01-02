@@ -4,6 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { serverWords } from '@web/data/api/server-message';
 import { toast } from '@web/lib/toast';
 
 import { projectsApi, type CreatedProject } from '@web/data/api/projects';
@@ -93,10 +94,7 @@ export function useCreateProject(
         },
         onFailure: (err) => {
           if (isTierLimitRefusal(err)) return;
-          const message = err instanceof Error ? err.message : '';
-          toast.error(t('studio.container.projects.createError'), {
-            description: message || undefined,
-          });
+          toast.error(t('studio.container.projects.createError'), { description: serverWords(err) ?? undefined });
         },
       });
       if (outcome.kind === 'failed') throw outcome.error;

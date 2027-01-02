@@ -172,6 +172,7 @@ describe('MembersTab — invite flow', () => {
         status: 404,
         code: 'NOT_FOUND',
         message: 'That email is not registered.',
+        fromServer: true,
       }),
     );
     renderTab(
@@ -196,6 +197,7 @@ describe('MembersTab — invite flow', () => {
         status: 404,
         code: 'NOT_FOUND',
         message: 'That email is not registered.',
+        fromServer: true,
       }),
     );
     renderTab(
@@ -238,6 +240,22 @@ describe('MembersTab — change role', () => {
         role: 'maintainer',
       });
     });
+  });
+
+  it.each([
+    ['what the server said', new ApiException({ status: 409, message: 'This member has left.', fromServer: true }), 'This member has left.'],
+    ['our own words when the request never reached us', new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true }), 'Something went wrong. Please try again.'],
+  ])('tells a failed role change with %s', async (_what, err, told) => {
+    const user = userEvent.setup();
+    vi.mocked(studiosApi.updateMemberRole).mockRejectedValueOnce(err);
+    renderTab(
+      <MembersTab studioId='s1' slug='acme' members={[ADMIN, GUEST]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
+    );
+    await user.click(screen.getByTestId(`member-row-menu-${GUEST.id}`));
+    await user.click(await screen.findByTestId(`member-toggle-role-${GUEST.id}`));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(vi.mocked(toast.error).mock.calls[0]![0]).toBe(told);
   });
 
   it('demotes a maintainer to guest via the row menu', async () => {

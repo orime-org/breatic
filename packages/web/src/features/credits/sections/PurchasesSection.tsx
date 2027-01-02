@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
+import { serverMessage } from '@web/data/api/server-message';
 import { creditSourceText } from '@web/features/credits/credit-source-label';
 
 import * as React from 'react';
@@ -188,8 +189,8 @@ const PurchaseLine = React.memo(function PurchaseLine({
       const { sent } = await paymentApi.resendConfirmation(purchase.paymentId);
       if (sent) toast.success(t('credits.purchase.resendSent'));
       else toast.error(t('credits.purchase.resendFailed'));
-    } catch {
-      toast.error(t('credits.purchase.resendFailed'));
+    } catch (err) {
+      toast.error(serverMessage(err, t('credits.purchase.resendFailed')));
     } finally {
       // Whether the control is still offered is decided from the row, and the
       // row just moved. Left as it was, the next tap would be refused by the

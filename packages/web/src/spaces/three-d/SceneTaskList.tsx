@@ -8,6 +8,7 @@ import { Bot, Crosshair, Hourglass, ListFilter, Sparkles, Upload } from 'lucide-
 import type { SceneGenerationOrigin } from '@breatic/shared';
 import { checkSpaceTask, isGenerationTask, removeSpaceTask, type SpaceTask } from '@web/data/api/scene';
 import { canvasApi } from '@web/data/api/canvas';
+import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { Button } from '@web/components/ui/button';
 import {
@@ -240,8 +241,8 @@ export const SceneTaskList = React.memo(function SceneTaskList({ projectId, spac
       let outcome: 'running' | 'has_result' | 'ended';
       try {
         ({ outcome } = await checkSpaceTask(projectId, spaceId, task.id));
-      } catch {
-        toast.error(checkFailed);
+      } catch (err) {
+        toast.error(serverMessage(err, checkFailed));
         return;
       }
       if (outcome === 'running') toast.info(stillRunning);

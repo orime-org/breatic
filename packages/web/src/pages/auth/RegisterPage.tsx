@@ -10,6 +10,7 @@ import type { SignupInvitationPreview } from '@breatic/shared';
 import { authApi, type AuthUser, type SignupCodeSent, type SignupReferralOutcome } from '@web/data/api/auth';
 import { withNames } from '@web/lib/slotted-text';
 import { toCurrentUser, useCurrentUserStore } from '@web/stores/current-user';
+import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { attributionBody, failureCode, reportConversion, trackEvent } from '@web/data/analytics';
 import { Button } from '@web/components/ui/button';
@@ -107,9 +108,7 @@ export default function RegisterPage(): React.JSX.Element {
   const previewPending = inviteToken !== null && invitation.isPending;
   const closedMessage = t('auth.register.inviteClosed');
   const loadingMessage = t('common.loading');
-  const previewError = invitation.error instanceof ApiException && invitation.error.fromServer
-    ? invitation.error.message
-    : t('common.pageUnavailable.message');
+  const previewError = serverMessage(invitation.error, t('common.pageUnavailable.message'));
   const retryLabel = t('common.pageUnavailable.action');
   const { refetch } = invitation;
 
@@ -170,7 +169,7 @@ export default function RegisterPage(): React.JSX.Element {
         setCodeSent(null);
         trackEvent('signup_failed', { method: 'email', success: false, error_code: failureCode(err) });
         if (referralRefused(err)) referral.refused(t('auth.referral.invalid'));
-        else setFormError(err instanceof ApiException ? err.message : t('auth.register.failed'));
+        else setFormError(serverMessage(err, t('auth.register.failed')));
         return null;
       }
     },

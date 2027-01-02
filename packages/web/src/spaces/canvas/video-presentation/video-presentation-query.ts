@@ -4,7 +4,7 @@
 import { queryOptions, type UseQueryOptions } from '@tanstack/react-query';
 import { t, videoPresentationResponseSchema, type VideoPresentationResponse } from '@breatic/shared';
 import { apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { toast } from '@web/lib/toast';
 
 /** Canonical source query inputs; the existing account-scoped client owns the cache. */
@@ -72,7 +72,7 @@ export async function repairVideoPresentation(input: VideoPresentationRepairInpu
     }, runOnceRequest(requestId));
     return videoPresentationResponseSchema.parse(answer);
   } catch (error) {
-    toast.error(error instanceof ApiException && error.fromServer ? error.message : t('canvas.task.couldNotStart'));
+    toast.error(serverMessage(error, t('canvas.task.couldNotStart')));
     throw error;
   }
 }

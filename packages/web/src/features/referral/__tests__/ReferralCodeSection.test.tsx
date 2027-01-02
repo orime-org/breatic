@@ -279,6 +279,16 @@ describe('the referral code section (inner#1868 tables 12.9, 12.10)', () => {
     expect(screen.getByLabelText('Referral code')).toHaveValue('ALICE');
   });
 
+  it('says the code was not added in our own words for an answer our server did not write', async () => {
+    api.get.mockResolvedValue(CAN_BIND);
+    api.bind.mockRejectedValue(new ApiException({ status: 403, message: 'Request failed with status code 403', fromServer: false }));
+    const user = userEvent.setup();
+    setup();
+    await user.type(await screen.findByLabelText('Referral code'), 'ALICE');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith('That did not go through. Try again.'));
+  });
+
   it('sends the press again with the same key after a throttle, and binds', async () => {
     // A throttled press has no answer yet, so it keeps waiting rather than failing (packages/web/AGENTS.md#waiting-buttons-show-loading).
     api.get.mockResolvedValue(CAN_BIND);

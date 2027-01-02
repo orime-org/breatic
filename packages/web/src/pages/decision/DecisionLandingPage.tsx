@@ -30,6 +30,7 @@ import { expiresInLabel } from '@web/lib/expires-in';
 import { formatLocalDay } from '@web/lib/format-day';
 import type { DecisionAction, DecisionGrantRole, DecisionState, DecisionView } from '@breatic/shared';
 import { decisionsApi } from '@web/data/api/decisions';
+import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { Button } from '@web/components/ui/button';
@@ -130,11 +131,7 @@ export default function DecisionLandingPage(): React.JSX.Element {
         setView({ ...view, state: result.state });
       } catch (err) {
         if (!isTierLimitRefusal(err)) {
-          toast.error(
-            err instanceof ApiException && err.message !== ''
-              ? err.message
-              : t('decision.actionFailed'),
-          );
+          toast.error(serverMessage(err, t('decision.actionFailed')));
         }
         // A refusal is the server saying the view went stale while the page
         // sat open — the deadline passed, somebody else answered. Follow it:

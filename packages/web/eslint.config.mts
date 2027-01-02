@@ -641,6 +641,11 @@ export default [
           selector: 'CallExpression[callee.property.name="useFakeTimers"] Property[key.name="toFake"] > ArrayExpression:has(Literal[value="setInterval"]):not(:has(Literal[value="requestAnimationFrame"]))',
           message: 'Fake requestAnimationFrame and cancelAnimationFrame together with setInterval, or jsdom stops firing animation frames for every later test file in the process.',
         },
+        {
+          // A request that never reached us still carries a message: axios's own, in English, for a developer.
+          selector: ':matches(ConditionalExpression[test.operator="instanceof"][test.right.name="ApiException"], ConditionalExpression[test.left.operator="instanceof"][test.left.right.name="ApiException"]) > MemberExpression.consequent[property.name="message"]',
+          message: 'Show a failed request with serverMessage or serverWords from @web/data/api/server-message, which never show an error our server did not write.',
+        },
       ],
     },
   },

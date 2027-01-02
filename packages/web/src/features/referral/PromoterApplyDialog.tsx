@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { getLocale, PROMOTER_CHANNEL_INPUT_MAX, PROMOTER_CHANNELS_MAX, PROMOTER_PLAN_INPUT_MAX } from '@breatic/shared';
 import { referralApi, type AccountReferral, type PromoterApplicationForm } from '@web/data/api/referral';
+import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { Button } from '@web/components/ui/button';
 import { Checkbox } from '@web/components/ui/checkbox';
@@ -103,7 +104,7 @@ export function PromoterApplyDialog({
           if (!isReferralFormOnScreen('apply')) toast.warning(t('promoter.termsChanged'));
           return;
         }
-        toast.error(err instanceof ApiException ? err.message : t('membership.referral.loadFailed'));
+        toast.error(serverMessage(err, t('membership.actionFailed')));
         if (err instanceof ApiException && err.status === 409) {
           onOpenChange(false);
           void client.invalidateQueries({ queryKey: referralQueryKey(userId) });

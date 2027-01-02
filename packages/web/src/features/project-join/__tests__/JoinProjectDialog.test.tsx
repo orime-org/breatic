@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { JoinProjectDialog } from '@web/features/project-join/JoinProjectDialog';
 import type { MyJoinRequest } from '@web/data/api/project-join-requests';
+import { ApiException } from '@web/data/api/types';
 import { expectOnNeighboursSide } from '@web/test-utils/__tests__/one-piece';
 
 const mine = vi.fn<(projectId: string) => Promise<MyJoinRequest>>();
@@ -113,6 +114,18 @@ describe('JoinProjectDialog', () => {
     expect(send).toBeEnabled();
     expect(send).not.toHaveAttribute('aria-busy');
     expect(send).not.toHaveAttribute('aria-disabled');
+  });
+
+  it.each([
+    ['what the server said', new ApiException({ status: 409, message: 'This project is archived.', fromServer: true }), 'This project is archived.'],
+    ['our own words when the request never reached us', new ApiException({ status: 0, message: 'Network Error', fromServer: false, network: true }), 'Couldn\'t send the request. Try again.'],
+  ])('tells a failed request with %s', async (_what, err, told) => {
+    mine.mockResolvedValue({ project: PROJECT, pendingRequest: null });
+    request.mockRejectedValue(err);
+    renderDialog();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Request to join' })).toBeEnabled());
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Request to join' }));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(told));
   });
 
   it('shows a pending request and lets the requester withdraw it', async () => {

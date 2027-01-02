@@ -21,7 +21,7 @@ import {
   pictureErrorMessage,
   uploadPicture,
 } from '@web/pages/studio/shared/upload-picture';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { slugFieldShowsConflict } from '@web/pages/studio/container/dialogs/use-slug-availability';
@@ -109,9 +109,7 @@ export function useStudioSettings(
    */
   const messageFor = React.useCallback(
     (err: unknown): string =>
-      err instanceof ApiException
-        ? err.message
-        : t('studio.container.settings.saveFailed'),
+      serverMessage(err, t('studio.container.settings.saveFailed')),
     [t],
   );
 

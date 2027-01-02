@@ -24,7 +24,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { setLocale } from '@breatic/shared';
 import type { CreditOverview } from '@breatic/shared';
 
+import { ApiException } from '@web/data/api/types';
 import { BuySection } from '@web/features/credits/sections/BuySection';
+import { toast } from '@web/lib/toast';
 
 const fetchTiers = vi.fn();
 const startCheckout = vi.fn();
@@ -479,6 +481,21 @@ describe('the confirmation before paying', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it.each([
+    ['what the server said', new ApiException({ status: 422, message: 'This pack is no longer on sale.', fromServer: true }), 'This pack is no longer on sale.'],
+    ['our own words for an answer our server did not write', new ApiException({ status: 403, message: 'Request failed with status code 403', fromServer: false }), 'That purchase could not be started. Try again.'],
+  ])('tells a refused checkout with %s', async (_what, err, told) => {
+    const toastError = vi.spyOn(toast, 'error');
+    const user = userEvent.setup();
+    startCheckout.mockRejectedValue(err);
+    renderBuy();
+    await user.click(within((await screen.findAllByTestId('credit-pack'))[0]).getByRole('button'));
+    await user.click(await screen.findByTestId('confirm-consent'));
+    await user.click(screen.getByTestId('confirm-pay'));
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(told));
+    toastError.mockRestore();
   });
 
   it('starts each purchase unticked', async () => {

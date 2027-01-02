@@ -16,7 +16,7 @@ import {
 } from '@web/components/ui/dialog';
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { useTranslation } from '@web/i18n/use-translation';
 import { SlugField } from '@web/pages/studio/container/dialogs/SlugField';
@@ -107,11 +107,7 @@ export function NewStudioDialog({
     ) {
       return;
     }
-    setFormError(
-      err instanceof ApiException
-        ? err.message
-        : t('studio.container.dialog.createStudioError'),
-    );
+    setFormError(serverMessage(err, t('studio.container.dialog.createStudioError')));
   };
 
   /**

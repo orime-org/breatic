@@ -6,6 +6,7 @@ import * as React from 'react';
 import { ANY_DIGITS, europeanDigits } from '@web/lib/european-digits';
 import { authApi, type AuthUser, type SignupCodeSent, type SignupReferralOutcome } from '@web/data/api/auth';
 import { attributionBody } from '@web/data/analytics';
+import { serverMessage } from '@web/data/api/server-message';
 import { ApiException } from '@web/data/api/types';
 import { Button } from '@web/components/ui/button';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@web/components/ui/input-otp';
@@ -34,17 +35,6 @@ interface SignupCodeStepProps {
   onVerified: (user: AuthUser, referral?: SignupReferralOutcome) => void;
   /** Back to the form, keeping what was typed. */
   onChangeEmail: () => void;
-}
-
-/**
- * The sentence to show for a failed request: the server's own when it wrote
- * one, otherwise the generic one.
- * @param err - What the request threw.
- * @param fallback - The generic sentence.
- * @returns The sentence.
- */
-function messageOf(err: unknown, fallback: string): string {
-  return err instanceof ApiException && err.fromServer ? err.message : fallback;
 }
 
 /**
@@ -129,7 +119,7 @@ export function SignupCodeStep({
           return;
         }
         if (err instanceof ApiException && err.status === HTTP_USED_UP) setUsedUp(true);
-        setError(messageOf(err, t('auth.register.failed')));
+        setError(serverMessage(err, t('auth.register.failed')));
         clearAndFocus();
       } finally {
         setSubmitting(false);
@@ -153,7 +143,7 @@ export function SignupCodeStep({
         if (err instanceof ApiException && err.retryAfterSeconds !== undefined) {
           setWaitLeft(err.retryAfterSeconds);
         }
-        setError(messageOf(err, t('auth.register.failed')));
+        setError(serverMessage(err, t('auth.register.failed')));
       } finally {
         setResending(false);
       }

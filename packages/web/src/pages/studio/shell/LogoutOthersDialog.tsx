@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@web/components/ui/alert-dialog';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { authApi } from '@web/data/api/auth';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
@@ -52,7 +52,7 @@ export function LogoutOthersDialog({ open, onOpenChange, returnFocusTo }: Logout
       toast.success(t('studio.topBar.logoutOthersDone'));
     },
     onError: (err) => {
-      toast.error(err instanceof ApiException ? err.message : t('studio.topBar.logoutOthersFailed'));
+      toast.error(serverMessage(err, t('studio.topBar.logoutOthersFailed')));
     },
   });
   const { mutate, isPending } = logoutOthers;

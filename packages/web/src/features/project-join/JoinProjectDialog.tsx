@@ -20,7 +20,7 @@ import { Label } from '@web/components/ui/label';
 import { Textarea } from '@web/components/ui/textarea';
 import { projectJoinRequestsApi } from '@web/data/api/project-join-requests';
 import type { MyJoinRequest } from '@web/data/api/project-join-requests';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { useTranslation } from '@web/i18n/use-translation';
 import { withNames } from '@web/lib/slotted-text';
 import { toast } from '@web/lib/toast';
@@ -39,16 +39,6 @@ interface JoinProjectDialogProps {
  */
 export function joinRequestQueryKey(projectId: string): readonly unknown[] {
   return ['project-join', projectId];
-}
-
-/**
- * The server's own sentence when it sent one, else the fallback.
- * @param err - What the call threw.
- * @param fallback - The sentence to show otherwise.
- * @returns The message for the toast.
- */
-function messageOf(err: unknown, fallback: string): string {
-  return err instanceof ApiException && err.message !== '' ? err.message : fallback;
 }
 
 /**
@@ -100,7 +90,7 @@ export function JoinProjectDialog({
       setSent(true);
       void queryClient.invalidateQueries({ queryKey: joinRequestQueryKey(projectId) });
     },
-    onError: (err) => toast.error(messageOf(err, t('projectJoin.requestFailed'))),
+    onError: (err) => toast.error(serverMessage(err, t('projectJoin.requestFailed'))),
   });
 
   const { mutate: withdrawRequest, isPending: withdrawing } = useMutation({
@@ -108,7 +98,7 @@ export function JoinProjectDialog({
     onSuccess: () => {
       if (view.data) setView({ ...view.data, pendingRequest: null });
     },
-    onError: (err) => toast.error(messageOf(err, t('projectJoin.withdrawFailed'))),
+    onError: (err) => toast.error(serverMessage(err, t('projectJoin.withdrawFailed'))),
   });
 
   const handleOpenChange = React.useCallback(

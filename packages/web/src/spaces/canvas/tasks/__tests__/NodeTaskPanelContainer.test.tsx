@@ -488,6 +488,13 @@ describe('NodeTaskPanelContainer, a press waiting for the server', () => {
     expect(useTaskActionsInFlight.getState().inFlight.size).toBe(0);
   });
 
+  it('says why the server refused a Clear', async () => {
+    vi.mocked(canvasApi.dismissNodeTask).mockRejectedValue(new ApiException({ status: 409, message: 'This task is still running.', fromServer: true }));
+    mount(nodes());
+    fireEvent.click(await screen.findByTestId('task-action-clear'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This task is still running.'));
+  });
+
   it('stops waiting on Clear when the server refuses it, and keeps the row', async () => {
     const request = deferred();
     vi.mocked(canvasApi.dismissNodeTask).mockReturnValue(

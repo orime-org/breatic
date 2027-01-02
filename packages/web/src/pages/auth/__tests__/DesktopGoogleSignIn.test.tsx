@@ -19,6 +19,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { BrowserSignInResult, DesktopBridge } from '@breatic/shared';
 
 import { authApi } from '@web/data/api/auth';
+import { ApiException } from '@web/data/api/types';
 import { DesktopGoogleSignIn } from '@web/pages/auth/DesktopGoogleSignIn';
 import { useCurrentUserStore } from '@web/stores';
 import { toast } from '@web/lib/toast';
@@ -150,6 +151,18 @@ describe('DesktopGoogleSignIn', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Sign-in did not finish. Try again.'));
     expect(await screen.findByRole('button', { name: 'Continue with Google' })).toBeEnabled();
     expect(useCurrentUserStore.getState().user).toBeNull();
+  });
+
+  it('says why the server refused the trade', async () => {
+    const { bridge, arrive } = fakeBridge({ pending: true });
+    (window as { breaticDesktop?: DesktopBridge }).breaticDesktop = bridge;
+    vi.mocked(authApi.desktopExchange).mockRejectedValue(
+      new ApiException({ status: 401, message: 'This sign-in link is no longer valid. Sign in again.', fromServer: true }),
+    );
+    setup();
+    await screen.findByText('Continue in your browser');
+    arrive({ code: 'c'.repeat(43), verifier: 'v'.repeat(43) });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('This sign-in link is no longer valid. Sign in again.'));
   });
 
   it('drops the wait when the page leaves signed in', async () => {

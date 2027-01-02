@@ -25,7 +25,7 @@ import {
   studiosApi,
   type GrantableStudioRole,
 } from '@web/data/api/studios';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import type { PendingInvitationSummary } from '@breatic/shared';
@@ -133,7 +133,7 @@ export function MembersTab({
       // already a member) so the admin can correct the email without retyping.
       // A full studio is told by the prompt over it.
       if (isTierLimitRefusal(err)) setInviteError(null);
-      else setInviteError(err instanceof ApiException ? err.message : t('studio.container.members.inviteFailed'));
+      else setInviteError(serverMessage(err, t('studio.container.members.inviteFailed')));
     },
   });
 
@@ -144,7 +144,7 @@ export function MembersTab({
       await invalidateMembers();
       toast.success(t('studio.container.members.roleUpdated'));
     },
-    onError: (err) => toast.error(errorMessage(err, t)),
+    onError: (err) => toast.error(serverMessage(err, t('studio.container.members.actionFailed'))),
   });
 
   const removeMutation = useMutation({
@@ -156,7 +156,7 @@ export function MembersTab({
       setConfirm((c) => (c?.member.id === userId ? null : c));
       toast.success(t('studio.container.members.removeSuccess'));
     },
-    onError: (err) => toast.error(errorMessage(err, t)),
+    onError: (err) => toast.error(serverMessage(err, t('studio.container.members.actionFailed'))),
   });
 
   const revokeKey = ['studio', 'revoke-invitation', slug];
@@ -168,7 +168,7 @@ export function MembersTab({
       await invalidateMembers();
       toast.success(t('studio.container.members.revokeSuccess'));
     },
-    onError: (err) => toast.error(errorMessage(err, t)),
+    onError: (err) => toast.error(serverMessage(err, t('studio.container.members.actionFailed'))),
   });
   // Every invitation whose own revoke is still out — one entry per request,
   // so revoking a second invitation never ends the first one's wait.
@@ -426,20 +426,4 @@ function roleLabel(
     default:
       return t('studio.container.members.roleGuest');
   }
-}
-
-/**
- * Extracts a user-facing message from a mutation error — the server's localized
- * message when it is an `ApiException`, else a generic fallback.
- * @param err the caught mutation error.
- * @param t the translation function.
- * @returns the message to show in a toast.
- */
-function errorMessage(
-  err: unknown,
-  t: ReturnType<typeof useTranslation>,
-): string {
-  return err instanceof ApiException
-    ? err.message
-    : t('studio.container.members.actionFailed');
 }

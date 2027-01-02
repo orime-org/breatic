@@ -5,7 +5,7 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { authApi } from '@web/data/api/auth';
-import { ApiException } from '@web/data/api/types';
+import { serverMessage } from '@web/data/api/server-message';
 import { Button } from '@web/components/ui/button';
 import { Input } from '@web/components/ui/input';
 import { Label } from '@web/components/ui/label';
@@ -84,8 +84,7 @@ export default function ForgotPasswordPage(): React.JSX.Element {
       await authApi.forgotPassword({ email: trimmedEmail });
       setStep('email-sent');
     } catch (err) {
-      const message =
-        err instanceof ApiException ? err.message : t('auth.forgot.failed');
+      const message = serverMessage(err, t('auth.forgot.failed'));
       setFormError(message);
     } finally {
       setSubmitting(false);
