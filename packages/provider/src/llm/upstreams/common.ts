@@ -96,6 +96,8 @@ export interface Vendor {
   refusal: (status: number, body: unknown) => Refusal | undefined;
   /** The status this vendor's own plain error part stands for, when its SDK hands one over as it came. */
   inBandStatus?: (error: unknown) => number | undefined;
+  /** The finish reason it gives a reply cut at its own limit for one request, when its SDK does not read that as a length cut. */
+  requestLimitReason?: string;
   /** Its answers report what they cost; without it a call is priced from `llm.yaml`'s direct prices. */
   costs?: ReportedCosts;
   /** A gateway's name for the backend it handed a call to, read from the finish's provider metadata. */

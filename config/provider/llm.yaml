@@ -20,6 +20,9 @@
 # (UTC dates); long_context is the price of every token of a call whose input,
 # cached tokens counted, is above above_input_tokens. OpenAI caches for 30
 # minutes at one write price, so both write prices of its models state it.
+# From 2027-01-12 Google charges a cache write on a Gemini 4 model 1.25 times
+# the input price, writes by default, and its answers state no written count, so
+# the miss price of those models states the write price from then on.
 # A call is priced at the moment the request that served it was sent.
 # openrouter_prices are OpenRouter's token prices for the same models, as
 # pnpm provider:prices writes them, so a cheapest call can rank
@@ -184,6 +187,14 @@ prices:
       input_cache_hit_per_mtok: 0.15
       input_cache_miss_per_mtok: 1.5
       output_per_mtok: 7.5
+  google/gemini-4-neon:
+    - input_cache_hit_per_mtok: 0.15
+      input_cache_miss_per_mtok: 3
+      output_per_mtok: 15
+    - from: 2027-01-12T00:00:00Z
+      input_cache_hit_per_mtok: 0.15
+      input_cache_miss_per_mtok: 3.75
+      output_per_mtok: 15
   anthropic/claude-sonnet-5.6:
     - input_cache_hit_per_mtok: 0.1
       input_cache_miss_per_mtok: 2
@@ -216,8 +227,8 @@ openrouter_quantizations:
   - unknown
 openrouter_prices:
   deepseek/deepseek-v4-pro:
-    input_cache_miss_per_mtok: 0.9
-    output_per_mtok: 1.7
+    input_cache_miss_per_mtok: 0.845
+    output_per_mtok: 1.69
   deepseek/deepseek-v4.1-flash-1214:
     input_cache_miss_per_mtok: 0.3
     output_per_mtok: 1.2
@@ -225,8 +236,11 @@ openrouter_prices:
     input_cache_miss_per_mtok: 4
     output_per_mtok: 20
   google/gemini-3.8-flash:
-    input_cache_miss_per_mtok: 0.75
-    output_per_mtok: 3.75
+    input_cache_miss_per_mtok: 1.5
+    output_per_mtok: 7.5
+  google/gemini-4-neon:
+    input_cache_miss_per_mtok: 3
+    output_per_mtok: 15
   anthropic/claude-sonnet-5.6:
     input_cache_miss_per_mtok: 2
     output_per_mtok: 10
@@ -236,4 +250,4 @@ openrouter_prices:
 openrouter_states_quantization:
   - deepseek/deepseek-v4-pro
   - deepseek/deepseek-v4.1-flash-1214
-openrouter_prices_at: 2026-12-31T02:03:47.091Z
+openrouter_prices_at: 2027-01-02T03:34:18.276Z

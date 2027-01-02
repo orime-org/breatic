@@ -157,11 +157,11 @@ models:
         # Han at 4.3 with the iteration and closing marks and compatibility ideographs (48 Han, 11.11 s), Kana at 6.7 with
         # Katakana's small and halfwidth forms (59 Kana, 8.8 s), Hangul at 5.9 with its compatibility jamo (46 Hangul and
         # 19 spaces and stops, 9.34 s); the input counted as four ASCII or one other character a token (inner#2160).
-        # The prices already hold the discount the endpoint states: a run was charged exactly them (inner#2440).
+        # A discount the endpoint states is already in its prices: a run made under one was charged exactly them (inner#2440).
         pricing:
           kind: formula
-          base_price: 9
-          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $han := $length($replace(input, /[^\u3005-\u3007\u3400-\u9FFF\uF900-\uFAFF]/, "")); $kana := $length($replace(input, /[^\u3040-\u30FF\u31F0-\u31FF\uFF66-\uFF9F]/, "")); $hangul := $length($replace(input, /[^\u3131-\u318E\uAC00-\uD7AF]/, "")); base_price * 25 * (($length(input) - $han - $kana - $hangul) / 12.6 + $han / 4.3 + $kana / 6.7 + $hangul / 5.9) + 0.5 * ($ascii / 4 + $length(input) - $ascii))}'
+          base_price: 18
+          formula: '{"total_price": ($ascii := $length($replace(input, /[^\x00-\x7F]/, "")); $han := $length($replace(input, /[^\u3005-\u3007\u3400-\u9FFF\uF900-\uFAFF]/, "")); $kana := $length($replace(input, /[^\u3040-\u30FF\u31F0-\u31FF\uFF66-\uFF9F]/, "")); $hangul := $length($replace(input, /[^\u3131-\u318E\uAC00-\uD7AF]/, "")); base_price * 25 * (($length(input) - $han - $kana - $hangul) / 12.6 + $han / 4.3 + $kana / 6.7 + $hangul / 5.9) + ($ascii / 4 + $length(input) - $ascii))}'
           discount_rate: 100
   minimax-speech-2.8-hd:
     rejects:

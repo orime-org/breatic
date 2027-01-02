@@ -630,10 +630,20 @@ const CASES: Readonly<Record<string, readonly PriceCase[]>> = {
     { input: { duration: 5, images: urls(3) }, usd: 0.4 },
     { input: { duration: 10, videos: urls(2), audios: urls(1) }, durations: { videos: [10, 10], audios: [5] }, usd: 0.8 },
   ],
-  // inner#2512: MAGI-2.5 bills the selected seconds; audio and references, videos among them, add nothing.
+  // MAGI-2.5 bills the selected seconds. Reference videos add $0.06 a second, each read as at least 2, summed, rounded up
+  // and billed for at most 30 (inner#2540); images and audio add nothing.
   "sand-ai/magi-2.5/text-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
   "sand-ai/magi-2.5/image-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
-  "sand-ai/magi-2.5/reference-to-video": [{ input: { duration: 5 }, usd: 0.5 }, { input: { duration: 30 }, usd: 3 }],
+  "sand-ai/magi-2.5/reference-to-video": [
+    { input: { duration: 5 }, usd: 0.5 },
+    { input: { duration: 30, reference_images: urls(2), reference_audios: urls(1) }, durations: { reference_audios: [5] }, usd: 3 },
+    { input: { duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [10] }, usd: 1.1 },
+    // What WaveSpeed's price endpoint answered on 2027-01-02 for clips of these lengths.
+    { input: { duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [5.758549] }, usd: 0.86 },
+    { input: { duration: 5, reference_videos: urls(2) }, durations: { reference_videos: [5.758549, 10.216009] }, usd: 1.46 },
+    { input: { duration: 5, reference_videos: urls(1) }, durations: { reference_videos: [30.440998] }, usd: 2.3 },
+    { input: { duration: 5, reference_videos: urls(2) }, durations: { reference_videos: [1, 1] }, usd: 0.74 },
+  ],
   "x-ai/grok-imagine-image-v2.0/text-to-image": [{ input: {}, usd: 0.08 }, { input: { resolution: "1k" }, usd: 0.06 }],
   // inner#1691: Tripo H3.1's price table, a geometry-only base plus texture by quality and add-ons.
   "tripo3d/h3.1/text-to-3d": [

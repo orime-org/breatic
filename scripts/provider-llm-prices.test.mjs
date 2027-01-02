@@ -95,6 +95,22 @@ test("leaves out a service-tier endpoint, which a price-sorted call never reache
   assert.deepEqual(openRouterPrices(endpoints, new Map([["m", "m"]]), TAKEN, levels).prices, { m: { input_cache_miss_per_mtok: 0.3, output_per_mtok: 2.5 } });
 });
 
+test("prices an endpoint whose price changes with the hour at its dearest hour, whenever the sync runs (inner#2540)", () => {
+  const offPeak = { prompt: "0.00000015", completion: "0.0000006" };
+  const peak = { prompt: "0.0000003", completion: "0.0000012" };
+  const overrides = [{ utc_days: ["saturday", "sunday"], ...offPeak }, { utc_start: 100, utc_end: 400, utc_days: ["monday"], ...peak }, { utc_start: 400, utc_end: 600 }];
+  for (const now of [offPeak, peak]) {
+    const listed = new Map([["m", [{ tag: "deepseek", quantization: "fp8", pricing: { ...now, overrides } }, endpoint("steady", "0.00000025", "0.000001")]]]);
+    assert.deepEqual(openRouterPrices(listed, new Map([["m", "m"]]), TAKEN, levels).prices, { m: { input_cache_miss_per_mtok: 0.25, output_per_mtok: 1 } });
+    assert.deepEqual(openRouterPrices(listed, new Map([["m", "m"]]), TAKEN, levels, { m: { only: ["deepseek"], allow_fallbacks: false } }).prices, { m: { input_cache_miss_per_mtok: 0.3, output_per_mtok: 1.2 } });
+  }
+});
+
+test("leaves out what an endpoint adds for a long prompt, which a shorter call never pays (inner#2540)", () => {
+  const pricing = { prompt: "0.000008", completion: "0.00004", overrides: [{ min_prompt_tokens: 272000, prompt: "0.000016", completion: "0.00006" }] };
+  assert.deepEqual(openRouterPrices(new Map([["m", [{ tag: "openai", quantization: "fp8", pricing }]]]), new Map([["m", "m"]]), TAKEN, levels).prices, { m: { input_cache_miss_per_mtok: 8, output_per_mtok: 40 } });
+});
+
 test("ranks a pinned model only over the endpoints of the providers it is pinned to, the pin read as llm.yaml writes it", () => {
   const endpoints = new Map([["m", [endpoint("google-ai-studio", "0.0000001", "0.000001"), endpoint("google-vertex-x", "0.0000002", "0.000002"), endpoint("google-vertex/us", "0.0000004", "0.000004"), endpoint("google-vertex", "0.0000003", "0.000003")]]]);
   const { prices, problems } = openRouterPrices(endpoints, new Map([["m", "m"]]), TAKEN, levels, { m: { only: ["google-vertex"], allow_fallbacks: false } });
