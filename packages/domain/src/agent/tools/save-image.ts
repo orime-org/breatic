@@ -29,7 +29,7 @@ export interface SavedMaterial {
 }
 
 /** Why a save did not happen, as far as the model needs to know. */
-export type SaveRefusalKind = "link" | "rate_limited" | "storage_full" | "no_access";
+export type SaveRefusalKind = "address" | "link" | "rate_limited" | "storage_full" | "no_access";
 
 /** A save the server refused, and why. */
 export class SaveRefused extends Error {
@@ -73,18 +73,27 @@ const LINK_LINES: Readonly<Record<string, FailureLine>> = {
 };
 
 /**
- * The failure the model and the user are told for one refusal.
- * @param refused - What the server refused.
+ * The failure the model and the user are told when a file was not stored, whichever tool wanted it stored.
+ * @param err - What the save threw: a refusal, or a fault on our side.
  * @returns The error to throw from `execute`.
  * @throws {never} Never.
  */
-function refusalFailure(refused: SaveRefused): Error {
-  switch (refused.kind) {
+export function saveFailure(err: unknown): Error {
+  if (!(err instanceof SaveRefused)) {
+    return toolFailed("Storing the file failed on our side. Trying once more may work.", FAILURE_LINES.ourFault, err);
+  }
+  switch (err.kind) {
+    case "address":
+      return toolFailed(
+        "Only a file at an https address of at most 2048 characters can be stored. Ask the user for such an address, " +
+          "or for the file itself.",
+        FAILURE_LINES.linkUnreachable,
+      );
     case "link":
       return toolFailed(
-        `The picture at that address could not be saved (${refused.detail ?? "no reason given"}). ` +
-          "Pick another picture rather than trying this address again.",
-        LINK_LINES[refused.detail ?? ""] ?? FAILURE_LINES.ourFault,
+        `The file at that address could not be saved (${err.detail ?? "no reason given"}). ` +
+          "Use another address rather than trying this one again.",
+        LINK_LINES[err.detail ?? ""] ?? FAILURE_LINES.ourFault,
       );
     case "rate_limited":
       return toolFailed(
@@ -146,12 +155,7 @@ export function makeSaveImageTool(): Tool<z.infer<typeof inputSchema>, SavedMate
         saved = await context.saveToStorage(url, abortSignal, { toolCallId });
       } catch (err) {
         if (isStop(err, abortSignal)) throw stoppedByUser();
-        if (err instanceof SaveRefused) throw refusalFailure(err);
-        throw toolFailed(
-          "Saving the picture failed on our side. Trying once more may work.",
-          FAILURE_LINES.ourFault,
-          err,
-        );
+        throw saveFailure(err);
       } finally {
         running = false;
       }

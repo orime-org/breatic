@@ -23,11 +23,18 @@ vi.mock('@web/data/api/studios', () => ({
   },
 }));
 
+vi.mock('@web/data/api/request', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/data/api/request')>()),
+  apiGet: vi.fn(),
+}));
+
 vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 
+import { apiGet } from '@web/data/api/request';
 import { studiosApi } from '@web/data/api/studios';
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { toast } from 'sonner';
 
 const ADMIN: StudioMember = {
@@ -78,12 +85,14 @@ function renderTab(ui: ReactElement) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(apiGet).mockResolvedValue({ full: [] });
+  useTierLimitPrompt.setState({ prompt: null });
 });
 
 describe('MembersTab — row menu visibility', () => {
   it('renders a row menu for non-admin members but never for the admin row', () => {
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST, MAINTAINER]}
         studioRole='admin'
@@ -98,7 +107,7 @@ describe('MembersTab — row menu visibility', () => {
 
   it('shows no row menus to a plain member', () => {
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST]}
         studioRole='guest'
@@ -114,7 +123,7 @@ describe('MembersTab — invite flow', () => {
     const user = userEvent.setup();
     vi.mocked(studiosApi.inviteMember).mockResolvedValueOnce({ ok: true, pendingSignup: false });
     renderTab(
-      <MembersTab slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
+      <MembersTab studioId='s1' slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
     );
     await user.click(screen.getByRole('button', { name: 'Invite member' }));
 
@@ -130,6 +139,32 @@ describe('MembersTab — invite flow', () => {
     });
   });
 
+  it('says the ceiling is reached instead of opening the dialog (inner#1040)', async () => {
+    vi.mocked(apiGet).mockResolvedValueOnce({ full: [{ limit: 'studio_members', max: 5, remedy: 'upgrade' }] });
+    renderTab(
+      <MembersTab studioId='s1' slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Invite member' }));
+    await waitFor(() => expect(useTierLimitPrompt.getState().prompt?.reached).toEqual({ limit: 'studio_members', max: 5, remedy: 'upgrade' }));
+    expect(apiGet).toHaveBeenCalledWith('/tier-limits', { params: { limit: 'studio_members', studioId: 's1' } });
+    expect(screen.queryByTestId('invite-member-dialog')).toBeNull();
+  });
+
+  it('keeps the typed email with no line of its own when the last seat went meanwhile (inner#1040)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(studiosApi.inviteMember).mockRejectedValueOnce(new ApiException({ status: 409, message: 'Studio is full', reason: 'tier_limit_reached' }));
+    renderTab(
+      <MembersTab studioId='s1' slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Invite member' }));
+    const dialog = await screen.findByTestId('invite-member-dialog');
+    await user.type(within(dialog).getByLabelText('Email'), 'new@x.example');
+    await user.click(within(dialog).getByRole('button', { name: 'Send invite' }));
+    await waitFor(() => expect(studiosApi.inviteMember).toHaveBeenCalled());
+    expect(within(dialog).queryByTestId('invite-member-error')).toBeNull();
+    expect(within(dialog).getByLabelText('Email')).toHaveValue('new@x.example');
+  });
+
   it('shows the server error inline when the email is not registered (404)', async () => {
     const user = userEvent.setup();
     vi.mocked(studiosApi.inviteMember).mockRejectedValueOnce(
@@ -140,7 +175,7 @@ describe('MembersTab — invite flow', () => {
       }),
     );
     renderTab(
-      <MembersTab slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
+      <MembersTab studioId='s1' slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
     );
     await user.click(screen.getByRole('button', { name: 'Invite member' }));
     const dialog = await screen.findByTestId('invite-member-dialog');
@@ -164,7 +199,7 @@ describe('MembersTab — invite flow', () => {
       }),
     );
     renderTab(
-      <MembersTab slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
+      <MembersTab studioId='s1' slug='acme' members={[ADMIN]} studioRole='admin' studioType='team' pendingInvitations={[]} />,
     );
     await user.click(screen.getByRole('button', { name: 'Invite member' }));
     const dialog = await screen.findByTestId('invite-member-dialog');
@@ -188,7 +223,7 @@ describe('MembersTab — change role', () => {
     const user = userEvent.setup();
     vi.mocked(studiosApi.updateMemberRole).mockResolvedValueOnce({ ok: true });
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST]}
         studioRole='admin'
@@ -209,7 +244,7 @@ describe('MembersTab — change role', () => {
     const user = userEvent.setup();
     vi.mocked(studiosApi.updateMemberRole).mockResolvedValueOnce({ ok: true });
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, MAINTAINER]}
         studioRole='admin'
@@ -232,7 +267,7 @@ describe('MembersTab — remove member (confirm gate)', () => {
     const user = userEvent.setup();
     vi.mocked(studiosApi.removeMember).mockResolvedValueOnce({ ok: true });
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST]}
         studioRole='admin'
@@ -261,7 +296,7 @@ describe('MembersTab — remove member (confirm gate)', () => {
     user: ReturnType<typeof userEvent.setup>,
   ): Promise<HTMLElement> {
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST]}
         studioRole='admin'
@@ -329,7 +364,7 @@ describe('MembersTab — remove member (confirm gate)', () => {
       }),
     );
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST, MAINTAINER]}
         studioRole='admin'
@@ -384,7 +419,7 @@ describe('MembersTab — remove member (confirm gate)', () => {
 describe('MembersTab — pending invitations', () => {
   it('shows the pending section with the invitee + role badge to an admin', () => {
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN]}
         studioRole='admin'
@@ -402,7 +437,7 @@ describe('MembersTab — pending invitations', () => {
 
   it('hides the pending section from a non-admin viewer', () => {
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST]}
         studioRole='guest'
@@ -418,7 +453,7 @@ describe('MembersTab — pending invitations', () => {
     const user = userEvent.setup();
     vi.mocked(studiosApi.revokeInvitation).mockResolvedValueOnce({ ok: true });
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN]}
         studioRole='admin'
@@ -449,7 +484,7 @@ describe('MembersTab — pending invitations', () => {
       }),
     );
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN]}
         studioRole='admin'
@@ -484,7 +519,7 @@ describe('MembersTab — pending invitations', () => {
         }),
     );
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN]}
         studioRole='admin'
@@ -514,7 +549,7 @@ describe('MembersTab — pending invitations', () => {
 describe('MembersTab — a11y', () => {
   it('has no axe violations for an admin-managed team roster', async () => {
     const { container } = renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, GUEST, MAINTAINER]}
         studioRole='admin'
@@ -536,7 +571,7 @@ describe('MembersTab — joined date', () => {
     // 23:00 UTC on 2 April is already 3 April in Shanghai.
     process.env['TZ'] = 'Asia/Shanghai';
     renderTab(
-      <MembersTab
+      <MembersTab studioId='s1'
         slug='acme'
         members={[ADMIN, { ...GUEST, joinedAt: '2026-04-02T23:00:00.000Z' }]}
         studioRole='admin'

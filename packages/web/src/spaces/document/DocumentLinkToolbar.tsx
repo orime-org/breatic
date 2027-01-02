@@ -53,6 +53,7 @@ import {
   shift,
 } from '@floating-ui/react';
 
+import { interrupted } from '@web/lib/overlay-focus';
 import { DocumentLinkRead } from '@web/spaces/document/DocumentLinkRead';
 import { DocumentLinkForm } from '@web/spaces/document/DocumentLinkForm';
 import { showLinkEditSpan } from '@web/spaces/document/document-link-edit-mark';
@@ -624,6 +625,9 @@ export function DocumentLinkToolbar({
         setOpen(true);
         return;
       }
+      // A dialog that came up by itself takes focus, presses and Escape; the
+      // address being changed waits under it.
+      if (interrupted()) return;
       // One press, one answer. `useDismiss` hands Escape both to the floating
       // element's own `onKeyDown` (`floating-ui.react.mjs:2845`) and to a
       // listener on the document (`:2782`), so a key pressed with the focus

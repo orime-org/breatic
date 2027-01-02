@@ -416,7 +416,7 @@ describe('SceneLookUploads', () => {
     expect(new Set(h.caps)).toEqual(new Set([12_345_678]));
   });
 
-  it('tells the reason when the upload fails and leaves the part and the row alone', async () => {
+  it('leaves a full storage to the plan prompt, and the part and the row alone', async () => {
     const { doc, session } = editor();
     const h = harness(() => session);
     const done = h.uploads.start(startFor());
@@ -424,7 +424,7 @@ describe('SceneLookUploads', () => {
     h.fail(new (await import('@web/data/upload/media-upload')).UploadFailedError('storage'));
     await done;
     expect(lookOf(doc)).toBeUndefined();
-    expect(h.notify).toHaveBeenCalledWith(expect.objectContaining({ key: 'canvas.upload.storageFull' }));
+    expect(h.notify).not.toHaveBeenCalled();
     expect(h.unregister).toHaveBeenCalled();
     expect(h.uploads.get(SPACE, ID, '0')).toBeUndefined();
   });

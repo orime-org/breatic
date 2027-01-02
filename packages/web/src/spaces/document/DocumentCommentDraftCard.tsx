@@ -35,6 +35,7 @@ import type { ProjectRole } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { useTranslation } from '@web/i18n/use-translation';
+import { interrupted } from '@web/lib/overlay-focus';
 import { canPostAnnotations } from '@web/spaces/canvas/annotation/rights';
 import {
   DOCUMENT_COMMENT_DRAFT_RANGE,
@@ -221,11 +222,11 @@ export function DocumentCommentDraftCard({
     if (!empty || own === null) return;
     const doc = own.ownerDocument;
     /**
-     * Closes the draft when the press lands outside the card.
+     * Closes the draft when the press lands outside the card, one in a dialog that came up by itself aside.
      * @param event - The press.
      */
     const onPress = (event: PointerEvent): void => {
-      if (event.target instanceof Node && own.contains(event.target)) return;
+      if ((event.target instanceof Node && own.contains(event.target)) || interrupted()) return;
       close();
     };
     doc.addEventListener('pointerdown', onPress, true);

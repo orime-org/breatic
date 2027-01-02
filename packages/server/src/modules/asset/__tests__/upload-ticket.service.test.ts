@@ -117,7 +117,6 @@ vi.mock("@breatic/domain", () => ({
 
 vi.mock("@server/modules/asset/assetUpload.service.js", () => ({ checkUploadDedup, persistDedupHit: settleDedupHit, publishDedupHit: vi.fn() }));
 vi.mock("@server/modules/asset/storageQuota.service.js", () => ({
-  INSUFFICIENT_STORAGE: 507,
   assertStudioStorageAllowance,
 }));
 vi.mock("@server/modules/asset/upload-opening.js", () => ({ openUpload }));
@@ -140,6 +139,9 @@ const SIZE = 1500019;
 
 /** The 3D Space a model is imported into. */
 const SCENE_SPACE = "66666666-6666-4666-8666-666666666666";
+
+/** The ceiling a refused file met. */
+const STORAGE_FULL = { limit: "storage", max: 5368709120, remedy: "upgrade" } as const;
 
 /** One picture onto one node. */
 const ITEM = {
@@ -281,7 +283,7 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
     const DL = Date.now() + 3_600_000;
     uploadDeadlineByKey.mockResolvedValue(DL);
 
-    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => true);
+    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => null);
 
     expect(openSignedUpload).toHaveBeenCalledTimes(1);
     // inner#1595 R1: the opener bounds itself by the request's deadline.
@@ -310,7 +312,7 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
   it("T53: answers openFailed with the task id, logs it once and writes down the side effects", async () => {
     openSignedUpload.mockRejectedValue(F);
 
-    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => true);
+    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => null);
 
     expect(outcome).toEqual({ kind: "openFailed", reason: "store_failed", taskId: "task-1" });
     expect(logger.error).toHaveBeenCalledTimes(1);
@@ -335,7 +337,7 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
       new UploadOpenFailed({ storageKey: K, reason: INGEST_NO_ANSWER, settled: S, cause: C }),
     );
 
-    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => true);
+    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => null);
 
     expect(outcome).toEqual({ kind: "openFailed", reason: INGEST_NO_ANSWER, taskId: undefined });
   });
@@ -343,7 +345,7 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
   it("T55: still answers openFailed with the task id when settling failed too", async () => {
     openSignedUpload.mockRejectedValue(G);
 
-    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => true);
+    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => null);
 
     expect(outcome).toEqual({ kind: "openFailed", reason: "store_failed", taskId: "task-1" });
     const lines = openFailedLines();
@@ -365,7 +367,7 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
     const X = new Error("boom");
     openUpload.mockRejectedValue(X);
 
-    const thrown = await issueUploadTicket(SCOPE, ITEM, async () => true).then(
+    const thrown = await issueUploadTicket(SCOPE, ITEM, async () => null).then(
       () => undefined,
       (err: unknown) => err,
     );
@@ -380,7 +382,7 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
     const Y = new Error("not an open failure");
     openSignedUpload.mockRejectedValue(Y);
 
-    const thrown = await issueUploadTicket(SCOPE, ITEM, async () => true).then(
+    const thrown = await issueUploadTicket(SCOPE, ITEM, async () => null).then(
       () => undefined,
       (err: unknown) => err,
     );
@@ -403,7 +405,7 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
       sizeBytes: 4096,
     });
 
-    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => true);
+    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => null);
 
     expect(outcome).toEqual({
       kind: "alreadyExists",
@@ -421,16 +423,16 @@ describe("inner#1595: issueUploadTicket opens the upload itself", () => {
   });
 
   it("T56b: opens nothing for a file over the cap", async () => {
-    const outcome = await issueUploadTicket(SCOPE, { ...ITEM, size: 2147483649 }, async () => true);
+    const outcome = await issueUploadTicket(SCOPE, { ...ITEM, size: 2147483649 }, async () => null);
 
     expect(outcome).toEqual({ kind: "refused", reason: "too_large" });
     expect(openSignedUpload).toHaveBeenCalledTimes(0);
   });
 
   it("T56c: opens nothing when storage is full", async () => {
-    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => false);
+    const outcome = await issueUploadTicket(SCOPE, ITEM, async () => STORAGE_FULL);
 
-    expect(outcome).toEqual({ kind: "refused", reason: "storage" });
+    expect(outcome).toEqual({ kind: "refused", reason: "storage", full: STORAGE_FULL });
     expect(openSignedUpload).toHaveBeenCalledTimes(0);
   });
 });
@@ -441,7 +443,7 @@ describe("scene model upload provenance", () => {
     ["application/zip", "model.zip"],
   ])("records %s as a node-free upload owned by the Project's Studio", async (contentType, filename) => {
     openUpload.mockResolvedValue({ key: K, studioId: SCOPE.studioId, taskId: undefined });
-    const admitStorage = vi.fn(async () => true);
+    const admitStorage = vi.fn(async () => null);
     const model = {
       filename, content_type: contentType, size: 4096, client_hash: "a".repeat(64),
       purpose: "scene_model" as const, space_id: SCENE_SPACE, label: "Lamp",
@@ -474,7 +476,7 @@ describe("scene model upload provenance", () => {
     const fileUrl = "https://assets.example.test/registered-model.glb";
     checkUploadDedup.mockResolvedValue({ assetId, fileUrl, kind: "file", width: null, height: null, durationSeconds: null, mimeType: "model/gltf-binary", sizeBytes: 4096 });
     openDone.mockResolvedValue("scene-task-1");
-    const admitStorage = vi.fn(async () => true);
+    const admitStorage = vi.fn(async () => null);
     const model = {
       filename: "model.glb", content_type: "model/gltf-binary", size: 4096,
       client_hash: "a".repeat(64), purpose: "scene_model" as const, space_id: SCENE_SPACE, label: "Lamp",
@@ -505,7 +507,7 @@ describe("scene model upload provenance", () => {
       client_hash: "a".repeat(64), purpose };
     const scope = purpose === "studio_avatar" ? { userId: SCOPE.userId, studioId: SCOPE.studioId, accountIdentity: SCOPE.accountIdentity } : SCOPE;
 
-    await issueUploadTicket(scope, image, async () => true);
+    await issueUploadTicket(scope, image, async () => null);
 
     expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
       assetSource: purpose, nodeId: null, spaceId: null,
@@ -525,7 +527,7 @@ describe("a picture uploaded for a 3D part (inner#1693 design 6.3)", () => {
   it("records on the grant the part it is for and the picture the part held at the start", async () => {
     openUpload.mockResolvedValue({ key: K, studioId: SCOPE.studioId, taskId: undefined });
 
-    await issueUploadTicket(SCOPE, PICTURE, async () => true);
+    await issueUploadTicket(SCOPE, PICTURE, async () => null);
 
     expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
       nodeId: null, spaceId: SCENE_SPACE, assetSource: null,
@@ -538,7 +540,7 @@ describe("a picture uploaded for a 3D part (inner#1693 design 6.3)", () => {
     const assetId = "55555555-5555-4555-8555-555555555555";
     checkUploadDedup.mockResolvedValue({ assetId, fileUrl: "https://assets.example.test/wood.png", kind: "image", width: 8, height: 8 });
 
-    const outcome = await issueUploadTicket(SCOPE, { ...PICTURE, start_map: null }, async () => true);
+    const outcome = await issueUploadTicket(SCOPE, { ...PICTURE, start_map: null }, async () => null);
 
     expect(outcome).toMatchObject({ kind: "alreadyExists", assetId });
     expect(openUpload).not.toHaveBeenCalled();
@@ -552,7 +554,7 @@ describe("a picture uploaded for a 3D part (inner#1693 design 6.3)", () => {
     checkUploadDedup.mockResolvedValue({ assetId: "55555555-5555-4555-8555-555555555555", fileUrl: "u", kind: "image", width: 8, height: 8 });
     emitSceneLookPicture.mockRejectedValue(new Error("redis down"));
 
-    await expect(issueUploadTicket(SCOPE, PICTURE, async () => true)).rejects.toThrow("redis down");
+    await expect(issueUploadTicket(SCOPE, PICTURE, async () => null)).rejects.toThrow("redis down");
   });
 });
 
@@ -719,7 +721,7 @@ describe("a cover's or an avatar's ticket", () => {
   const HIT = { assetId: "asset-held", fileUrl: "https://cdn.test.invalid/held.png", kind: "image", width: 10, height: 10 };
 
   it("stores the project and the user a cover lands for", async () => {
-    await issueUploadTicket(SCOPE, COVER, async () => true);
+    await issueUploadTicket(SCOPE, COVER, async () => null);
 
     expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
       assetSource: "project_cover",
@@ -728,7 +730,7 @@ describe("a cover's or an avatar's ticket", () => {
   });
 
   it("stores the studio an avatar lands on", async () => {
-    await issueUploadTicket(STUDIO_SCOPE, AVATAR, async () => true);
+    await issueUploadTicket(STUDIO_SCOPE, AVATAR, async () => null);
 
     expect(openUpload.mock.calls[0]?.[0].context).toMatchObject({
       assetSource: "studio_avatar",
@@ -737,7 +739,7 @@ describe("a cover's or an avatar's ticket", () => {
   });
 
   it("stores no landing for an ordinary upload", async () => {
-    await issueUploadTicket(SCOPE, ITEM, async () => true);
+    await issueUploadTicket(SCOPE, ITEM, async () => null);
 
     expect(openUpload.mock.calls[0]?.[0].context.landing ?? null).toBeNull();
   });
@@ -748,7 +750,7 @@ describe("a cover's or an avatar's ticket", () => {
   ] as const)("points the target at the picture the studio already holds, for a %s", async (_case, scope, item, landing) => {
     checkUploadDedup.mockResolvedValue(HIT);
 
-    const outcome = await issueUploadTicket(scope, item, async () => true);
+    const outcome = await issueUploadTicket(scope, item, async () => null);
 
     expect(outcome).toMatchObject({ kind: "alreadyExists", assetId: HIT.assetId });
     expect(pointAtPicture).toHaveBeenCalledExactlyOnceWith(landing, HIT.assetId);
@@ -759,13 +761,13 @@ describe("a cover's or an avatar's ticket", () => {
     checkUploadDedup.mockResolvedValue({ ...HIT, kind: "video" });
     pointAtPicture.mockRejectedValueOnce(Object.assign(new Error("not found"), { statusCode: 404 }));
 
-    await expect(issueUploadTicket(SCOPE, COVER, async () => true)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(issueUploadTicket(SCOPE, COVER, async () => null)).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("points nothing for a dedup hit of an ordinary upload", async () => {
     checkUploadDedup.mockResolvedValue(HIT);
 
-    await issueUploadTicket(SCOPE, ITEM, async () => true);
+    await issueUploadTicket(SCOPE, ITEM, async () => null);
 
     expect(pointAtPicture).not.toHaveBeenCalled();
   });

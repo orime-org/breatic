@@ -59,14 +59,14 @@
     },
     "studio": {
       "slug_taken": "That Slug is already in use. Please choose another.",
-      "team_limit_reached": "{limit, plural, =0 {Your plan does not include team studios. Upgrade to create one.} one {Your plan allows 1 team studio. Upgrade to create more.} other {Your plan allows up to # team studios. Upgrade to create more.}}",
+      "team_limit_reached": "{limit, plural, =0 {You cannot create team studios.} one {You can have 1 team studio.} other {You can have up to # team studios.}}",
       "email_not_registered": "No account is registered with that email.",
       "already_member": "That user is already a member.",
       "already_invited": "That user already has a pending invitation.",
       "cannot_modify_personal": "A personal studio cannot have its members managed.",
       "remove_last_admin": "Transfer the admin role before removing this member.",
       "cannot_change_admin_role": "The admin role can only be changed by transferring it.",
-      "member_limit_reached": "{limit, plural, =0 {This studio's plan does not allow adding members. Upgrade to add some.} one {This studio's plan allows 1 member. Upgrade to add more.} other {This studio's plan allows up to # members. Upgrade to add more.}}",
+      "member_limit_reached": "{limit, plural, =0 {This studio cannot add members.} one {This studio can have 1 member.} other {This studio can have up to # members.}}",
       "member_limit_reached_for_invitee": "This studio is full. Ask its Admin to make room.",
       "leave_last_admin": "Transfer the admin role before leaving this Studio.",
       "transfer_credits_designated": "A credit pack is still assigned to this Studio. Unassign it under avatar menu → Credits → Assign, then start the transfer.",
@@ -80,11 +80,11 @@
       "email_not_registered": "No account is registered with that email.",
       "already_member": "That user already has access.",
       "already_invited": "That user already has a pending invitation.",
-      "limit_reached": "{limit, plural, =0 {This studio's plan does not allow creating projects. Upgrade to create one.} one {This studio's plan allows 1 project. Upgrade to create more.} other {This studio's plan allows up to # projects. Upgrade to create more.}}",
+      "limit_reached": "{limit, plural, =0 {This studio cannot have projects.} one {This studio can have 1 project.} other {This studio can have up to # projects.}}",
       "already_archived": "This project is already archived.",
       "not_archived": "This project is not archived.",
-      "restore_limit_reached": "{limit, plural, one {This studio's plan allows 1 project. Archive another project or upgrade to restore this one.} other {This studio's plan allows up to # projects. Archive another project or upgrade to restore this one.}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {This project does not allow collaborators. Upgrade to add some.} one {This project allows 1 collaborator. Upgrade to add more.} other {This project allows up to # collaborators. Upgrade to add more.}}",
+      "restore_limit_reached": "{limit, plural, one {This studio's plan allows 1 project. Archive another project to restore this one.} other {This studio's plan allows up to # projects. Archive another project to restore this one.}}",
+      "collaborator_limit_reached": "{limit, plural, =0 {This project does not allow collaborators.} one {This project allows 1 collaborator.} other {This project allows up to # collaborators.}}",
       "collaborator_limit_reached_for_invitee": "This project is full. Ask its Owner to make room.",
       "only_viewer_can_request_upgrade": "Only a Viewer or Commenter can request a role upgrade",
       "no_active_owner": "This project has no active Owner",
@@ -1149,7 +1149,6 @@
       "audioLegacyNoPrompt": "This node is too old. Create a new audio node.",
       "audioParams": "Parameters",
       "voiceStability": "Stability",
-      "voiceSimilarity": "Similarity",
       "voiceSpeed": "Speed",
       "voiceVolume": "Volume",
       "sfxDuration": "Duration",
@@ -5872,7 +5871,6 @@
         "avatarRemoved": "Avatar removed",
         "avatarUploading": "Uploading…",
         "avatarUploadError": {
-          "storage": "Storage is full. The avatar was not uploaded.",
           "upload": "The avatar was not changed. Try again."
         },
         "avatarCropTitle": "Crop your avatar",
@@ -5925,7 +5923,8 @@
         "slugRequired": "Enter a Slug.",
         "emailRequired": "Enter an email address.",
         "slugUnverified": "Couldn't check right now. The server decides when you submit.",
-        "slugLabelOptional": "Slug (optional)"
+        "slugLabelOptional": "Slug (optional)",
+        "studioFull": "Projects full"
       },
       "toolbar": {
         "sortLabel": "Sort",
@@ -5959,7 +5958,6 @@
         "upload": "Upload",
         "uploading": "Uploading…",
         "error": {
-          "storage": "Storage is full. The cover was not uploaded.",
           "upload": "The cover was not changed. Try again."
         }
       },
@@ -6298,6 +6296,23 @@
       "confirmYearly": "Confirm switch to yearly",
       "quoteFailed": "We could not calculate what is charged today. Try again.",
       "retry": "Try again"
+    },
+    "limit": {
+      "teamStudios": "Team studio limit reached",
+      "projects": "Project limit reached",
+      "studioMembers": "Member limit reached",
+      "projectMembers": "Collaborator limit reached",
+      "storage": "Storage is full",
+      "noTeamStudios": "Your membership does not include team studios",
+      "noTeamStudiosBody": "Upgrade your membership to create one.",
+      "remedyUpgrade": "Upgrade your membership to raise the limit.",
+      "remedyAskAdmin": "Ask the studio Admin to upgrade their membership.",
+      "remedyContact": "Your limit is set by your agreement. Contact us to change it.",
+      "withRemedy": "{fact} {remedy}",
+      "storageUpload": "The studios you administer have used all {size} of your storage. Uploading is unavailable.",
+      "storageGenerate": "The studios you administer have used all {size} of your storage. Generating is unavailable.",
+      "gotIt": "Got it",
+      "everyStudio": "Every studio you can create projects in is full."
     }
   },
   "promoter": {

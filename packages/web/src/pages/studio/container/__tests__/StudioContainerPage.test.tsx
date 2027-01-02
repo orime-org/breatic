@@ -324,7 +324,7 @@ describe('StudioContainerPage', () => {
     setup('acme-studio');
     await screen.findByText('Real Studio Project');
     await user.click(screen.getByRole('button', { name: 'New project' }));
-    await user.type(screen.getByLabelText('Name'), 'Fresh');
+    await user.type(await screen.findByLabelText('Name'), 'Fresh');
     // The slug follows the name until the user writes their own.
     await user.clear(screen.getByLabelText(/^Slug/));
     await user.type(screen.getByLabelText(/^Slug/), 'fresh-proj');

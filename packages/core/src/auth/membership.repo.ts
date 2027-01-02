@@ -280,6 +280,40 @@ export async function getStudioStorageQuota(
   return { adminUserId: reading.subject.accountId, storageBytes: reading.storageBytes, enterprise: reading.effectiveTier === "enterprise" };
 }
 
+/** An account's plan in force: who holds it, whether it is negotiated, and its ceilings, all from one reading. */
+export interface AccountPlan {
+  adminUserId: string;
+  /** Whether the effective tier is an enterprise agreement, whose numbers are negotiated. */
+  enterprise: boolean;
+  limits: MembershipLimits;
+}
+
+/**
+ * The plan one reading amounts to.
+ * @param reading - The complete entitlement decision.
+ * @returns The plan.
+ * @throws {Error} if the reading is an enterprise account without an agreement, which has no ceilings
+ */
+function planOf(reading: MembershipReading): AccountPlan {
+  return {
+    adminUserId: reading.subject.accountId,
+    enterprise: reading.effectiveTier === "enterprise",
+    limits: limitsFor(reading.effectiveTier, reading.subject, reading.limits),
+  };
+}
+
+/**
+ * The plan that applies to a studio: its current admin's.
+ * @param studioId - The studio whose plan to resolve
+ * @param tx - Optional transaction handle; see {@link getUserMembershipTier}
+ * @returns The plan
+ * @throws {Error} if the studio has no live admin, or that admin's stored
+ *   tier is not one this build knows
+ */
+export async function getStudioPlan(studioId: string, tx?: DbTx): Promise<AccountPlan> {
+  return planOf(await getMembershipReadingForStudio(studioId, tx));
+}
+
 /**
  * The ceilings that apply to a studio: its current admin's tier's.
  * @param studioId - The studio whose ceilings to resolve
@@ -292,8 +326,7 @@ export async function getLimitsForStudio(
   studioId: string,
   tx?: DbTx,
 ): Promise<MembershipLimits> {
-  const reading = await getMembershipReadingForStudio(studioId, tx);
-  return limitsFor(reading.effectiveTier, reading.subject, reading.limits);
+  return (await getStudioPlan(studioId, tx)).limits;
 }
 
 /**
@@ -321,7 +354,7 @@ export async function runningTaskLimitForStudio(studioId: string, tx?: DbTx): Pr
 }
 
 /**
- * The ceilings that apply to an account, with that account's row locked for
+ * The plan that applies to an account, with that account's row locked for
  * the rest of the transaction.
  *
  * Call this when the thing being counted BELONGS TO THE ACCOUNT — today that
@@ -349,30 +382,37 @@ export async function runningTaskLimitForStudio(studioId: string, tx?: DbTx): Pr
  * Locking the account row serialises exactly the requests that could race:
  * the second one waits, then counts and sees the first one's row. Different
  * accounts take different rows and never wait on each other.
- * @param userId - The account whose ceilings to resolve and whose row to lock
+ * @param userId - The account whose plan to resolve and whose row to lock
  * @param tx - The enclosing transaction; the lock is meaningless without one
- * @returns That tier's seven ceilings
+ * @returns The plan
  * @throws {Error} if no live account has that id, or its stored tier is not
  *   one this build knows
  */
-export async function lockLimitsForUser(
+export async function lockAccountPlan(
   userId: string,
   tx: DbTx,
-): Promise<MembershipLimits> {
+): Promise<AccountPlan> {
   await lockAccountRow(userId, tx);
-  const reading = await getMembershipReadingForUser(userId, tx);
-  return limitsFor(reading.effectiveTier, reading.subject, reading.limits);
+  return getAccountPlan(userId, tx);
+}
+
+/**
+ * An account's plan in force, taking no lock: for telling someone where they stand before they act.
+ * @param userId - The account.
+ * @param tx - Optional transaction handle; see {@link getUserMembershipTier}
+ * @returns The plan
+ * @throws {Error} if no live account has that id, or its stored tier is not
+ *   one this build knows
+ */
+export async function getAccountPlan(userId: string, tx?: DbTx): Promise<AccountPlan> {
+  return planOf(await getMembershipReadingForUser(userId, tx));
 }
 
 /**
  * How many writable connections one document of this project may hold at once.
  *
- * The collab handshake's entry point (#88). It is the only call point that has
- * to resolve the owning studio ITSELF, because a document name is all collab
- * has: project → studio → that studio's admin → tier. The two invite paths
- * (`projectInvite.service.ts`) also begin from a project id, but each has
- * already loaded the project row for other reasons and reads `studioId` off
- * it, so they call `getLimitsForStudio` directly.
+ * The collab handshake's entry point (#88). A document name is all collab has,
+ * so it goes project → studio → that studio's admin → tier.
  *
  * It reaches the tier through {@link getLimitsForStudio} rather than joining
  * its own way there. That is not tidiness — those two functions are where the

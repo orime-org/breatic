@@ -32,8 +32,9 @@
 import { studioRepo, notificationRepo } from "@breatic/domain";
 import * as invitesRepo from "@server/modules/studio/studioInvitations.repo.js";
 import { createInvitation } from "@server/modules/invitation/invitation.service.js";
+import { studioMembersFull } from "@server/modules/account/tier-limits.service.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
-import { db, getLimitsForStudio, trackServerEvent } from "@breatic/core";
+import { db, trackServerEvent } from "@breatic/core";
 import { ConflictError, NotFoundError } from "@breatic/core";
 import { studioMembersRepo } from "@breatic/domain";
 import { t } from "@breatic/shared";
@@ -50,7 +51,8 @@ type InvitableRole = "maintainer" | "guest";
  * @param origin - Trusted frontend origin for invitation links.
  * @returns The committed invitation and its recipient delivery state.
  * @throws {NotFoundError} When the target or invitation is closed.
- * @throws {ConflictError} When duplicate, full, already a member or undelivered.
+ * @throws {ConflictError} When duplicate, already a member or undelivered.
+ * @throws {TierLimitReachedError} When the plan has no free seat.
  * @throws {Error} When persistence fails.
  */
 export async function createInvite(
@@ -164,15 +166,7 @@ async function acceptInTransaction(
     // The REAL gate. Between sending and accepting the studio may have filled
     // up, and unlike the invite-time hint this one runs behind the row lock
     // above, so two simultaneous confirms cannot both see the same last seat.
-    const { studio_members: memberLimit } = await getLimitsForStudio(
-      accepted.studioId,
-      tx,
-    );
-    const memberCount =
-      (await studioRepo.countMembersByStudioIds([accepted.studioId], tx)).get(
-        accepted.studioId,
-      ) ?? 0;
-    if (memberCount >= memberLimit) {
+    if ((await studioMembersFull(accepted.studioId, receiverUserId, tx)) !== null) {
       // Different sentence from the invite-time one: the person reading this
       // is the invitee, who holds neither the tier nor any way to raise it.
       throw new ConflictError(

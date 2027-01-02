@@ -13,6 +13,7 @@ import { FPS, MAIN, OFF, ON, SHORT_SOURCE, SOURCE, V2, cid, clip, timeline } fro
 import { RESOLUTION, webClip } from '@web/data/yjs/__tests__/timeline-web-fixtures';
 import { uploadClip } from '@web/data/yjs/__tests__/timeline-upload-fixtures';
 import { TimelineClipProperties } from '@web/spaces/timeline/TimelineClipProperties';
+import { interrupt } from '@web/test-utils/interrupt';
 import { renderWithTooltips } from '@web/test-utils/render-with-tooltips';
 import { toast } from '@web/lib/toast';
 import type { TimelineTrackLabels } from '@web/spaces/timeline/timeline-track-labels';
@@ -52,6 +53,20 @@ function typeAndBlur(testId: string, value: string): void {
 }
 
 describe('TimelineClipProperties field input', () => {
+  it('keeps a half-typed value unsaved under a dialog that came up by itself, and saves it when the user leaves', () => {
+    const onCommit = showFields();
+    const start = screen.getByTestId('timeline-clip-start');
+    act(() => start.focus());
+    fireEvent.change(start, { target: { value: '1' } });
+    const over = interrupt();
+    expect(onCommit).not.toHaveBeenCalled();
+    over();
+    act(() => start.focus());
+    fireEvent.change(start, { target: { value: '30' } });
+    act(() => start.blur());
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['timeline-clip-start', 'timeline-clip-in', 'timeline-clip-duration'])('commits nothing and shows the error when %s is cleared', (testId) => {
     const onCommit = showFields();
     typeAndBlur(testId, '');

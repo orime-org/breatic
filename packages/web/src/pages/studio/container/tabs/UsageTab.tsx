@@ -10,6 +10,7 @@ import { getLocale, type StudioCreditUsageView, type StudioStorageView, type Usa
 import { Button } from '@web/components/ui/button';
 import { Skeleton } from '@web/components/ui/skeleton';
 import { fetchStudioCreditUsage, fetchStudioStorage } from '@web/data/api/usage';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
 import { RANGE_KEY, RangeSwitch, UsageMembers, UsageOverTime } from '@web/features/usage/usage-parts';
 import { useUsageCredits } from '@web/features/usage/use-usage-credits';
 import { useTranslation } from '@web/i18n/use-translation';
@@ -32,7 +33,7 @@ import { CutName } from '@web/ui/PersonName';
  */
 export function UsageTab({ slug }: { slug: string }): React.JSX.Element {
   const t = useTranslation();
-  const storageQuery = useQuery({ queryKey: ['studio-usage', slug, 'storage'], queryFn: () => fetchStudioStorage(slug), staleTime: 0 });
+  const storageQuery = useQuery({ queryKey: [...PLAN_QUERY_ROOT, 'studio-storage', slug], queryFn: () => fetchStudioStorage(slug), staleTime: 0 });
   const storage = latestRead(storageQuery);
   const { range, setRange, shown, failed, waiting, retry } = useUsageCredits(['studio-usage', slug, 'credits'], (picked) => fetchStudioCreditUsage(slug, picked));
   return (

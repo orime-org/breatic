@@ -22,7 +22,9 @@ import { authApi } from '@web/data/api/auth';
 import type { AccountReferral } from '@web/data/api/referral';
 import type { ByokView } from '@web/data/api/byok';
 import { ApiException } from '@web/data/api/types';
+import TierLimitHost from '@web/features/membership/TierLimitHost';
 import { StudioAccountMenu } from '@web/pages/studio/shell/StudioAccountMenu';
+import { useMembershipPanel } from '@web/stores/membership-panel';
 import { useCurrentUserStore } from '@web/stores/current-user';
 import { expectCutAtItsEnd } from '@web/test-utils/__tests__/own-direction-layout';
 
@@ -148,7 +150,8 @@ function LocationProbe(): React.JSX.Element {
 }
 
 /**
- * Render the menu inside a router, so entries that navigate can be followed.
+ * Render the menu inside a router, so entries that navigate can be followed, beside the host that draws the
+ * membership panel on every signed-in page.
  * @returns The render result.
  */
 function setup(live = false, at = '/studio'): ReturnType<typeof render> {
@@ -166,6 +169,7 @@ function setup(live = false, at = '/studio'): ReturnType<typeof render> {
     <MemoryRouter initialEntries={[at]}>
       <QueryClientProvider client={qc}>
         <StudioAccountMenu />
+        <TierLimitHost />
         <LocationProbe />
       </QueryClientProvider>
     </MemoryRouter>,
@@ -184,6 +188,8 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>): Promise<void>
 describe('StudioAccountMenu', () => {
   beforeEach(() => {
     useCurrentUserStore.getState().clear();
+    // The route guard, not mounted here, closes the panel between pages.
+    useMembershipPanel.setState({ open: false });
     vi.mocked(authApi.logout).mockReset().mockResolvedValue(undefined);
     // Opening the menu re-reads the account. A refused read leaves the store
     // as the test set it, which is what every test but the one about this
@@ -791,6 +797,7 @@ describe('StudioAccountMenu', () => {
           <MemoryRouter initialEntries={['/studio']}>
             <QueryClientProvider client={qc}>
               <StudioAccountMenu />
+              <TierLimitHost />
             </QueryClientProvider>
           </MemoryRouter>,
         );

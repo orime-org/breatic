@@ -10,6 +10,7 @@ import { Button } from '@web/components/ui/button';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { SceneRightPanel } from '@web/spaces/three-d/SceneRightPanel';
 import { useUIStore } from '@web/stores/ui';
+import { interrupt } from '@web/test-utils/interrupt';
 
 function PanelExample(): React.JSX.Element {
   const [open, setOpen] = React.useState(false);
@@ -41,6 +42,17 @@ describe('scene panel focus handoff (inner#1705)', () => {
     await user.click(screen.getByRole('textbox', { name: 'External field' }));
     await waitFor(() => expect(screen.queryByTestId('scene-right-panel')).toBeNull());
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'External field' })).toHaveFocus());
+  });
+
+  it('stays open under the plan prompt and closes on a press elsewhere once it is gone (inner#1040)', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 }); render(<PanelExample />);
+    await user.click(screen.getByRole('button', { name: 'Open inspector' }));
+    await screen.findByTestId('scene-right-panel');
+    const over = interrupt();
+    expect(screen.getByTestId('scene-right-panel')).toBeInTheDocument();
+    over();
+    await user.click(screen.getByTestId('outside-surface'));
+    await waitFor(() => expect(screen.queryByTestId('scene-right-panel')).toBeNull());
   });
 
   it('keeps outside keyboard focus when focus leaves the inspector', async () => {

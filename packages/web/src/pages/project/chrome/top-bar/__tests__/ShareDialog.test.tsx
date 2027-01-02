@@ -64,9 +64,9 @@ beforeEach(() => {
 });
 
 describe('ShareDialog — invite by email flow', () => {
-  it('gives the role select the width of the role name, over a minimum (inner#2466)', () => {
+  it('gives the role select the width of the role name, over a minimum (inner#2466)', async () => {
     setup();
-    const classes = screen.getByTestId('share-invite-role').className.split(' ');
+    const classes = (await screen.findByTestId('share-invite-role')).className.split(' ');
     expect(classes.filter((c) => c.startsWith('w-'))).toEqual(['w-auto']);
     expect(classes.some((c) => c.startsWith('min-w-'))).toBe(true);
   });
@@ -74,7 +74,7 @@ describe('ShareDialog — invite by email flow', () => {
   it('rejects an invalid email format inline (does NOT call API)', async () => {
     const user = userEvent.setup();
     setup();
-    await user.type(screen.getByTestId('share-invite-input'), 'not-an-email');
+    await user.type(await screen.findByTestId('share-invite-input'), 'not-an-email');
     await user.click(screen.getByTestId('share-send-invite'));
     expect(projectInvitationsApi.inviteMember).not.toHaveBeenCalled();
     expect(screen.getByRole('alert')).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe('ShareDialog — invite by email flow', () => {
     vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValueOnce({ ok: true, pendingSignup: false });
     setup();
     await user.type(
-      screen.getByTestId('share-invite-input'),
+      await screen.findByTestId('share-invite-input'),
       'new@example.com',
     );
     await user.click(screen.getByTestId('share-send-invite'));
@@ -104,7 +104,7 @@ describe('ShareDialog — invite by email flow', () => {
     vi.mocked(projectInvitationsApi.inviteMember).mockResolvedValueOnce({ ok: true, pendingSignup: false });
     setup();
     await user.type(
-      screen.getByTestId('share-invite-input'),
+      await screen.findByTestId('share-invite-input'),
       'new@example.com',
     );
     await user.click(screen.getByTestId('share-send-invite'));
@@ -125,7 +125,7 @@ describe('ShareDialog — invite by email flow', () => {
     );
     setup();
     await user.type(
-      screen.getByTestId('share-invite-input'),
+      await screen.findByTestId('share-invite-input'),
       'new@example.com',
     );
     await user.click(screen.getByTestId('share-send-invite'));
@@ -145,7 +145,7 @@ describe('ShareDialog — invite by email flow', () => {
       );
       const user = userEvent.setup();
       setup();
-      await user.type(screen.getByTestId('share-invite-input'), 'new@example.com');
+      await user.type(await screen.findByTestId('share-invite-input'), 'new@example.com');
       const send = screen.getByTestId('share-send-invite');
       await user.click(send);
 
@@ -174,7 +174,7 @@ describe('ShareDialog — invite by email flow', () => {
     );
     setup();
     await user.type(
-      screen.getByTestId('share-invite-input'),
+      await screen.findByTestId('share-invite-input'),
       'new@example.com',
     );
     await user.click(screen.getByTestId('share-send-invite'));
@@ -194,11 +194,11 @@ describe('ShareDialog — no public / copy-link control', () => {
     expect(screen.queryByTestId('share-email-disabled-hint')).toBeNull();
   });
 
-  it('keeps the invite section enabled regardless of SMTP config', () => {
+  it('keeps the invite section enabled regardless of SMTP config', async () => {
     // The bell notification is the always-delivered path; email is best-effort,
     // so the invite controls are never disabled by an email-config flag.
     setup();
-    expect(screen.getByTestId('share-invite-input')).not.toBeDisabled();
+    expect(await screen.findByTestId('share-invite-input')).not.toBeDisabled();
     expect(screen.getByTestId('share-invite-input')).toHaveValue('');
   });
 });

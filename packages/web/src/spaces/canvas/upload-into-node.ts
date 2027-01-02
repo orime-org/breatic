@@ -7,6 +7,7 @@ import { sendFileAndFinish } from '@web/data/upload/finish-upload';
 import { hashFile } from '@web/data/upload/hash';
 import type { NodeUploadTag } from '@web/data/upload/ingest-upload';
 import type { UploadFailure } from '@web/data/upload/media-upload';
+import { thisPress } from '@web/data/tier-limit/tier-limit-prompt';
 import { isNodeLocked, setNodeExtractedText } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
 import { checkAdd } from '@web/data/yjs/space-write';
@@ -103,6 +104,8 @@ export function uploadIntoNode(target: UploadTarget, file: File, options: Upload
 export function startUploadIntoNode(target: UploadTarget, file: File, options: UploadIntoNodeOptions = {}): Promise<void> | undefined {
   const { projectId, spaceId, nodeId } = target;
   const { tag, continuing, onUnkept } = options;
+  // Taken before anything waits: several files filled by one press share it.
+  const press = thisPress();
   const modality = options.modality ?? fileToNodeSpec(file).nodeType;
   const marks = useUploadMarksStore.getState();
   const gateBlock = evaluateNodeGate({ locked: isNodeLocked(projectId, spaceId, nodeId) });
@@ -140,6 +143,7 @@ export function startUploadIntoNode(target: UploadTarget, file: File, options: U
       sendToIngest: sendFileAndFinish,
       spaceId,
       markOp,
+      press,
       ...(tag !== undefined && { tag }),
       ...(onUnkept !== undefined && { onRefused: onUnkept }),
       extractText,

@@ -920,7 +920,7 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
     </div>
     {framing ? null : <SceneCreationMenu projectId={projectId} spaceId={spaceId} myRole={myRole} archived={archived} canEdit={snapshot.canEdit && importController !== null} onAdd={addBuiltin} onImport={showImport}
       onGenerated={importStarted} />}
-    {importController && importLimits && <React.Suspense fallback={null}><SceneModelImportHost controller={importController}
+    {importController && importLimits && <React.Suspense fallback={null}><SceneModelImportHost projectId={projectId} controller={importController}
       open={importOpen} onOpenChange={setImportOpen} canEdit={snapshot.canEdit} archived={archived} maxInputBytes={importLimits.maxInputBytes} onStarted={importStarted} /></React.Suspense>}
     <SceneRightPanel top={chrome.noticeBottom > 0 ? chrome.noticeBottom + STACK_GAP : null} bottom={`calc(${MAP_BOTTOM + MAP_HEIGHT + chrome.lift}px + var(--space-5))`} open={rightOpen} onOpenChange={setRightOpen} automatic={automaticPanel} stage={stage} returnTarget={returnTarget} cancelGesture={cancelGesture} contentRef={rightPanel}
       title={panel === 'properties' ? t('spaces.threeD.properties') : panel === 'objects' ? t('spaces.threeD.objects') : panel === 'director' ? t('spaces.threeD.director.open') : t('spaces.threeD.tasks')}

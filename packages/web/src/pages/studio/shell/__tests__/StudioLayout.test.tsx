@@ -3,11 +3,11 @@
 
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+import { act, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Routes, Route, useOutletContext } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import StudioLayout from '@web/pages/studio/shell/StudioLayout';
+import StudioLayout, { type StudioLayoutContext } from '@web/pages/studio/shell/StudioLayout';
 import { TooltipProvider } from '@web/components/ui/tooltip';
 
 vi.mock('@web/data/api/studios', () => ({
@@ -20,6 +20,10 @@ vi.mock('@web/data/api/notifications', () => ({
   notificationsApi: { list: vi.fn() },
   EMPTY_RESOLVED: { users: {}, studios: {}, projects: {} },
 }));
+const withTierRoom = vi.hoisted(() => vi.fn<(question: unknown, open: () => void) => void>());
+const withTierLimits = vi.hoisted(() => vi.fn<(question: unknown, next: (full: unknown[]) => void) => void>());
+vi.mock('@web/data/tier-limit/tier-room', () => ({ withTierRoom, withTierLimits }));
+import userEvent from '@testing-library/user-event';
 import { studiosApi } from '@web/data/api/studios';
 import { notificationsApi , EMPTY_RESOLVED } from '@web/data/api/notifications';
 
@@ -28,6 +32,12 @@ beforeEach(() => {
   vi.mocked(studiosApi.listUserStudios).mockResolvedValue([]);
   vi.mocked(notificationsApi.list).mockResolvedValue({ items: [], resolved: EMPTY_RESOLVED });
 });
+
+/** A routed page with the create entry the layout hands down. */
+function Child(): React.JSX.Element {
+  const { onCreateProject } = useOutletContext<StudioLayoutContext>();
+  return <div data-testid='outlet-child'><button type='button' onClick={onCreateProject}>New project</button></div>;
+}
 
 function setup() {
   const client = new QueryClient({
@@ -41,7 +51,7 @@ function setup() {
             <Route path='/studio' element={<StudioLayout />}>
               <Route
                 index
-                element={<div data-testid='outlet-child'>child</div>}
+                element={<Child />}
               />
             </Route>
           </Routes>
@@ -84,5 +94,31 @@ describe('StudioLayout — shell structure (top bar full-width on top, rail belo
     setup();
     expect(await screen.findByTestId('outlet-child')).toBeInTheDocument();
     expect(screen.getByRole('navigation')).toBeInTheDocument();
+  });
+});
+
+describe('StudioLayout: New Project (inner#1040 L1)', () => {
+  it.each(['rail', 'drawer', 'page'])('opens its form from the %s only once the full Studios are known', async (from) => {
+    const user = userEvent.setup();
+    setup();
+    await screen.findByTestId('outlet-child');
+    if (from === 'drawer') await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const scope = within(from === 'rail' ? screen.getByRole('navigation') : await screen.findByTestId(from === 'drawer' ? 'studio-rail-drawer' : 'outlet-child'));
+    await user.click(scope.getByRole('button', { name: 'New project' }));
+    expect(withTierLimits).toHaveBeenCalledExactlyOnceWith({ limit: 'projects' }, expect.any(Function));
+    expect(screen.queryByRole('dialog', { name: 'New project' })).not.toBeInTheDocument();
+    act(() => withTierLimits.mock.calls[0]![1]([]));
+    expect(await screen.findByRole('dialog', { name: 'New project' })).toBeInTheDocument();
+  });
+});
+
+describe('StudioLayout: New Studio (inner#1040 L1)', () => {
+  it('opens its form only once there is room for another team Studio', async () => {
+    setup();
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'New Studio' }));
+    expect(withTierRoom).toHaveBeenCalledExactlyOnceWith({ limit: 'team_studios' }, expect.any(Function));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    act(() => withTierRoom.mock.calls[0]![1]());
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 });

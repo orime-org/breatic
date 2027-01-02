@@ -219,16 +219,15 @@ describe('document-owned model imports (inner#1690)', () => {
     expect(h.start).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps the checked file and name when the upload cannot start, and starts again', async () => {
+  it('keeps the checked file and name when the storage is full, which the plan prompt tells, and starts again', async () => {
     const h = harness();
     await h.controller.select(h.files);
     h.controller.setName('Retry character');
     h.start.mockResolvedValueOnce({ kind: 'refused', reason: 'storage' });
     await expect(h.controller.confirm()).resolves.toBeNull();
 
-    expect(h.controller.getSnapshot()).toMatchObject({ phase: 'failed', prepared: h.prepared, name: 'Retry character',
-      error: { name: 'UploadFailedError', reason: 'storage' },
-      uploadFailure: { key: 'canvas.upload.storageFull', params: { filename: h.prepared.file.name, kind: 'other' }, retryable: false } });
+    expect(h.controller.getSnapshot()).toMatchObject({ phase: 'ready', prepared: h.prepared, name: 'Retry character',
+      error: null, uploadFailure: null });
     expect(h.prepared.dispose).not.toHaveBeenCalled();
     await expect(h.controller.confirm()).resolves.toBe(TASK_ID);
     expect(h.controller.getSnapshot().uploadFailure).toBeNull();

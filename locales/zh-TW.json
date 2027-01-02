@@ -59,14 +59,14 @@
     },
     "studio": {
       "slug_taken": "該網址名稱已被使用，請換一個。",
-      "team_limit_reached": "{limit, plural, =0 {你目前的會員等級不支援建立團隊工作室，升級後即可建立。} other {你目前的會員等級最多可建立 # 個團隊工作室，升級可建立更多。}}",
+      "team_limit_reached": "{limit, plural, =0 {你不能建立團隊工作室。} other {你最多可以建立 # 個團隊工作室。}}",
       "email_not_registered": "沒有以這個電子郵件註冊的帳號。",
       "already_member": "該使用者已是成員。",
       "already_invited": "該使用者已有一個待確認的邀請。",
       "cannot_modify_personal": "個人工作室無法管理成員。",
       "remove_last_admin": "移除前請先轉讓管理員角色。",
       "cannot_change_admin_role": "管理員角色只能透過轉讓變更。",
-      "member_limit_reached": "{limit, plural, =0 {這個工作室的會員等級不支援新增成員，升級後即可新增。} other {這個工作室的會員等級最多可有 # 位成員，升級可新增更多。}}",
+      "member_limit_reached": "{limit, plural, =0 {這個工作室不能新增成員。} other {這個工作室最多可以有 # 位成員。}}",
       "member_limit_reached_for_invitee": "這個工作室的成員名額已滿，請聯絡它的管理員騰出名額。",
       "leave_last_admin": "退出這個工作室前請先轉讓管理員角色。",
       "transfer_credits_designated": "還有點數包指定給這個工作室。請先在頭像選單 →「點數」→「指定」裡解除指定，再發起轉讓。",
@@ -80,11 +80,11 @@
       "email_not_registered": "沒有以這個電子郵件註冊的帳號。",
       "already_member": "該使用者已有存取權限。",
       "already_invited": "該使用者已有一個待確認的邀請。",
-      "limit_reached": "{limit, plural, =0 {這個工作室的會員等級不支援建立專案，升級後即可建立。} other {這個工作室的會員等級最多可建立 # 個專案，升級可建立更多。}}",
+      "limit_reached": "{limit, plural, =0 {這個工作室不能建立專案。} other {這個工作室最多可以有 # 個專案。}}",
       "already_archived": "這個專案已封存。",
       "not_archived": "這個專案未封存。",
-      "restore_limit_reached": "{limit, plural, other {這個工作室的會員等級最多可有 # 個專案，封存其他專案或升級後才能還原。}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {這個專案不支援新增協作者，升級後即可新增。} other {這個專案最多可有 # 位協作者，升級可新增更多。}}",
+      "restore_limit_reached": "{limit, plural, other {這個工作室的會員等級最多可有 # 個專案，封存其他專案後才能還原。}}",
+      "collaborator_limit_reached": "{limit, plural, =0 {這個專案不支援新增協作者。} other {這個專案最多可以有 # 位協作者。}}",
       "collaborator_limit_reached_for_invitee": "這個專案的協作者名額已滿，請聯絡它的擁有者騰出名額。",
       "only_viewer_can_request_upgrade": "只有檢視者或評論者可以申請角色升級",
       "no_active_owner": "這個專案沒有在任的擁有者",
@@ -1125,7 +1125,6 @@
       "audioLegacyNoPrompt": "此節點過舊。請建立新的音訊節點。",
       "audioParams": "參數",
       "voiceStability": "穩定性",
-      "voiceSimilarity": "相似度",
       "voiceSpeed": "語速",
       "voiceVolume": "音量",
       "sfxDuration": "時長",
@@ -5872,7 +5871,6 @@
         "avatarRemoved": "頭像已移除",
         "avatarUploading": "上傳中…",
         "avatarUploadError": {
-          "storage": "儲存空間已滿，頭像沒有上傳。",
           "upload": "頭像沒有更新，請再試一次。"
         },
         "avatarCropTitle": "裁切頭像",
@@ -5925,7 +5923,8 @@
         "slugRequired": "請輸入網址名稱。",
         "emailRequired": "請輸入電子郵件。",
         "slugUnverified": "暫時無法檢查，送出時由伺服器判斷。",
-        "slugLabelOptional": "網址名稱（選填）"
+        "slugLabelOptional": "網址名稱（選填）",
+        "studioFull": "專案已滿"
       },
       "toolbar": {
         "sortLabel": "排序",
@@ -5959,7 +5958,6 @@
         "upload": "上傳",
         "uploading": "上傳中…",
         "error": {
-          "storage": "儲存空間已滿，封面沒有上傳。",
           "upload": "封面沒有更新，請再試一次。"
         }
       },
@@ -6298,6 +6296,23 @@
       "confirmYearly": "確認改為年付",
       "quoteFailed": "沒能算出今天要扣多少，請重試。",
       "retry": "重試"
+    },
+    "limit": {
+      "teamStudios": "團隊工作室數量已達上限",
+      "projects": "專案數量已達上限",
+      "studioMembers": "成員名額已滿",
+      "projectMembers": "協作者名額已滿",
+      "storage": "儲存空間已滿",
+      "noTeamStudios": "目前的會員不能建立團隊工作室",
+      "noTeamStudiosBody": "升級會員後就能建立。",
+      "remedyUpgrade": "升級會員可以提高上限。",
+      "remedyAskAdmin": "請聯絡工作室管理員升級會員。",
+      "remedyContact": "額度由協議約定，聯絡我們調整。",
+      "withRemedy": "{fact}{remedy}",
+      "storageUpload": "你管理的所有工作室合計已用滿 {size} 儲存空間，目前無法上傳。",
+      "storageGenerate": "你管理的所有工作室合計已用滿 {size} 儲存空間，目前無法生成。",
+      "gotIt": "知道了",
+      "everyStudio": "你能建立專案的工作室都已經滿了。"
     }
   },
   "promoter": {

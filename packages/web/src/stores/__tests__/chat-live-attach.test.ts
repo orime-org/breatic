@@ -696,7 +696,7 @@ describe('the history on screen when no run is read', () => {
       answer: { toolCallId: 'ask-1', answers: [{ index: 0, selected: ['9:16'] }] },
       spaces: {},
     });
-    await settle();
+    await vi.waitFor(() => expect(fail).toBeDefined());
     fail(new ApiException({ message: 'no answer', status: 0, network: true }));
     await answered;
     await settle();

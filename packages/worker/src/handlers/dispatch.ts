@@ -3539,10 +3539,9 @@ export async function runUnderstand(
       logger.error({ err: recordErr }, "agent_usage_record_failed"),
     );
     await recordUnpriced();
-    // A 403 is a key, a budget or a content block; only the upstream's own
-    // word says which. A block was measured once in three sends of the same
-    // audio, so a transcription takes it as one worth asking again.
-    if (transcribing && err instanceof UnderstandRefused && err.blocked) {
+    // A block was measured once in three sends of the same audio, so a
+    // transcription takes it as one worth asking again.
+    if (transcribing && err instanceof UnderstandRefused && err.kind === "content-filter") {
       throw new ReadingBlocked("content_blocked", err);
     }
     throw err;

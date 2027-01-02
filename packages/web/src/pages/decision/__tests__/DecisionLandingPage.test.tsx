@@ -417,6 +417,17 @@ describe('answering', () => {
     expect(toast.error).toHaveBeenCalledWith('Too late');
   });
 
+  it('leaves a full Project to the plan prompt, and keeps the card', async () => {
+    const user = userEvent.setup();
+    vi.mocked(decisionsApi.view).mockResolvedValue(makeView());
+    vi.mocked(decisionsApi.respond).mockRejectedValueOnce(new ApiException({ status: 409, message: 'Project is full', reason: 'tier_limit_reached' }));
+    setup();
+    await user.click(await screen.findByRole('button', { name: 'Accept' }));
+    await waitFor(() => expect(decisionsApi.view).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeEnabled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('marks only the pressed button busy, holds the other one and the role, then settles on the answer', async () => {
     const user = userEvent.setup();
     vi.mocked(decisionsApi.view).mockResolvedValueOnce(makeView({ kind: 'project_join', role: null }));

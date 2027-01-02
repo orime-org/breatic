@@ -167,7 +167,7 @@ export type RunOnceOutcome<R> =
 
 /** One press in flight. */
 interface Press {
-  /** `leaving` survives until the page leaves or comes back from the cache. */
+  /** `leaving` survives until the page leaves, comes back from the cache, or is kept by the user ({@link onStayed}). */
   phase: 'working' | 'leaving';
   /** Clears the pending re-send, when one is scheduled. */
   cancel: (() => void) | null;
@@ -225,40 +225,70 @@ function release(intentId: string, press: Press): void {
   presses.delete(intentId);
   press.cancel?.();
   publish(intentId, undefined);
-  if (![...presses.values()].some((p) => p.phase === 'leaving')) stopWatchingRestore();
+  if (![...presses.values()].some((other) => other.phase === 'leaving')) stopWatchingLeaving();
 }
 
-/**
- * A page restored from the back-forward cache comes back with the presses
- * that were navigating away; that navigation is over.
- * @param event - The `pageshow` event; `persisted` is true only on a restore.
- */
-function onPageShow(event: PageTransitionEvent): void {
-  if (!event.persisted) return;
+/** Let go of every press that was navigating away; that navigation is over. */
+function releaseLeaving(): void {
   for (const [intentId, press] of [...presses]) {
     if (press.phase === 'leaving') release(intentId, press);
   }
 }
 
-/** Whether {@link onPageShow} is attached. */
-let watchingRestore = false;
+/**
+ * A page restored from the back-forward cache comes back with the presses
+ * that were navigating away.
+ * @param event - The `pageshow` event; `persisted` is true only on a restore.
+ */
+function onPageShow(event: PageTransitionEvent): void {
+  if (event.persisted) releaseLeaving();
+}
+
+/** The last leave a press asked for; prevented once the page had the browser ask the user about it. */
+let lastLeave: Event | null = null;
 
 /**
- * Listen for a back-forward-cache restore while a press is leaving the page.
+ * Keep the leave, to be read once every listener has had its say.
+ * @param event - The `beforeunload` event.
  */
-function watchRestore(): void {
-  if (watchingRestore || typeof window === 'undefined') return;
+function onBeforeUnload(event: Event): void {
+  lastLeave = event;
+}
+
+/**
+ * A press on a page the browser asked about leaving: the user stayed (inner#1040), as `reload-for-update.ts` takes it.
+ * Without the question the page is on its way out, and a second tap must find the button still waiting.
+ */
+function onStayed(): void {
+  if (lastLeave?.defaultPrevented) releaseLeaving();
+}
+
+/** Whether the listeners of {@link watchLeaving} are attached. */
+let watchingLeaving = false;
+
+/**
+ * Listen, while a press is leaving the page, for the page staying after all.
+ */
+function watchLeaving(): void {
+  if (watchingLeaving || typeof window === 'undefined') return;
   window.addEventListener('pageshow', onPageShow);
-  watchingRestore = true;
+  window.addEventListener('beforeunload', onBeforeUnload);
+  window.addEventListener('pointerdown', onStayed, true);
+  window.addEventListener('keydown', onStayed, true);
+  watchingLeaving = true;
 }
 
 /**
  * Stop listening once no press is leaving.
  */
-function stopWatchingRestore(): void {
-  if (!watchingRestore) return;
+function stopWatchingLeaving(): void {
+  if (!watchingLeaving) return;
   window.removeEventListener('pageshow', onPageShow);
-  watchingRestore = false;
+  window.removeEventListener('beforeunload', onBeforeUnload);
+  window.removeEventListener('pointerdown', onStayed, true);
+  window.removeEventListener('keydown', onStayed, true);
+  lastLeave = null;
+  watchingLeaving = false;
 }
 
 /**
@@ -346,13 +376,11 @@ async function drive<B, R>(
     try {
       const result = await spec.send(key, body);
       if (!current()) return RELEASED;
-      if (spec.onDone?.(result) === 'leaving') {
-        press.phase = 'leaving';
-        useTaskActionsInFlight.setState({ waiting: countWaiting() });
-        watchRestore();
-      } else {
-        release(intentId, press);
-      }
+      // Counted out before `onDone`, whose navigation asks the page's leave guard before it returns.
+      press.phase = 'leaving';
+      useTaskActionsInFlight.setState({ waiting: countWaiting() });
+      watchLeaving();
+      if (spec.onDone?.(result) !== 'leaving') release(intentId, press);
       return { kind: 'done', result };
     } catch (err) {
       if (!current()) return RELEASED;

@@ -2,12 +2,16 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
+const withTierLimits = vi.hoisted(() => vi.fn<(question: unknown, next: (full: unknown[]) => void) => void>());
+vi.mock('@web/data/tier-limit/tier-room', async (importOriginal) => ({ ...(await importOriginal<object>()), withTierLimits }));
+
+import { useTierLimitPrompt } from '@web/data/tier-limit/tier-limit-prompt';
 import { ProjectsTab } from '@web/pages/studio/container/tabs/ProjectsTab';
 import { ArchivedTab } from '@web/pages/studio/container/tabs/ArchivedTab';
 import type { StudioProjectList } from '@web/pages/studio/container/use-studio-projects-paging';
@@ -18,10 +22,6 @@ import type {
   StudioDetail,
   StudioMember,
 } from '@web/pages/studio/container/container-types';
-
-function withRouter(ui: ReactElement) {
-  return render(<MemoryRouter>{ui}</MemoryRouter>);
-}
 
 // ── ProjectsTab ────────────────────────────────────────────────────────────
 const STUDIO_VISIBLE: ContainerProject = {
@@ -96,23 +96,23 @@ const LIST_CONTROLS = {
 describe('ProjectsTab', () => {
   it('shows a guest every project the server listed, including ones they are not on', () => {
     withQuery(
-      <ProjectsTab list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} studioRole='guest' />,
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} studioRole='guest' />,
     );
     expect(screen.getByText('Open Project')).toBeInTheDocument();
     expect(screen.getByText('Other Project')).toBeInTheDocument();
   });
 
   it('offers create to an admin/maintainer, never to a guest or non-member (spec §7.1)', () => {
-    const admin = withRouter(
-      <ProjectsTab list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='admin' />,
+    const admin = withQuery(
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='admin' />,
     );
     expect(
       screen.getByRole('button', { name: 'New project' }),
     ).toBeInTheDocument();
     admin.unmount();
 
-    const maintainer = withRouter(
-      <ProjectsTab list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='maintainer' />,
+    const maintainer = withQuery(
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='maintainer' />,
     );
     expect(
       screen.getByRole('button', { name: 'New project' }),
@@ -121,15 +121,29 @@ describe('ProjectsTab', () => {
 
     // A plain guest cannot create — creating is limited to admin/maintainer
     // (spec §0.2 / §8.2).
-    const guest = withRouter(
-      <ProjectsTab list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='guest' />,
+    const guest = withQuery(
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='guest' />,
     );
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
     guest.unmount();
 
     // A non-member viewing the public shell never sees the create entry.
-    withRouter(<ProjectsTab list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole={null} />);
+    withQuery(<ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole={null} />);
     expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
+  });
+});
+
+describe('ProjectsTab: New project in a Studio with no room (inner#1040 L1)', () => {
+  it('tells the limit though another Studio has room, and opens no form', async () => {
+    const reached = { limit: 'projects', max: 3, remedy: 'ask_admin' };
+    withQuery(
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} studioRole='maintainer'
+        creatableStudios={[{ id: 's1', name: 'One' }, { id: 's2', name: 'Two' }] as never} defaultStudioId='s1' />,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: 'New project' }));
+    act(() => withTierLimits.mock.calls[0]![1]([{ ...reached, studioId: 's1' }]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useTierLimitPrompt.getState()).toEqual({ prompt: { reached, doing: 'upload', everyStudio: false } });
   });
 });
 
@@ -162,7 +176,7 @@ function withQuery(ui: ReactElement) {
 describe('ProjectsTab — views and loading', () => {
   it('lists the projects as table rows with the six columns in the list view, the sorted column marked', () => {
     withQuery(
-      <ProjectsTab
+      <ProjectsTab studioId='s1'
         list={listOf([STUDIO_VISIBLE, NOT_JOINED])}
         {...LIST_CONTROLS}
         sort='name'
@@ -180,7 +194,7 @@ describe('ProjectsTab — views and loading', () => {
 
   it('raises a highlighted row\'s text to the foreground and outlines the row keyboard focus is on', () => {
     withQuery(
-      <ProjectsTab list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} view='list' studioRole='guest' />,
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} view='list' studioRole='guest' />,
     );
     const row = screen.getByTestId('project-row-a');
     // Muted text on the highlight fill falls under 4.5:1 in the dark theme.
@@ -195,13 +209,13 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('keeps each row\'s layers inside the row, so its menu never rises above the pinned toolbar', () => {
-    withQuery(<ProjectsTab list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} view='list' studioRole='guest' />);
+    withQuery(<ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE])} {...LIST_CONTROLS} view='list' studioRole='guest' />);
     expect(screen.getByTestId('project-row-a').className).toMatch(/(^|\s)isolate(\s|$)/);
   });
 
   it('gives a first-load placeholder row the name column\'s width, so the headers do not move when the rows arrive', () => {
-    withRouter(
-      <ProjectsTab list={listOf([], { isPending: true, total: null })} {...LIST_CONTROLS} view='list' studioRole='guest' />,
+    withQuery(
+      <ProjectsTab studioId='s1' list={listOf([], { isPending: true, total: null })} {...LIST_CONTROLS} view='list' studioRole='guest' />,
     );
     const placeholder = screen.getAllByTestId('project-placeholder')[0]!;
     const nameCell = placeholder.querySelectorAll('td')[1]!;
@@ -210,8 +224,8 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('shows only the loading placeholders while the next page is being asked for again after a failure', () => {
-    withRouter(
-      <ProjectsTab
+    withQuery(
+      <ProjectsTab studioId='s1'
         list={listOf([STUDIO_VISIBLE], { hasNextPage: true, pageFailed: true, isFetchingNextPage: true, total: 2 })}
         {...LIST_CONTROLS}
         studioRole='guest'
@@ -223,7 +237,7 @@ describe('ProjectsTab — views and loading', () => {
 
   it('keeps a highlighted row\'s fill off its own bottom border, so that line matches the one above', () => {
     withQuery(
-      <ProjectsTab list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} view='list' studioRole='guest' />,
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} view='list' studioRole='guest' />,
     );
     // The border colour is translucent: a fill painted under it would show through and light the line up.
     for (const cell of within(screen.getByTestId('project-row-a')).getAllByRole('cell')) {
@@ -232,8 +246,8 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('shows placeholders and no count while the first page loads', () => {
-    withRouter(
-      <ProjectsTab
+    withQuery(
+      <ProjectsTab studioId='s1'
         list={listOf([], { isPending: true, total: null })}
         {...LIST_CONTROLS}
         studioRole='guest'
@@ -245,14 +259,14 @@ describe('ProjectsTab — views and loading', () => {
 
   it('offers to retry a first page that did not arrive', async () => {
     const list = listOf([], { firstPageFailed: true, total: null });
-    withRouter(<ProjectsTab list={list} {...LIST_CONTROLS} studioRole='guest' />);
+    withQuery(<ProjectsTab studioId='s1' list={list} {...LIST_CONTROLS} studioRole='guest' />);
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(list.retryFirstPage).toHaveBeenCalled();
   });
 
   it('keeps the loaded projects and offers to retry when the next page did not arrive', async () => {
     const list = listOf([STUDIO_VISIBLE], { hasNextPage: true, pageFailed: true, total: 2 });
-    withRouter(<ProjectsTab list={list} {...LIST_CONTROLS} studioRole='guest' />);
+    withQuery(<ProjectsTab studioId='s1' list={list} {...LIST_CONTROLS} studioRole='guest' />);
     expect(screen.getByText('Open Project')).toBeInTheDocument();
     expect(screen.getByText('The rest of the projects did not load')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -260,8 +274,8 @@ describe('ProjectsTab — views and loading', () => {
   });
 
   it('shows placeholders at the end while the next page loads', () => {
-    withRouter(
-      <ProjectsTab
+    withQuery(
+      <ProjectsTab studioId='s1'
         list={listOf([STUDIO_VISIBLE], { hasNextPage: true, isFetchingNextPage: true, total: 2 })}
         {...LIST_CONTROLS}
         studioRole='guest'
@@ -272,7 +286,7 @@ describe('ProjectsTab — views and loading', () => {
 
   it('says how many projects there are once all of them are loaded, and shows the total in the toolbar', () => {
     withQuery(
-      <ProjectsTab list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} studioRole='guest' />,
+      <ProjectsTab studioId='s1' list={listOf([STUDIO_VISIBLE, NOT_JOINED])} {...LIST_CONTROLS} studioRole='guest' />,
     );
     expect(screen.getByText('2 projects')).toBeInTheDocument();
     expect(screen.getByTestId('container-toolbar-count')).toHaveTextContent('2');
@@ -281,7 +295,7 @@ describe('ProjectsTab — views and loading', () => {
 
 describe('ArchivedTab', () => {
   it('offers the archive sorts and shows the archive time in the list view', () => {
-    withRouter(
+    withQuery(
       <ArchivedTab
         list={listOf([{ ...STUDIO_VISIBLE, archivedAt: '2026-06-02T00:00:00.000Z' }])}
         sort='archived'
@@ -298,7 +312,7 @@ describe('ArchivedTab', () => {
 describe('MembersTab (spec §3.7)', () => {
   it('shows the invite button to an Admin', () => {
     withQuery(
-      <MembersTab slug='acme' members={MEMBERS} studioRole='admin' studioType='team' pendingInvitations={[]} />,
+      <MembersTab studioId='s1' slug='acme' members={MEMBERS} studioRole='admin' studioType='team' pendingInvitations={[]} />,
     );
     expect(
       screen.getByRole('button', { name: 'Invite member' }),
@@ -307,7 +321,7 @@ describe('MembersTab (spec §3.7)', () => {
 
   it('hides the invite button from a Member', () => {
     withQuery(
-      <MembersTab slug='acme' members={MEMBERS} studioRole='guest' studioType='team' pendingInvitations={[]} />,
+      <MembersTab studioId='s1' slug='acme' members={MEMBERS} studioRole='guest' studioType='team' pendingInvitations={[]} />,
     );
     expect(screen.queryByRole('button', { name: 'Invite member' })).toBeNull();
   });

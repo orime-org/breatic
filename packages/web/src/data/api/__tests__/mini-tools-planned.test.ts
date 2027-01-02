@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as RequestModule from '../request';
 import type { MiniToolPlannedRequest } from '@breatic/shared/mini-tools';
 import { miniToolsApi } from '../mini-tools';
-import { apiPost, runOnceRequest } from '../request';
+import { apiPost, generationRequest } from '../request';
 
 vi.mock('../request', async (original) => ({ ...(await original<typeof RequestModule>()), apiPost: vi.fn() }));
 
@@ -28,14 +28,14 @@ describe('planned mini-tool API public wire, independent of HTTP envelope transp
     const answer = { task_id: RUN, status };
     vi.mocked(apiPost).mockResolvedValueOnce(answer);
     expect(await miniToolsApi.runPlanned(structuredClone(BODY), 'same-press-key')).toEqual(answer);
-    expect(apiPost).toHaveBeenCalledWith('/mini-tools', BODY, runOnceRequest('same-press-key'));
+    expect(apiPost).toHaveBeenCalledWith('/mini-tools', BODY, generationRequest('same-press-key'));
   });
 
   it('F04 keeps the same body and Idempotency-Key on explicit API resend', async () => {
     vi.mocked(apiPost).mockResolvedValue({ task_id: RUN, status: 'running' });
     await miniToolsApi.runPlanned(BODY, 'same-press-key');
     await miniToolsApi.runPlanned(BODY, 'same-press-key');
-    expect(vi.mocked(apiPost).mock.calls).toEqual([['/mini-tools', BODY, runOnceRequest('same-press-key')], ['/mini-tools', BODY, runOnceRequest('same-press-key')]]);
+    expect(vi.mocked(apiPost).mock.calls).toEqual([['/mini-tools', BODY, generationRequest('same-press-key')], ['/mini-tools', BODY, generationRequest('same-press-key')]]);
   });
 
   it('F12 preserves the original error of a refused planned request', async () => {

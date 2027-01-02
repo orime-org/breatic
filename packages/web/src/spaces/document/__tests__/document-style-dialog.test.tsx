@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 
 import { renderWithTooltips as render } from '@web/test-utils/render-with-tooltips';
+import { interrupt } from '@web/test-utils/interrupt';
 import { toast } from '@web/lib/toast';
 import { DocumentStyleDialog } from '@web/spaces/document/DocumentStyleDialog';
 import type { DocumentStyles, ShownStyle } from '@web/spaces/document/use-document-styles';
@@ -134,6 +135,19 @@ describe('the deleted notice', () => {
 });
 
 describe('a description of a style the user wrote', () => {
+  it('is not saved half typed under a dialog that came up by itself', () => {
+    show(settings(MINE));
+    const text = within(row('st-2')).getByRole('textbox', { name: 'Description' });
+    act(() => text.focus());
+    fireEvent.change(text, { target: { value: 'half' } });
+    const over = interrupt();
+    // The open dialog traps the focus here; the blur is the one a dialog standing over it causes.
+    fireEvent.blur(text);
+    expect(send).not.toHaveBeenCalled();
+    expect(text).toHaveValue('half');
+    over();
+  });
+
   it('is saved empty when the user empties it', async () => {
     show(settings(MINE));
     const text = within(row('st-2')).getByRole('textbox', { name: 'Description' });

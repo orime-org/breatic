@@ -5,9 +5,9 @@
  * The product guide accounts for every message the user's screens show.
  *
  * The screens are what the project page renders: every web module reachable
- * by import from the app's entry and the project page (the route table that
- * would pull in every other page is left out), the shared rules those modules
- * use, and the server, domain and core sources, whose messages the page shows
+ * by import from the app's entry, the project page and the plan limit's host
+ * drawn over it (the route table that would pull in every other page is left
+ * out), the shared rules those modules use, and the server, domain and core sources, whose messages the page shows
  * as the server's answers. A message they show
  * is quoted by the guide, described by it, or left out for a stated reason in
  * `NOT_QUOTED`; one that is none of these fails here, so what a new screen
@@ -42,7 +42,12 @@ vi.mock("@breatic/shared", async (importOriginal) => {
 const PACKAGES = resolve(import.meta.dirname, "../../../../..");
 const WEB = join(PACKAGES, "web/src");
 /** The web modules the user's screens start from. */
-const WEB_ENTRIES = [join(WEB, "index.tsx"), join(WEB, "pages/project/ProjectPage.tsx")];
+const WEB_ENTRIES = [
+  join(WEB, "index.tsx"),
+  join(WEB, "pages/project/ProjectPage.tsx"),
+  // Drawn over every signed-in page, and loaded through the route table.
+  join(WEB, "features/membership/TierLimitHost.tsx"),
+];
 /** The route table, which lazily imports every page of the app. */
 const ROUTE_TABLE = join(WEB, "app/route-imports.ts");
 /**

@@ -19,6 +19,7 @@ import { resetPreviewRecords } from '@web/lib/preview-src';
 
 import { BODY_PART } from '@web/spaces/document/document-body-focus';
 import { tableBlock } from '@web/spaces/document/__tests__/table-fixtures';
+import { interrupt } from '@web/test-utils/interrupt';
 
 const download = vi.hoisted(() => ({ trigger: vi.fn() }));
 vi.mock('@web/lib/download', () => ({ downloadAsset: download.trigger }));
@@ -1883,6 +1884,16 @@ describe('the caption field and the keyboard', () => {
     fireEvent.blur(field);
 
     expect(within(element(editor)).queryByTestId('doc-media-caption-input')).not.toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('stays open under a dialog that came up by itself', () => {
+    const { editor, field } = openCaption();
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    act(() => field.focus());
+    const over = interrupt();
+    expect(within(element(editor)).queryByTestId('doc-media-caption-input')).not.toBeNull();
+    over();
     vi.restoreAllMocks();
   });
 

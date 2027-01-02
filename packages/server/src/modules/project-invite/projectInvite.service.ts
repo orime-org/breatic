@@ -35,9 +35,10 @@
 import { projectRepo, studioRepo, notificationRepo } from "@breatic/domain";
 import * as invitesRepo from "@server/modules/project-invite/projectInvitations.repo.js";
 import { createInvitation } from "@server/modules/invitation/invitation.service.js";
+import { projectMembersFull } from "@server/modules/account/tier-limits.service.js";
 import * as notificationService from "@server/modules/notification/notification.service.js";
 import { recordProjectActivity } from "@server/modules/activity/projectActivity.service.js";
-import { accountActivityRepo, db, getLimitsForStudio, trackServerEvent } from "@breatic/core";
+import { accountActivityRepo, db, trackServerEvent } from "@breatic/core";
 import * as projectJoinRequestService from "@server/modules/project-join-request/projectJoinRequest.service.js";
 import { ConflictError, NotFoundError } from "@breatic/core";
 import { projectMembersRepo } from "@breatic/core";
@@ -56,7 +57,8 @@ import type {
  * @param origin - Trusted frontend origin for invitation links.
  * @returns The committed invitation and its recipient delivery state.
  * @throws {NotFoundError} When the target or invitation is closed.
- * @throws {ConflictError} When duplicate, full, already a member or undelivered.
+ * @throws {ConflictError} When duplicate, already a member or undelivered.
+ * @throws {TierLimitReachedError} When the plan has no free seat.
  * @throws {Error} When persistence fails.
  */
 export async function createInvite(
@@ -149,21 +151,13 @@ export async function confirmInvite(
     // bottom of this transaction because the ceiling belongs to its studio.
     const project = await projectRepo.getProjectById(accepted.projectId, tx);
     if (!project) throw new NotFoundError(t("server.error.not_found"));
-    const { project_members: collaboratorLimit } = await getLimitsForStudio(
-      project.studioId,
-      tx,
-    );
     const alreadyMember =
       (await projectMembersRepo.getRole(
         accepted.projectId,
         accepted.invitedUserId,
         tx,
       )) !== null;
-    const collaboratorCount = await projectMembersRepo.countCollaborators(
-      accepted.projectId,
-      tx,
-    );
-    if (!alreadyMember && collaboratorCount >= collaboratorLimit) {
+    if (!alreadyMember && (await projectMembersFull(project, receiverUserId, tx)) !== null) {
       // Different sentence from the invite-time one: the person reading this
       // is the invitee, who holds neither the tier nor any way to raise it.
       throw new ConflictError(

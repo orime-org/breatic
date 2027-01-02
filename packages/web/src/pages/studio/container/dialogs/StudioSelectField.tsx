@@ -11,11 +11,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@web/components/ui/select';
+import { useTranslation } from '@web/i18n/use-translation';
 
 /** One selectable studio (only the fields the selector renders). */
 export interface StudioOption {
   id: string;
   name: string;
+  /** It holds as many projects as its plan allows, so nothing new goes into it. */
+  full?: boolean;
 }
 
 interface StudioSelectFieldProps {
@@ -53,6 +56,7 @@ export function StudioSelectField({
   label,
   id = 'studio-select',
 }: StudioSelectFieldProps): React.JSX.Element {
+  const t = useTranslation();
   return (
     <div className='flex flex-col gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
@@ -62,7 +66,12 @@ export function StudioSelectField({
         </SelectTrigger>
         <SelectContent>
           {studios.map((studio) => (
-            <SelectItem key={studio.id} value={studio.id}>
+            <SelectItem
+              key={studio.id}
+              value={studio.id}
+              disabled={studio.full}
+              trailing={studio.full ? t('studio.container.dialog.studioFull') : undefined}
+            >
               {studio.name}
             </SelectItem>
           ))}

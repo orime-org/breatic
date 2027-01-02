@@ -4,11 +4,11 @@
 /**
  * The agent's save, as one turn runs it (inner#1315; inner#2072 design 4.6).
  *
- * The same gates the canvas paste of a link goes through, in its order --
- * rate, access, storage -- and then the pull: an ft_ instance on the ingest
- * Worker, waited for on the process inbox, whose `fetch_finished` message is
- * registered here. Each refusal is handed to the tool as the kind it tells the
- * model about. The rate-limit and link refusals are logged here, where the
+ * The address is checked first, then the gates the canvas paste of a link goes
+ * through -- rate, access, storage -- and then comes the pull: an ft_ instance
+ * on the ingest Worker, waited for on the process inbox, whose
+ * `fetch_finished` message is registered here. Each refusal is handed to the tool as the kind it tells the
+ * model about. The address, rate-limit and link refusals are logged here, where the
  * turn's project and user are known; the storage gate logs its own, and an
  * access refusal is not logged.
  */
@@ -22,6 +22,7 @@ import {
   SaveRefused,
   settleMeasuredUpload,
   urlIngestFailureLevel,
+  userUrlSchema,
   type CompletionWait,
   type CompletionWaits,
   type MeasuredUpload,
@@ -43,8 +44,6 @@ import { awaitAcceptedUpload, trackUploadAdmission } from "@server/agent/accepte
 
 /** The throttle a link pasted on the canvas counts against, shared with it. */
 const THROTTLE = "ingest-url";
-
-/** The status the storage gate refuses with. */
 
 /**
  * Turn a gate's refusal into the kind the tool reads, or leave it as it is.
@@ -76,6 +75,10 @@ type Saved = Awaited<ReturnType<SaveToStorage>>;
 export function saveToStorageFor({ projectId, userId, waits, onAccepted, accountIdentity }: { projectId: string; userId: string; waits: CompletionWaits; accountIdentity?: AccountIdentity; onAccepted?: (upload: { uploadId: string; deadlineAt: number; toolCallId?: string }) => void }): SaveToStorage {
   return async (url, signal, call) => {
     if (accountIdentity?.userId !== userId || accountIdentity.accessVersion === undefined) throw new AccountAccessError("session_ended");
+    if (!userUrlSchema.safeParse(url).success) {
+      logger.warn({ projectId, userId, url, reason: "address" }, "agent_save_failed");
+      throw new SaveRefused("address");
+    }
     const { max, windowSeconds } = getRateLimit(THROTTLE);
     const verdict = await checkRateLimit(getRedis(), [{ key: `${THROTTLE}:${userId}`, max, windowSeconds }]);
     if (!verdict.allowed) {
@@ -84,7 +87,7 @@ export function saveToStorageFor({ projectId, userId, waits, onAccepted, account
     }
     try {
       await assertAccess(projectId, userId, "editor");
-      await assertStorageAllowance(projectId, "upload");
+      await assertStorageAllowance(projectId, "upload", userId);
     } catch (err) {
       // The storage gate logs its own refusal, and an access refusal is the
       // user's standing rather than a fault. Anything else is a fault on

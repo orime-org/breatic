@@ -230,6 +230,7 @@ export default function StudioContainerPage(): React.JSX.Element {
               <div className={`${CENTER_COLUMN} pt-[18px] pb-12`}>
                 {tab === 'projects' ? (
                   <ProjectsTab
+                    studioId={view.studio.id}
                     list={projects}
                     sort={projectPrefs.sort}
                     onSortChange={onProjectSortChange}
@@ -253,6 +254,7 @@ export default function StudioContainerPage(): React.JSX.Element {
                 {tab === 'works' ? <WorksTab /> : null}
                 {tab === 'members' ? (
                   <MembersTab
+                    studioId={view.studio.id}
                     slug={slug}
                     members={members}
                     pendingInvitations={pendingInvitations}

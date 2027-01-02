@@ -7,7 +7,6 @@ import { ApiException } from '@web/data/api/types';
 import { UploadFailedError, type uploadMedia } from '@web/data/upload/media-upload';
 import {
   pictureErrorMessage,
-  pictureFailureOf,
   uploadPicture,
 } from '@web/pages/studio/shared/upload-picture';
 
@@ -71,67 +70,58 @@ describe('the upload target', () => {
   });
 });
 
-describe('pictureFailureOf', () => {
-  it('names a full account, a refused format and an unhashable file, and folds everything else into one retryable failure', () => {
-    expect(pictureFailureOf(new UploadFailedError('storage'))).toBe('storage');
-    expect(pictureFailureOf(new UploadFailedError('unsupportedType'))).toBe('unsupportedType');
-    expect(pictureFailureOf(new UploadFailedError('hash'))).toBe('hash');
-    expect(pictureFailureOf(new UploadFailedError('rateLimited'))).toBe('rateLimited');
-    expect(pictureFailureOf(new UploadFailedError('transfer'))).toBe('upload');
-    expect(pictureFailureOf(new Error('network'))).toBe('upload');
-  });
-});
-
 describe('pictureErrorMessage', () => {
-  const KEYS = { storage: 'k.storage', upload: 'k.upload' };
   const t = (key: string): string => key;
 
   it('tells the person to reload when the file could not be fingerprinted', () => {
-    expect(pictureErrorMessage(new UploadFailedError('hash'), t, KEYS)).toBe(
+    expect(pictureErrorMessage(new UploadFailedError('hash'), t, 'k.upload')).toBe(
       'studio.container.imageError.hash_unavailable',
     );
   });
 
   it('tells the person they are uploading too often', () => {
-    expect(pictureErrorMessage(new UploadFailedError('rateLimited'), t, KEYS)).toBe(
+    expect(pictureErrorMessage(new UploadFailedError('rateLimited'), t, 'k.upload')).toBe(
       'studio.container.imageError.rate_limited',
     );
   });
 
   it('tells the person the file is over the upload size limit when the server refused it as too large', () => {
-    expect(pictureErrorMessage(new UploadFailedError('tooLarge'), t, KEYS)).toBe('server.error.upload_too_large');
+    expect(pictureErrorMessage(new UploadFailedError('tooLarge'), t, 'k.upload')).toBe('server.error.upload_too_large');
   });
 
   it('names a refused format with the shared sentence', () => {
-    expect(pictureErrorMessage(new UploadFailedError('unsupportedType'), t, KEYS)).toBe(
+    expect(pictureErrorMessage(new UploadFailedError('unsupportedType'), t, 'k.upload')).toBe(
       'studio.container.imageError.unsupported_type',
     );
   });
 
-  it('reads a full account and any other upload failure in the caller\'s own sentences', () => {
-    expect(pictureErrorMessage(new UploadFailedError('storage'), t, KEYS)).toBe('k.storage');
-    expect(pictureErrorMessage(new UploadFailedError('transfer'), t, KEYS)).toBe('k.upload');
+  it('leaves a full account to the plan prompt over the dialog', () => {
+    expect(pictureErrorMessage(new UploadFailedError('storage'), t, 'k.upload')).toBeNull();
+  });
+
+  it('reads a transfer that broke off in the caller\'s own sentence', () => {
+    expect(pictureErrorMessage(new UploadFailedError('transfer'), t, 'k.upload')).toBe('k.upload');
   });
 
   // The ticket was refused with the server's own sentence, e.g. the Project was
   // archived after the crop dialog opened: the user reads why, as written.
   it('shows the server\'s sentence an upload failure carries, as written', () => {
     const archived = new UploadFailedError('upload', 'This Project is archived');
-    expect(pictureErrorMessage(archived, t, KEYS)).toBe('This Project is archived');
+    expect(pictureErrorMessage(archived, t, 'k.upload')).toBe('This Project is archived');
   });
 
   // inner#2072 design 4.6a: the cover registered but its Project was archived
   // first; the dialog says so in the same sentence the ticket refusal uses.
   it('tells the person the Project is archived when the cover registered but did not land', () => {
-    expect(pictureErrorMessage(new UploadFailedError('projectArchived'), t, KEYS)).toBe('server.project.archived');
+    expect(pictureErrorMessage(new UploadFailedError('projectArchived'), t, 'k.upload')).toBe('server.project.archived');
   });
 
   it('keeps an upload failure with no server sentence to the caller\'s retry sentence', () => {
-    expect(pictureErrorMessage(new UploadFailedError('upload'), t, KEYS)).toBe('k.upload');
+    expect(pictureErrorMessage(new UploadFailedError('upload'), t, 'k.upload')).toBe('k.upload');
   });
 
   it('falls back to the caller\'s retry sentence for anything that is not an upload failure', () => {
     const dropped = new ApiException({ status: 0, message: 'Network Error', fromServer: false });
-    expect(pictureErrorMessage(dropped, t, KEYS)).toBe('k.upload');
+    expect(pictureErrorMessage(dropped, t, 'k.upload')).toBe('k.upload');
   });
 });

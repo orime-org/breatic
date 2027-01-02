@@ -57,7 +57,7 @@ function ofOurs(error: object): FailureCause | undefined {
   if (error instanceof MediaUnavailable) return "input_refused";
   if (error instanceof ModelStopped) return error.finishReason === "content-filter" ? "content_blocked" : "upstream_failed";
   if (!(error instanceof UnderstandRefused)) return undefined;
-  if (error.blocked || error.kind === "content-filter") return "content_blocked";
+  if (error.kind === "content-filter") return "content_blocked";
   // The other kinds hold failures of several causes, which the provider error under this one tells apart.
   return error.kind === "media" || error.kind === "unfetchable" ? "input_refused" : undefined;
 }

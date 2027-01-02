@@ -22,6 +22,7 @@ import {
   ConflictError,
   ValidationError,
   NotFoundError,
+  TierLimitReachedError,
   getUnderstandConfig,
   logger,
 } from "@breatic/core";
@@ -323,7 +324,8 @@ canvas.post(
  * and the request still succeeds: the steps after it end with `upstream_failed`. One press runs once
  * (`Idempotency-Key`); a new press is a new run.
  * @param c - Hono context with a validated `canvasRunCreateSchema` body.
- * @returns `201` with `{ data: { steps: [{ node_id, task_id }] } }`.
+ * @returns `201` with `{ data: { steps: [{ node_id, task_id }], full? } }`; `full` is the plan's ceiling that refused
+ *   a step admitted here.
  * @throws {AppError} 404 with no role on the Project, 403 below editor.
  */
 canvas.post(
@@ -340,7 +342,9 @@ canvas.post(
       logLines(await reportRefusal(refusal, "generate"), { userId: user.id, projectId: run.project_id, taskId });
     }
     logLines(started.failures, { userId: user.id, projectId: run.project_id });
-    return c.json({ data: { steps: started.steps } }, 201);
+    // The request succeeds, so a plan's ceiling its first steps met is told beside them.
+    const full = started.refused.map(({ refusal }) => refusal.error).find((err) => err instanceof TierLimitReachedError)?.reached;
+    return c.json({ data: { steps: started.steps, ...(full === undefined ? {} : { full }) } }, 201);
   },
 );
 

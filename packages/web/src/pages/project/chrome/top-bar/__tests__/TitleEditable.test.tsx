@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 
 import { TitleEditable } from '@web/pages/project/chrome/top-bar/TitleEditable';
 import { ownDirection } from '@web/test-utils/own-direction';
+import { interrupt } from '@web/test-utils/interrupt';
 
 describe('TitleEditable', () => {
   it('renders the title in static mode by default', () => {
@@ -24,6 +25,20 @@ describe('TitleEditable', () => {
     render(<TitleEditable maxLength={255} value='My project' onChange={vi.fn()} />);
     await user.dblClick(screen.getByTestId('title-display'));
     expect(await screen.findByTestId('title-input')).toBeInTheDocument();
+  });
+
+  it('keeps the box and what was typed under a dialog that came up by itself', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<TitleEditable maxLength={255} value='My project' onChange={onChange} />);
+    await user.dblClick(screen.getByTestId('title-display'));
+    const box = await screen.findByTestId('title-input');
+    await user.clear(box);
+    await user.type(box, 'Half');
+    const over = interrupt();
+    expect(screen.getByTestId('title-input')).toHaveValue('Half');
+    expect(onChange).not.toHaveBeenCalled();
+    over();
   });
 
   describe('editable=false (read-only viewer title)', () => {

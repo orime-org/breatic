@@ -283,7 +283,7 @@ describe('a plan change', () => {
     await user.click(screen.getByTestId('membership-consent-renew'));
     await user.click(pay);
 
-    await waitFor(() => expect(replace.mock.calls).toEqual([[`${HREF}?panel=membership`]]));
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['会员更改已完成。']]));
     expect(api.changeSubscriptionPlan).toHaveBeenCalledTimes(1);
     expect(api.changeSubscriptionPlan).toHaveBeenCalledWith({ tier: 'team', period: 'month' }, expect.any(String), { consented: true, quoted_at: QUOTED_AT, due_cents: 4181 });
   });
@@ -468,13 +468,22 @@ describe('a plan change', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('opens the panel anew where it was confirmed', async () => {
+  it('shows the new tier in the same panel, on a page that is not loaded again', async () => {
     api.quoteSubscription.mockResolvedValue(CHANGE);
     api.changeSubscriptionPlan.mockResolvedValue({ status: 'applied', payableInvoiceUrl: null });
-    await agreeAndPay(await press(answer(), 'team'));
+    const user = await press(answer(), 'team');
+    let reread: (value: AccountMembership) => void = () => {};
+    membershipMock.mockReturnValue(new Promise((resolve) => (reread = resolve)));
+    await agreeAndPay(user);
 
-    await waitFor(() => expect(replace.mock.calls).toEqual([[`${HREF}?panel=membership`]]));
-    expect(toast.success).not.toHaveBeenCalled();
+    await waitFor(() => expect(vi.mocked(toast.success).mock.calls).toEqual([['会员更改已完成。']]));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
+    // Nothing can be chosen against the old tier while the new one is read.
+    expect(screen.getByTestId('membership-choose-team')).toHaveAttribute('aria-disabled', 'true');
+    reread({ ...answer({ tier: 'team' }), tier: 'team' });
+    await waitFor(() => expect(screen.getByTestId('current-tier-name')).toHaveTextContent('团队版'));
+    expect(replace).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
   });
 
   // What the change came to, and what is said of it on the page the buyer went to.
@@ -507,6 +516,9 @@ describe('a plan change', () => {
     await user.click(screen.getByTestId('membership-pay'));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://invoice.stripe.example/i/1'));
+    // Read again for the buyer who is asked about leaving the page and stays: the panel then holds the way to pay.
+    await waitFor(() => expect(membershipMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByTestId('membership-pay')).toBeNull());
   });
 });
 

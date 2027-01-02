@@ -12,6 +12,7 @@
  */
 
 import { apiDelete, apiGet, apiPost } from '@web/data/api/request';
+import { thisPress } from '@web/data/tier-limit/tier-limit-prompt';
 import type { InvitableProjectRole, PendingProjectInvitationSummary } from '@breatic/shared';
 
 /** Body for `POST /projects/:pid/invitations` — the recipient email and role. */
@@ -37,6 +38,8 @@ export const projectInvitationsApi = {
     return apiPost<{ ok: true; pendingSignup: boolean }, InviteProjectMemberBody>(
       `/projects/${projectId}/invitations`,
       body,
+      // One press invites several people, and a full Project is told once.
+      { press: thisPress() },
     );
   },
   /**

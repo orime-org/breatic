@@ -215,9 +215,6 @@ models:
             field: stability
           voice_id:
             field: voice_id
-        drops:
-          similarity:
-            all_values: WaveSpeed has no such field and ignores it, probed 2026-11-01
         pricing:
           kind: formula
           base_price: 200000
@@ -236,8 +233,6 @@ models:
             values:
               - 0.5
             equivalent: ElevenLabs runs a request that sets no stability at its default 0.5
-          similarity:
-            all_values: OpenRouter has no similarity field and sends none, as WaveSpeed ignores it (probed 2026-11-01), so every value gives the same result there
         voice_map:
           voice_id:
             Adam: adam

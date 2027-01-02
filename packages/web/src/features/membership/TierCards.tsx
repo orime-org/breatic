@@ -500,7 +500,7 @@ function TierCardAction({
   if (action === 'contactSales') {
     return (
       <Button asChild type='button' variant='outline' size='sm' className='w-full'>
-        <a href={`mailto:${SALES_EMAIL}`} data-testid='membership-contact-sales'>
+        <a href={`mailto:${SALES_EMAIL}`} target='_blank' rel='noopener noreferrer' data-testid='membership-contact-sales'>
           {contactLabel}
         </a>
       </Button>

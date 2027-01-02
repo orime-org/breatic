@@ -167,7 +167,7 @@ describe('ShareDialog pending invitations', () => {
     expect(revokeButtons).toHaveLength(2);
     const [registeredRevoke, mailboxRevoke] = revokeButtons;
 
-    await user.click(screen.getByTestId('share-invite-input'));
+    await user.click(await screen.findByTestId('share-invite-input'));
     await user.tab();
     await user.tab();
 
@@ -257,7 +257,7 @@ describe('ShareDialog invitation delivery feedback', () => {
     const user = userEvent.setup();
     setup();
     const email = '0501234567@gmail.com';
-    await user.type(screen.getByTestId('share-invite-input'), email);
+    await user.type(await screen.findByTestId('share-invite-input'), email);
     await user.click(screen.getByTestId('share-send-invite'));
     await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     const [said] = vi.mocked(toast.success).mock.calls[0]!;
@@ -279,7 +279,7 @@ describe('ShareDialog commenter role', () => {
   it('offers Editor, Commenter, Viewer in that order in the invite picker', async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByTestId('share-invite-role'));
+    await user.click(await screen.findByTestId('share-invite-role'));
     const options = await screen.findAllByRole('option');
     expect(options.map((option) => option.textContent)).toEqual(['Editor', 'Commenter', 'Viewer']);
   });

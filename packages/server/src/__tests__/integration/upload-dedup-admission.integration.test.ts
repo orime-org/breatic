@@ -28,7 +28,7 @@ async function owner(): Promise<{ userId: string; studioId: string; projectId: s
 /** Ask the actual dedup lane with the original authenticated identity. */
 function reuse(who: Awaited<ReturnType<typeof owner>>, purpose?: TicketItem["purpose"], accessVersion = 0): ReturnType<typeof issueUploadTicket> {
   return issueUploadTicket({ userId: who.userId, studioId: who.studioId, ...(purpose === "studio_avatar" ? {} : { projectId: who.projectId }), accountIdentity: { userId: who.userId, accessVersion } },
-    { filename: "held.png", content_type: "image/png", size: 128, client_hash: who.hash, ...(purpose === undefined ? { node_id: randomUUID(), space_id: randomUUID() } : { purpose }) }, async () => true);
+    { filename: "held.png", content_type: "image/png", size: 128, client_hash: who.hash, ...(purpose === undefined ? { node_id: randomUUID(), space_id: randomUUID() } : { purpose }) }, async () => null);
 }
 
 /** Verify refusal kept the original stored asset but wrote no user edit or new upload. */

@@ -33,7 +33,7 @@ vi.mock("@breatic/core", async (importOriginal) => {
 import crypto from "node:crypto";
 import { once } from "node:events";
 import net from "node:net";
-import { createRedisClient, env, getRedis, initCore, type Redis } from "@breatic/core";
+import { createRedisClient, env, initCore, type Redis } from "@breatic/core";
 import { createRunStreams } from "@server/agent/run-stream.js";
 
 let publisherClient: Redis;
@@ -144,8 +144,8 @@ describe("a run's stream", () => {
     const runId = crypto.randomUUID();
     const produced = await streams.createNewResumableStream(runId, () => slow(["a", "b"]));
     const key = `${env.REDIS_KEY_PREFIX}:chat-stream:rs:sentinel:${runId}`;
-    expect(await getRedis().get(key)).toBe("1");
-    const ttl = await getRedis().ttl(key);
+    expect(await publisherClient.get(key)).toBe("1");
+    const ttl = await publisherClient.ttl(key);
     expect(ttl).toBeGreaterThan(0);
     expect(ttl).toBeLessThanOrEqual(86_400);
     await readAll(produced!);

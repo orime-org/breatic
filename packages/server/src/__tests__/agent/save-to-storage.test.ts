@@ -135,7 +135,7 @@ describe("saveToStorageFor", () => {
 
     expect(checkRateLimit).toHaveBeenCalledWith(expect.anything(), [{ key: "ingest-url:u1", max: 30, windowSeconds: 60 }]);
     expect(assertAccess).toHaveBeenCalledWith("p1", "u1", "editor");
-    expect(assertStorageAllowance).toHaveBeenCalledWith("p1", "upload");
+    expect(assertStorageAllowance).toHaveBeenCalledWith("p1", "upload", "u1");
     expect(acceptUserLinkFetch).toHaveBeenCalledWith(LINK, { projectId: "p1", actingUserId: "u1", accountIdentity: { userId: "u1", accessVersion: 0 } });
     expect(noteIngestSideEffects).toHaveBeenCalledWith(KEY, STORED);
     expect(saved).toEqual({ url: STORED.fileUrl, mimeType: "image/jpeg", width: 500, height: 375 });
@@ -162,6 +162,16 @@ describe("saveToStorageFor", () => {
     expect((err as InstanceType<typeof SaveRefused>).kind).toBe("rate_limited");
     expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ action: "ingest-url", key: "u1" }), "rate_limit_hit");
     expect(acceptUserLinkFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an http address", "http://podcast.example/episode.mp3"],
+    ["an address over the length we take", `https://podcast.example/${"a".repeat(2048)}.mp3`],
+  ])("refuses %s before anything is asked of it", async (_what, url) => {
+    expect(await refusalOf(save(url))).toMatchObject({ name: "SaveRefused", kind: "address" });
+    expect(checkRateLimit).not.toHaveBeenCalled();
+    expect(acceptUserLinkFetch).not.toHaveBeenCalled();
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ projectId: "p1", userId: "u1", url }), "agent_save_failed");
   });
 
   it.each([403, 404])("refuses a user with no edit access (%s)", async (status) => {

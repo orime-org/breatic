@@ -17,6 +17,7 @@ import {
   NewProjectDialog,
   type NewProjectValues,
 } from '@web/pages/studio/container/dialogs/NewProjectDialog';
+import { useNewProjectEntry } from '@web/pages/studio/container/dialogs/use-new-project-entry';
 import { canCreateInStudio } from '@web/pages/studio/container/access';
 import type {
   StudioRole,
@@ -24,6 +25,8 @@ import type {
 } from '@web/pages/studio/shared/studio-types';
 
 interface ProjectsTabProps {
+  /** This studio's id: being full here is what stops a new project. */
+  studioId: string;
   /** The studio's live projects, as loaded so far. */
   list: StudioProjectList;
   sort: StudioProjectSort;
@@ -40,6 +43,9 @@ interface ProjectsTabProps {
   defaultStudioId?: string;
 }
 
+/** The studios while none is known. */
+const NO_STUDIOS: readonly StudioSummary[] = [];
+
 /**
  * The Projects tab (spec §3.3 / §3.13): a toolbar (title + total + sort +
  * grid/list switch + create button) over the studio's projects, loaded a page
@@ -47,6 +53,7 @@ interface ProjectsTabProps {
  * line shows below it (the create button in the toolbar is the entry point —
  * locked mock dropped the in-grid card).
  * @param props the list, its sort and view, the viewer's studio role and the create callback.
+ * @param props.studioId this studio's id.
  * @param props.list the studio's live projects, as loaded so far.
  * @param props.sort the list's sort.
  * @param props.onSortChange changes the sort.
@@ -59,6 +66,7 @@ interface ProjectsTabProps {
  * @returns the Projects tab content.
  */
 export function ProjectsTab({
+  studioId,
   list,
   sort,
   onSortChange,
@@ -66,11 +74,11 @@ export function ProjectsTab({
   onViewChange,
   studioRole,
   onCreateProject,
-  creatableStudios,
+  creatableStudios = NO_STUDIOS,
   defaultStudioId,
 }: ProjectsTabProps): React.JSX.Element {
   const t = useTranslation();
-  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const newProject = useNewProjectEntry(creatableStudios, defaultStudioId, studioId);
   // Only an admin/maintainer of THIS studio sees the create entry (spec §7.1);
   // a plain guest must not be able to create. A non-member (`null`) never sees
   // it either. The dialog's selector
@@ -82,7 +90,7 @@ export function ProjectsTab({
         title={t('studio.container.tabs.projects')}
         count={list.total}
         createLabel={t('studio.container.projects.new')}
-        onCreate={canCreate ? () => setDialogOpen(true) : undefined}
+        onCreate={canCreate ? newProject.press : undefined}
         sort={{ value: sort, options: LIST_SORTS.projects, onChange: onSortChange }}
         view={{ value: view, onChange: onViewChange }}
       />
@@ -101,11 +109,11 @@ export function ProjectsTab({
       />
       {canCreate ? (
         <NewProjectDialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
+          open={newProject.open}
+          onOpenChange={newProject.setOpen}
           onCreate={onCreateProject}
-          studios={creatableStudios}
-          defaultStudioId={defaultStudioId}
+          studios={newProject.studios}
+          defaultStudioId={newProject.defaultStudioId}
         />
       ) : null}
     </>

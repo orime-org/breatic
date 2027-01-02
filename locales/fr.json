@@ -59,14 +59,14 @@
     },
     "studio": {
       "slug_taken": "Cet identifiant est déjà utilisé. Choisissez-en un autre.",
-      "team_limit_reached": "{limit, plural, =0 {Votre forfait n’inclut aucun studio d’équipe. Passez au forfait supérieur pour en créer un.} one {Votre forfait permet # studio d’équipe. Passez au forfait supérieur pour en créer d’autres.} many {Votre forfait permet jusqu’à # de studios d’équipe. Passez au forfait supérieur pour en créer d’autres.} other {Votre forfait permet jusqu’à # studios d’équipe. Passez au forfait supérieur pour en créer d’autres.}}",
+      "team_limit_reached": "{limit, plural, =0 {Vous ne pouvez pas créer de studio d’équipe.} one {Vous pouvez avoir # studio d’équipe.} many {Vous pouvez avoir jusqu’à # de studios d’équipe.} other {Vous pouvez avoir jusqu’à # studios d’équipe.}}",
       "email_not_registered": "Aucun compte n’est associé à cette adresse e-mail.",
       "already_member": "Cette personne est déjà membre.",
       "already_invited": "Cette personne a déjà une invitation en attente.",
       "cannot_modify_personal": "Les membres d’un studio personnel ne peuvent pas être gérés.",
       "remove_last_admin": "Transférez le rôle d’administrateur avant de retirer ce membre.",
       "cannot_change_admin_role": "Le rôle d’administrateur ne peut changer que par un transfert.",
-      "member_limit_reached": "{limit, plural, =0 {Le forfait de ce studio ne permet pas d’ajouter des membres. Passez au forfait supérieur pour en ajouter.} one {Le forfait de ce studio permet # membre. Passez au forfait supérieur pour en ajouter d’autres.} many {Le forfait de ce studio permet jusqu’à # de membres. Passez au forfait supérieur pour en ajouter d’autres.} other {Le forfait de ce studio permet jusqu’à # membres. Passez au forfait supérieur pour en ajouter d’autres.}}",
+      "member_limit_reached": "{limit, plural, =0 {Impossible d’ajouter des membres à ce studio.} one {Ce studio peut avoir # membre.} many {Ce studio peut avoir jusqu’à # de membres.} other {Ce studio peut avoir jusqu’à # membres.}}",
       "member_limit_reached_for_invitee": "Ce studio est complet. Demandez à son administrateur de libérer une place.",
       "leave_last_admin": "Transférez le rôle d’administrateur avant de quitter ce studio.",
       "transfer_credits_designated": "Un pack de crédits est encore attribué à ce studio. Annulez son attribution dans le menu de l’avatar → Crédits → Attribuer, puis lancez le transfert.",
@@ -80,11 +80,11 @@
       "email_not_registered": "Aucun compte n’est associé à cette adresse e-mail.",
       "already_member": "Cette personne a déjà accès au projet.",
       "already_invited": "Cette personne a déjà une invitation en attente.",
-      "limit_reached": "{limit, plural, =0 {Le forfait de ce studio ne permet pas de créer des projets. Passez au forfait supérieur pour en créer un.} one {Le forfait de ce studio permet # projet. Passez au forfait supérieur pour en créer d’autres.} many {Le forfait de ce studio permet jusqu’à # de projets. Passez au forfait supérieur pour en créer d’autres.} other {Le forfait de ce studio permet jusqu’à # projets. Passez au forfait supérieur pour en créer d’autres.}}",
+      "limit_reached": "{limit, plural, =0 {Ce studio ne peut pas avoir de projets.} one {Ce studio peut avoir # projet.} many {Ce studio peut avoir jusqu’à # de projets.} other {Ce studio peut avoir jusqu’à # projets.}}",
       "already_archived": "Ce projet est déjà archivé.",
       "not_archived": "Ce projet n’est pas archivé.",
-      "restore_limit_reached": "{limit, plural, one {Le forfait de ce studio permet # projet. Pour restaurer celui-ci, archivez un autre projet ou passez au forfait supérieur.} many {Le forfait de ce studio permet jusqu’à # de projets. Pour restaurer celui-ci, archivez un autre projet ou passez au forfait supérieur.} other {Le forfait de ce studio permet jusqu’à # projets. Pour restaurer celui-ci, archivez un autre projet ou passez au forfait supérieur.}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {Ce projet n’admet aucun collaborateur. Passez au forfait supérieur pour en ajouter.} one {Ce projet admet # collaborateur. Passez au forfait supérieur pour en ajouter d’autres.} many {Ce projet admet jusqu’à # de collaborateurs. Passez au forfait supérieur pour en ajouter d’autres.} other {Ce projet admet jusqu’à # collaborateurs. Passez au forfait supérieur pour en ajouter d’autres.}}",
+      "restore_limit_reached": "{limit, plural, one {Le forfait de ce studio permet # projet. Pour restaurer celui-ci, archivez un autre projet.} many {Le forfait de ce studio permet jusqu’à # de projets. Pour restaurer celui-ci, archivez un autre projet.} other {Le forfait de ce studio permet jusqu’à # projets. Pour restaurer celui-ci, archivez un autre projet.}}",
+      "collaborator_limit_reached": "{limit, plural, =0 {Ce projet n’admet aucun collaborateur.} one {Ce projet admet # collaborateur.} many {Ce projet admet jusqu’à # de collaborateurs.} other {Ce projet admet jusqu’à # collaborateurs.}}",
       "collaborator_limit_reached_for_invitee": "Ce projet n’a plus de place pour un nouveau collaborateur. Demandez à son propriétaire d’en libérer une.",
       "only_viewer_can_request_upgrade": "Seul un spectateur ou un commentateur peut demander un rôle plus élevé",
       "no_active_owner": "Ce projet n’a pas de propriétaire actif",
@@ -1149,7 +1149,6 @@
       "audioLegacyNoPrompt": "Ce nœud est trop ancien. Créez un nouveau nœud audio.",
       "audioParams": "Paramètres",
       "voiceStability": "Stabilité",
-      "voiceSimilarity": "Similarité",
       "voiceSpeed": "Vitesse",
       "voiceVolume": "Volume",
       "sfxDuration": "Durée",
@@ -5872,7 +5871,6 @@
         "avatarRemoved": "Avatar retiré",
         "avatarUploading": "Importation en cours…",
         "avatarUploadError": {
-          "storage": "Le stockage est plein. L’avatar n’a pas été importé.",
           "upload": "L’avatar n’a pas été changé. Réessayez."
         },
         "avatarCropTitle": "Recadrez votre avatar",
@@ -5925,7 +5923,8 @@
         "slugRequired": "Saisissez un identifiant.",
         "emailRequired": "Saisissez une adresse e-mail.",
         "slugUnverified": "Vérification impossible pour le moment. Le serveur tranchera à l’envoi.",
-        "slugLabelOptional": "Identifiant (facultatif)"
+        "slugLabelOptional": "Identifiant (facultatif)",
+        "studioFull": "Limite de projets atteinte"
       },
       "toolbar": {
         "sortLabel": "Trier par",
@@ -5959,7 +5958,6 @@
         "upload": "Importer",
         "uploading": "Importation en cours…",
         "error": {
-          "storage": "Le stockage est plein. La couverture n’a pas été importée.",
           "upload": "La couverture n’a pas été changée. Réessayez."
         }
       },
@@ -6298,6 +6296,23 @@
       "confirmYearly": "Confirmer le passage à l’annuel",
       "quoteFailed": "Nous n’avons pas pu calculer le montant débité aujourd’hui. Réessayez.",
       "retry": "Réessayer"
+    },
+    "limit": {
+      "teamStudios": "Limite de studios d’équipe atteinte",
+      "projects": "Limite de projets atteinte",
+      "studioMembers": "Limite de membres atteinte",
+      "projectMembers": "Limite de collaborateurs atteinte",
+      "storage": "Le stockage est plein",
+      "noTeamStudios": "Votre abonnement n’inclut aucun studio d’équipe",
+      "noTeamStudiosBody": "Passez au forfait supérieur pour en créer un.",
+      "remedyUpgrade": "Passez au forfait supérieur pour augmenter la limite.",
+      "remedyAskAdmin": "Demandez à l’administrateur du studio de passer au forfait supérieur.",
+      "remedyContact": "Vos limites sont fixées par votre contrat. Contactez-nous pour les modifier.",
+      "withRemedy": "{fact} {remedy}",
+      "storageUpload": "Les studios que vous administrez ont utilisé la totalité des {size} de stockage. Impossible d’importer des fichiers.",
+      "storageGenerate": "Les studios que vous administrez ont utilisé la totalité des {size} de stockage. Impossible de générer.",
+      "gotIt": "J’ai compris",
+      "everyStudio": "Tous les studios où vous pouvez créer des projets ont atteint leur limite."
     }
   },
   "promoter": {

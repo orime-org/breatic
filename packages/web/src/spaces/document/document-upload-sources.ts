@@ -24,6 +24,7 @@ import { ApiException } from '@web/data/api/types';
 import { UploadFailedError } from '@web/data/upload/media-upload';
 import { FILE_FAILURE_REASON } from '@web/data/upload/upload-failure-text';
 import { STORAGE_FULL_STATUS } from '@web/data/upload/upload-retry';
+import { thisPress } from '@web/data/tier-limit/tier-limit-prompt';
 import { uploadRetryCanChange } from '@web/spaces/canvas/upload-failure';
 import { routeAddress } from '@web/spaces/document/document-media-address';
 import type {
@@ -36,11 +37,11 @@ import type {
 /** What the sources need from the network and the clock. */
 export interface UploadSourceDeps {
   /** Hands a block's file to the server; rejects with `UploadFailedError`. */
-  uploadFile: (file: File, uploadId: string, onProgress: (share: number) => void) => Promise<void>;
+  uploadFile: (file: File, uploadId: string, onProgress: (share: number) => void, press: string) => Promise<void>;
   /** Asks the ingest Worker to fetch an address into a block. */
-  ingest: (url: string, uploadId: string) => Promise<void>;
+  ingest: (url: string, uploadId: string, press: string) => Promise<void>;
   /** Registers addresses of ours into this project's Studio (`/canvas/paste`). */
-  register: (input: { urls: string[]; pairs: PastePair[] }) => Promise<Readonly<Record<string, string | null>>>;
+  register: (input: { urls: string[]; pairs: PastePair[] }, press: string) => Promise<Readonly<Record<string, string | null>>>;
   /** Our public prefix, or null when it cannot be read. */
   assetUrlPrefix: () => Promise<string | null>;
   /** Reads a `data:` or `blob:` address. */
@@ -113,18 +114,19 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
   let line: Promise<unknown> = Promise.resolve();
 
   /** Addresses of ours waiting for this task's registration. */
-  let batch: { source: Extract<UploadSource, { kind: 'ours' }>; resolve: (outcome: UploadOutcome) => void }[] = [];
+  let batch: { source: Extract<UploadSource, { kind: 'ours' }>; press: string; resolve: (outcome: UploadOutcome) => void }[] = [];
 
   /**
    * Hands a file to the server.
    * @param file - The file.
    * @param uploadId - The block's upload.
    * @param onProgress - Told the share sent.
+   * @param press - The mark of the press that asked for it.
    * @returns How this page's part ended.
    */
-  const uploadFile = async (file: File, uploadId: string, onProgress: (share: number) => void): Promise<UploadOutcome> => {
+  const uploadFile = async (file: File, uploadId: string, onProgress: (share: number) => void, press: string): Promise<UploadOutcome> => {
     try {
-      await deps.uploadFile(file, uploadId, onProgress);
+      await deps.uploadFile(file, uploadId, onProgress, press);
       return HANDED_OFF;
     } catch (err) {
       const reason = err instanceof UploadFailedError ? err.reason : 'upload';
@@ -136,12 +138,13 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
    * Sends one ingest request, waiting out a 429 as often as it comes.
    * @param url - The address.
    * @param uploadId - The block's upload.
+   * @param press - The mark of the press that asked for it.
    * @returns Once the server took it.
    */
-  const ingest = async (url: string, uploadId: string): Promise<void> => {
+  const ingest = async (url: string, uploadId: string, press: string): Promise<void> => {
     for (;;) {
       try {
-        await deps.ingest(url, uploadId);
+        await deps.ingest(url, uploadId, press);
         return;
       } catch (err) {
         if (!(err instanceof ApiException) || err.status !== RATE_LIMITED_STATUS) throw err;
@@ -154,10 +157,11 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
    * Has the ingest Worker fetch an address.
    * @param url - The address.
    * @param uploadId - The block's upload.
+   * @param press - The mark of the press that asked for it.
    * @returns How this page's part ended.
    */
-  const fetchAddress = async (url: string, uploadId: string): Promise<UploadOutcome> => {
-    const sent = line.then(() => ingest(url, uploadId));
+  const fetchAddress = async (url: string, uploadId: string, press: string): Promise<UploadOutcome> => {
+    const sent = line.then(() => ingest(url, uploadId, press));
     // The next address goes once this one has been taken, however it ended.
     line = sent.catch(() => undefined);
     try {
@@ -178,7 +182,7 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
     );
     let map: Readonly<Record<string, string | null>>;
     try {
-      map = await deps.register({ urls, pairs });
+      map = await deps.register({ urls, pairs }, taken[0]!.press);
     } catch (err) {
       const outcome = refusal(err);
       taken.forEach(({ resolve }) => {
@@ -196,21 +200,24 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
   /**
    * Registers one address of ours with the others of the same task in one paste request.
    * @param source - The address.
+   * @param press - The mark of the press that asked for it.
    * @returns How its block ends.
    */
-  const registerOurs = (source: Extract<UploadSource, { kind: 'ours' }>): Promise<UploadOutcome> =>
+  const registerOurs = (source: Extract<UploadSource, { kind: 'ours' }>, press: string): Promise<UploadOutcome> =>
     new Promise<UploadOutcome>((resolve) => {
       if (batch.length === 0) queueMicrotask(() => void flush());
-      batch.push({ source, resolve });
+      batch.push({ source, press, resolve });
     });
 
   return async (uploadId, source, onProgress) => {
-    if (source.kind === 'file') return uploadFile(source.file, uploadId, onProgress);
-    if (source.kind === 'ours') return registerOurs(source);
+    // Taken before anything waits: a Word file's pictures are read one by one, long after the press.
+    const press = thisPress();
+    if (source.kind === 'file') return uploadFile(source.file, uploadId, onProgress, press);
+    if (source.kind === 'ours') return registerOurs(source, press);
     const prefix = await deps.assetUrlPrefix();
-    if (prefix !== null && source.url.startsWith(prefix)) return registerOurs({ kind: 'ours', url: source.url });
+    if (prefix !== null && source.url.startsWith(prefix)) return registerOurs({ kind: 'ours', url: source.url }, press);
     const route = routeAddress(source.url);
-    if (route === 'fetch') return fetchAddress(source.url, uploadId);
+    if (route === 'fetch') return fetchAddress(source.url, uploadId, press);
     if (route === 'file') {
       let blob: Blob;
       try {
@@ -219,7 +226,7 @@ export function createUploadSources(deps: UploadSourceDeps): UploadControllerDep
         // A blob: address revoked by the page it came from reads as nothing again.
         return fail('failed', false);
       }
-      return uploadFile(pastedFile(blob), uploadId, onProgress);
+      return uploadFile(pastedFile(blob), uploadId, onProgress, press);
     }
     return fail('failed', false);
   };

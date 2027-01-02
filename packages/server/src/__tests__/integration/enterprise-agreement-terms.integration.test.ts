@@ -193,19 +193,19 @@ describe("enterprise storage cap and running-task limit", () => {
     const full = await account();
     await agree(full.userId, { ...SIX, storage_bytes: 5 * TIB });
     await bytes(full, 5 * TIB);
-    await expect(assertStorageAllowance(full.projectId, "upload")).rejects.toMatchObject({ statusCode: 507 });
-    await expect(assertStorageAllowance(full.projectId, "generate")).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(full.projectId, "upload", full.userId)).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(full.projectId, "generate", full.userId)).rejects.toMatchObject({ statusCode: 507 });
 
     const room = await account();
     await agree(room.userId, { ...SIX, storage_bytes: 5 * TIB });
     await bytes(room, 5 * TIB - 1);
-    await expect(assertStorageAllowance(room.projectId, "upload")).resolves.toBeUndefined();
+    await expect(assertStorageAllowance(room.projectId, "upload", room.userId)).resolves.toBeUndefined();
   });
 
   it("F-17 an enterprise without an agreement at 10 TiB is let through", async () => {
     const e = await account("enterprise");
     await bytes(e, 10 * TIB);
-    await expect(assertStorageAllowance(e.projectId, "upload")).resolves.toBeUndefined();
+    await expect(assertStorageAllowance(e.projectId, "upload", e.userId)).resolves.toBeUndefined();
   });
 
   it("F-18 an expired agreement read as pro through a live subscription is refused at 100 GiB", async () => {
@@ -214,7 +214,7 @@ describe("enterprise storage cap and running-task limit", () => {
     await suite.sql`insert into subscriptions(user_id, stripe_subscription_id, tier, period, status, current_period_end, cancel_at_period_end)
       values (${e.userId}, ${`sub_${randomUUID()}`}, 'pro', 'month', 'active', ${FUTURE}, false)`;
     await bytes(e, 100 * 1024 ** 3);
-    await expect(assertStorageAllowance(e.projectId, "upload")).rejects.toMatchObject({ statusCode: 507 });
+    await expect(assertStorageAllowance(e.projectId, "upload", e.userId)).rejects.toMatchObject({ statusCode: 507 });
   });
 
   it("F-19 the account membership answer carries storageLimitBytes for pro, an active agreement and a missing agreement", async () => {

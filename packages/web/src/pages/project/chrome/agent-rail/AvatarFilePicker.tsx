@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { useTranslation } from '@web/i18n/use-translation';
 import { toast } from '@web/lib/toast';
 import { checkPickedFile, PICKED_FORMATS } from '@web/pages/studio/container/dialogs/crop-image';
@@ -10,12 +11,14 @@ import { ImageCropDialog } from '@web/pages/studio/container/dialogs/ImageCropDi
 
 /** What the owner of the picker can do with it. */
 export interface AvatarFilePickerHandle {
-  /** Ask the user for a picture. */
+  /** Ask the user for a picture, or say the storage is full. */
   open: () => void;
 }
 
 interface AvatarFilePickerProps {
   ref: React.Ref<AvatarFilePickerHandle>;
+  /** The Project whose storage the picture goes to. */
+  projectId: string;
   /** Called with the picture once it is cropped square. */
   onCropped: (picture: Blob) => void;
 }
@@ -30,14 +33,17 @@ interface AvatarFilePickerProps {
  * only thing the user sees, as `AvatarSection` does.
  * @param root0 - The component props.
  * @param root0.ref - Takes the handle that opens the file dialog.
+ * @param root0.projectId - The Project whose storage the picture goes to.
  * @param root0.onCropped - Called with the square picture.
  * @returns The hidden input and the crop dialog.
  */
-export function AvatarFilePicker({ ref, onCropped }: AvatarFilePickerProps): React.JSX.Element {
+export function AvatarFilePicker({ ref, projectId, onCropped }: AvatarFilePickerProps): React.JSX.Element {
   const t = useTranslation();
   const input = React.useRef<HTMLInputElement>(null);
   const [picked, setPicked] = React.useState<File | null>(null);
-  React.useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), []);
+  React.useImperativeHandle(ref, () => ({
+    open: () => void withTierRoom({ limit: 'storage', projectId }, () => input.current?.click()),
+  }), [projectId]);
 
   const pick = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>): void => {

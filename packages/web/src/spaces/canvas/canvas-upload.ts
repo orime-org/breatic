@@ -202,6 +202,8 @@ export interface FillNodeDeps {
   setContent: (nodeId: string, content: string) => SpaceWriteResult | void;
   /** The space the node lives in, which rides the ticket and keys its mark. */
   spaceId: string;
+  /** The mark of the press that filled the node (`thisPress`). */
+  press?: string;
   /**
    * The upload mark the caller began on the node when the user asked for
    * this fill (inner#1303 §6.7); this fill ends it.
@@ -253,7 +255,7 @@ export async function fillNodeFromFile(
     // here on the way out.
     await runMediaUpload(
       file,
-      { projectId, nodeId, spaceId: deps.spaceId, ...deps.tag },
+      { projectId, nodeId, spaceId: deps.spaceId, ...deps.tag, ...(deps.press !== undefined && { press: deps.press }) },
       {
         getUploadConfig: deps.getUploadConfig,
         hashFile: deps.hashFile,

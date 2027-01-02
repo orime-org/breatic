@@ -76,7 +76,6 @@ describe("the speaking params declare what a control needs (#1960 A15)", () => {
   // that silence is what a fixture copy cannot show.
   it.each([
     ["elevenlabs-v3", "stability"],
-    ["elevenlabs-v3", "similarity"],
     ["minimax-speech-2.8-hd", "speed"],
     ["minimax-speech-2.8-hd", "volume"],
   ])("gives %s's %s a complete range", (model, param) => {
@@ -135,9 +134,8 @@ describe("the ElevenLabs voices are the endpoint's presets (#2156 design 9.5)", 
     expect(yamlEntry("elevenlabs-v3").params?.voice_id?.default).toBe("Alicia");
   });
 
-  // The endpoint's default; the design's table of our own defaults has no row
-  // for it.
-  it("defaults eleven-v3's similarity to the endpoint's 1", () => {
-    expect(yamlEntry("elevenlabs-v3").params?.similarity?.default).toBe(1);
+  // No upstream takes a similarity for it, so offering one changes nothing (inner#1873).
+  it("offers eleven-v3's voice and stability and nothing else", () => {
+    expect(Object.keys(yamlEntry("elevenlabs-v3").params ?? {}).sort()).toEqual(["stability", "voice_id"]);
   });
 });

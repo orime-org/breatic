@@ -8,6 +8,7 @@ import { toast } from '@web/lib/toast';
 
 import { projectsApi, type CreatedProject } from '@web/data/api/projects';
 import { reportConversion } from '@web/data/analytics';
+import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { useTranslation } from '@web/i18n/use-translation';
 import type { NewProjectValues } from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { defaultCreateStudioId } from '@web/pages/studio/container/dialogs/studio-create';
@@ -39,11 +40,12 @@ export function useCreatingProject(): boolean {
  * navigates straight INTO the new project (decision B): the creator lands in
  * the canvas, and the project page records the open so the project also surfaces
  * at the top of the cross-studio Recent landing. On failure it surfaces the
- * error as a toast (an application-layer concern; the API layer stays silent).
+ * error as a toast; a studio full of projects is told by the plan prompt, which
+ * the request layer opens.
  * The returned function answers with a promise so the dialog can hold itself
  * open and say it is working until the create settles (#255); a rejection is
  * the dialog's cue to stay up with what was typed still in it, while the toast
- * below says what went wrong.
+ * or the prompt says what went wrong.
  *
  * The press is held in the run-once registry (inner#1490): a dialog opened
  * again while it is out shows Create busy, and an unanswered request is
@@ -90,6 +92,7 @@ export function useCreateProject(
           return undefined;
         },
         onFailure: (err) => {
+          if (isTierLimitRefusal(err)) return;
           const message = err instanceof Error ? err.message : '';
           toast.error(t('studio.container.projects.createError'), {
             description: message || undefined,

@@ -59,14 +59,14 @@
     },
     "studio": {
       "slug_taken": "Bu URL adı zaten kullanılıyor. Lütfen başka bir ad seçin.",
-      "team_limit_reached": "{limit, plural, =0 {Planınız ekip stüdyosu içermiyor. Oluşturmak için planınızı yükseltin.} one {Planınız 1 ekip stüdyosuna izin veriyor. Daha fazlasını oluşturmak için planınızı yükseltin.} other {Planınız en fazla # ekip stüdyosuna izin veriyor. Daha fazlasını oluşturmak için planınızı yükseltin.}}",
+      "team_limit_reached": "{limit, plural, =0 {Ekip stüdyosu oluşturamazsınız.} one {En fazla 1 ekip stüdyonuz olabilir.} other {En fazla # ekip stüdyonuz olabilir.}}",
       "email_not_registered": "Bu e-postayla kayıtlı bir hesap yok.",
       "already_member": "Bu kullanıcı zaten üye.",
       "already_invited": "Bu kullanıcının zaten bekleyen bir daveti var.",
       "cannot_modify_personal": "Kişisel stüdyonun üyeleri yönetilemez.",
       "remove_last_admin": "Bu üyeyi kaldırmadan önce yönetici rolünü devredin.",
       "cannot_change_admin_role": "Yönetici rolü yalnızca devredilerek değiştirilebilir.",
-      "member_limit_reached": "{limit, plural, =0 {Bu stüdyonun planı üye eklemeye izin vermiyor. Üye eklemek için planı yükseltin.} one {Bu stüdyonun planı 1 üyeye izin veriyor. Daha fazla üye eklemek için planı yükseltin.} other {Bu stüdyonun planı en fazla # üyeye izin veriyor. Daha fazla üye eklemek için planı yükseltin.}}",
+      "member_limit_reached": "{limit, plural, =0 {Bu stüdyoya üye eklenemez.} one {Bu stüdyoda en fazla 1 üye olabilir.} other {Bu stüdyoda en fazla # üye olabilir.}}",
       "member_limit_reached_for_invitee": "Bu stüdyo dolu. Stüdyo yöneticisinden yer açmasını isteyin.",
       "leave_last_admin": "Bu stüdyodan ayrılmadan önce yönetici rolünü devredin.",
       "transfer_credits_designated": "Bu stüdyoya hâlâ bir kredi paketi atanmış. Avatar menüsü → Krediler → Ata bölümünden atamayı kaldırın, ardından devri başlatın.",
@@ -80,11 +80,11 @@
       "email_not_registered": "Bu e-postayla kayıtlı bir hesap yok.",
       "already_member": "Bu kullanıcının zaten erişimi var.",
       "already_invited": "Bu kullanıcının zaten bekleyen bir daveti var.",
-      "limit_reached": "{limit, plural, =0 {Bu stüdyonun planı proje oluşturmaya izin vermiyor. Proje oluşturmak için planı yükseltin.} one {Bu stüdyonun planı 1 projeye izin veriyor. Daha fazlasını oluşturmak için planı yükseltin.} other {Bu stüdyonun planı en fazla # projeye izin veriyor. Daha fazlasını oluşturmak için planı yükseltin.}}",
+      "limit_reached": "{limit, plural, =0 {Bu stüdyoda proje olamaz.} one {Bu stüdyoda en fazla 1 proje olabilir.} other {Bu stüdyoda en fazla # proje olabilir.}}",
       "already_archived": "Bu proje zaten arşivlenmiş.",
       "not_archived": "Bu proje arşivlenmemiş.",
-      "restore_limit_reached": "{limit, plural, one {Bu stüdyonun planı 1 projeye izin veriyor. Bunu geri yüklemek için başka bir projeyi arşivleyin veya planı yükseltin.} other {Bu stüdyonun planı en fazla # projeye izin veriyor. Bunu geri yüklemek için başka bir projeyi arşivleyin veya planı yükseltin.}}",
-      "collaborator_limit_reached": "{limit, plural, =0 {Bu proje ortak çalışana izin vermiyor. Eklemek için planı yükseltin.} one {Bu proje 1 ortak çalışana izin veriyor. Daha fazlasını eklemek için planı yükseltin.} other {Bu proje en fazla # ortak çalışana izin veriyor. Daha fazlasını eklemek için planı yükseltin.}}",
+      "restore_limit_reached": "{limit, plural, one {Bu stüdyonun planı 1 projeye izin veriyor. Bunu geri yüklemek için başka bir projeyi arşivleyin.} other {Bu stüdyonun planı en fazla # projeye izin veriyor. Bunu geri yüklemek için başka bir projeyi arşivleyin.}}",
+      "collaborator_limit_reached": "{limit, plural, =0 {Bu proje ortak çalışana izin vermiyor.} one {Bu proje 1 ortak çalışana izin veriyor.} other {Bu proje en fazla # ortak çalışana izin veriyor.}}",
       "collaborator_limit_reached_for_invitee": "Bu projede yeni bir ortak çalışana yer yok. Proje sahibinden yer açmasını isteyin.",
       "only_viewer_can_request_upgrade": "Yalnızca görüntüleyiciler ve yorumcular daha yüksek bir rol isteyebilir",
       "no_active_owner": "Bu projenin etkin bir sahibi yok",
@@ -1149,7 +1149,6 @@
       "audioLegacyNoPrompt": "Bu düğüm çok eski. Yeni bir ses düğümü oluşturun.",
       "audioParams": "Parametreler",
       "voiceStability": "Kararlılık",
-      "voiceSimilarity": "Benzerlik",
       "voiceSpeed": "Hız",
       "voiceVolume": "Ses düzeyi",
       "sfxDuration": "Süre",
@@ -5872,7 +5871,6 @@
         "avatarRemoved": "Avatar kaldırıldı",
         "avatarUploading": "Yükleniyor…",
         "avatarUploadError": {
-          "storage": "Depolama dolu. Avatar yüklenmedi.",
           "upload": "Avatar değiştirilmedi. Yeniden deneyin."
         },
         "avatarCropTitle": "Avatarınızı kırpın",
@@ -5925,7 +5923,8 @@
         "slugRequired": "Bir URL adı girin.",
         "emailRequired": "Bir e-posta adresi girin.",
         "slugUnverified": "Şu anda kontrol edilemiyor. Gönderdiğinizde sunucu karar verir.",
-        "slugLabelOptional": "URL adı (isteğe bağlı)"
+        "slugLabelOptional": "URL adı (isteğe bağlı)",
+        "studioFull": "Proje limiti doldu"
       },
       "toolbar": {
         "sortLabel": "Sırala",
@@ -5959,7 +5958,6 @@
         "upload": "Yükle",
         "uploading": "Yükleniyor…",
         "error": {
-          "storage": "Depolama dolu. Kapak yüklenmedi.",
           "upload": "Kapak değiştirilmedi. Yeniden deneyin."
         }
       },
@@ -6298,6 +6296,23 @@
       "confirmYearly": "Yıllığa geçişi onayla",
       "quoteFailed": "Bugün ne kadar tahsil edileceğini hesaplayamadık. Yeniden deneyin.",
       "retry": "Yeniden dene"
+    },
+    "limit": {
+      "teamStudios": "Ekip stüdyosu limitine ulaşıldı",
+      "projects": "Proje limitine ulaşıldı",
+      "studioMembers": "Üye limitine ulaşıldı",
+      "projectMembers": "Ortak çalışan limitine ulaşıldı",
+      "storage": "Depolama dolu",
+      "noTeamStudios": "Üyeliğiniz ekip stüdyosu içermiyor",
+      "noTeamStudiosBody": "Oluşturmak için üyeliğinizi yükseltin.",
+      "remedyUpgrade": "Limiti artırmak için üyeliğinizi yükseltin.",
+      "remedyAskAdmin": "Stüdyo yöneticisinden üyeliğini yükseltmesini isteyin.",
+      "remedyContact": "Limitiniz sözleşmenizle belirlenmiştir. Değiştirmek için bizimle iletişime geçin.",
+      "withRemedy": "{fact} {remedy}",
+      "storageUpload": "Yöneticisi olduğunuz stüdyolar {size} depolamanın tamamını kullandı. Yükleme yapılamıyor.",
+      "storageGenerate": "Yöneticisi olduğunuz stüdyolar {size} depolamanın tamamını kullandı. Üretim yapılamıyor.",
+      "gotIt": "Anladım",
+      "everyStudio": "Proje oluşturabileceğiniz tüm stüdyolar proje limitine ulaştı."
     }
   },
   "promoter": {

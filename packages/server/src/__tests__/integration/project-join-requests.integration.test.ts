@@ -570,7 +570,7 @@ describe("the collaborator ceiling (A10)", () => {
 
     await expect(
       decisionService.respond(row.share_token, owner.id, "confirm"),
-    ).rejects.toBeInstanceOf(ConflictError);
+    ).rejects.toMatchObject({ statusCode: 409, reason: "tier_limit_reached" });
     expect((await latestRequest(project.id, requester.id)).status).toBe("pending");
     expect(await activeRole(project.id, requester.id)).toBeNull();
   });

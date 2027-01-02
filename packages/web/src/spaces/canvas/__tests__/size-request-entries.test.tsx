@@ -50,6 +50,10 @@ vi.mock('@web/components/ui/tooltip', () => ({
   TooltipContent: () => null,
   TooltipProvider: ({ children }: { children?: React.ReactNode }) => children,
 }));
+/** Every ceiling has room here, so a picker opens within the press; the ceilings have their own tests. */
+vi.mock('@web/data/tier-limit/tier-room', () => ({
+  withTierRoom: (_question: unknown, open: () => void): void => open(),
+}));
 vi.mock('@web/data/upload/hash', () => ({ hashFile: vi.fn(() => Promise.resolve('a'.repeat(64))) }));
 vi.mock('@web/data/upload/finish-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@web/data/upload/finish-upload')>();

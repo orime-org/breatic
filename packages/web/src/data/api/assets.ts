@@ -3,11 +3,13 @@
 
 import { apiGet, apiPost } from '@web/data/api/request';
 import type { UploadClientConfig } from '@breatic/shared';
-import type {
-  BatchTicketAnswer,
-  BatchTicketRequest,
-  UploadTicketRequest,
-  UploadTicketResponse,
+import { tellTierLimit } from '@web/data/tier-limit/tier-limit-prompt';
+import {
+  isRefused,
+  type BatchTicketAnswer,
+  type BatchTicketRequest,
+  type UploadTicketRequest,
+  type UploadTicketResponse,
 } from '@web/data/upload/ingest-upload';
 
 /** The upload knobs, and what every address of ours starts with. */
@@ -81,6 +83,8 @@ export const assetsApi = {
    * @param params.part - That object's part.
    * @param params.startMap - The part's picture when the upload started, or null for none.
    * @param params.pose - The figures a pose image was drawn from.
+   * @param params.press - The mark this press's requests share; not sent.
+   * @param params.generating - Whether a generation needs this file, as a mini-tool's own result always does; not sent.
    * @param signal - Cancellation belonging to this authorization request.
    * @returns The opened upload, the existing asset to reuse, or the open
    *   that failed.
@@ -110,12 +114,12 @@ export const assetsApi = {
       ...(params.part !== undefined && { part: params.part }),
       ...(params.startMap !== undefined && { start_map: params.startMap }),
       ...(params.pose !== undefined && { pose: params.pose }),
-    }, { ...NO_CLIENT_TIMEOUT, ...(signal !== undefined && { signal }) });
+    }, { ...NO_CLIENT_TIMEOUT, press: params.press, generating: params.generating ?? params.source === 'mini_tool', ...(signal !== undefined && { signal }) });
   },
 
   /**
    * Ask for every ticket of one browser tool's export in one request
-   * (inner#1303 §7).
+   * (inner#1303 §7). Files refused for storage are told by the one prompt.
    * @param params - Where the files land, the tool, and each file on its node.
    * @returns One answer per file, in order: an opened upload, an existing
    *   asset to reuse, an open that failed, or a refusal.
@@ -135,6 +139,8 @@ export const assetsApi = {
         node_id: item.nodeId,
       })),
     }, NO_CLIENT_TIMEOUT);
+    const [full] = items.flatMap((item) => (isRefused(item) && item.refused.reason === 'storage' ? [item.refused.full] : []));
+    if (full !== undefined) tellTierLimit(full, { doing: 'generate' });
     return items;
   },
 
@@ -147,11 +153,12 @@ export const assetsApi = {
    * @param body.project_id - The project it lands in.
    * @param body.space_id - The Space it lands in.
    * @param body.upload_id - The Document body block the result is written into (breatic#1574).
+   * @param press - The mark one press's fetches share (`thisPress`).
    * @returns The storage key its finish is queued under.
    * @throws {import('@web/data/api/types').ApiException} On 400 / 403 / 429 / 507, or 500 when the fetch could not be queued.
    */
-  ingestUrl(body: { url: string; project_id: string; space_id: string; upload_id: string }): Promise<{ storage_key: string }> {
-    return apiPost<{ storage_key: string }>('/assets/ingest-url', body);
+  ingestUrl(body: { url: string; project_id: string; space_id: string; upload_id: string }, press?: string): Promise<{ storage_key: string }> {
+    return apiPost<{ storage_key: string }>('/assets/ingest-url', body, { press });
   },
 
   /**

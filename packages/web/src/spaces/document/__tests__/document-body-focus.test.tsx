@@ -15,6 +15,7 @@ import { NodeSelection, TextSelection, type EditorState } from '@tiptap/pm/state
 
 import { documentBodyFragment } from '@breatic/shared';
 import { fallbackForFirstTextblock } from './textblocks';
+import { interrupt } from '@web/test-utils/interrupt';
 
 const { buildDocumentEditor } = await import('@web/spaces/document/build-document-editor');
 const { DocumentMediaViews } = await import('@web/spaces/document/DocumentMediaViews');
@@ -258,6 +259,18 @@ describe('whether the body holds the focus', () => {
     });
 
     expect(focus.bodyHolds(view.state)).toBe(true);
+  });
+
+  it('keeps holding under a dialog that came up by itself', async () => {
+    const { editor } = open(TEXT);
+    selectWords(editor);
+    const over = interrupt();
+    expect(focus.bodyHolds(editor.prosemirrorView!.state)).toBe(true);
+    // A press on the dialog's own blank part: the focus goes to nothing, still under it.
+    act(() => (document.activeElement as HTMLElement).blur());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(focus.bodyHolds(editor.prosemirrorView!.state)).toBe(true);
+    over();
   });
 
   it('has no user selection while it does not hold', () => {

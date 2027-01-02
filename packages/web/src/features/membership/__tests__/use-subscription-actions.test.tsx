@@ -34,8 +34,11 @@ vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
+import type { SubscriptionSummary } from '@breatic/shared';
+
 import { ApiException } from '@web/data/api/types';
-import { membershipQueryKey } from '@web/features/membership/membership-query';
+import { PLAN_QUERY_ROOT } from '@web/data/tier-limit/plan-query';
+import { membershipQueryKey, MEMBERSHIP_QUERY_ROOT } from '@web/features/membership/membership-query';
 import { useSubscriptionActions } from '@web/features/membership/use-subscription-actions';
 import { toast } from '@web/lib/toast';
 
@@ -48,9 +51,10 @@ interface Rendered {
 /**
  * Renders the hook inside a query client of its own.
  * @param closeConfirming - What closes the open confirmation.
+ * @param subscription - The account's subscription.
  * @returns The hook result and the query client.
  */
-function setup(closeConfirming: () => void = () => {}): Rendered {
+function setup(closeConfirming: () => void = () => {}, subscription: SubscriptionSummary | null = null): Rendered {
   const client = new QueryClient();
   /**
    * Provides the client to the hook.
@@ -61,7 +65,7 @@ function setup(closeConfirming: () => void = () => {}): Rendered {
   function Wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   }
-  const { result } = renderHook(() => useSubscriptionActions(null, closeConfirming), { wrapper: Wrapper });
+  const { result } = renderHook(() => useSubscriptionActions(subscription, closeConfirming), { wrapper: Wrapper });
   return { result, client };
 }
 
@@ -130,6 +134,35 @@ describe('useSubscriptionActions — a failure re-reads the account (#307 A10b)'
     expect(vi.mocked(toast.error).mock.calls).toEqual([[failure.message]]);
     expect(close).not.toHaveBeenCalled();
     await waitFor(() => expect(result.current.busy).toBe(false));
+  });
+});
+
+describe('useSubscriptionActions — a change that went through (inner#1040)', () => {
+  it('reads the account again, then what is worked out from it, and leaves the page as it is', async () => {
+    api.changeSubscriptionPlan.mockResolvedValue({ status: 'applied', payableInvoiceUrl: null });
+    let reread: () => void = () => {};
+    refreshCurrentUser.mockReturnValueOnce(new Promise<void>((resolve) => (reread = resolve)));
+    const close = vi.fn();
+    const { result, client } = setup(close, {
+      state: 'active', tier: 'pro', period: 'month', currentPeriodEnd: null, cancelAtPeriodEnd: false, payableInvoiceUrl: null,
+    });
+    const derived = [...MEMBERSHIP_QUERY_ROOT, 'referral', null];
+    client.setQueryData(derived, {});
+    const planned = [...PLAN_QUERY_ROOT, 'studio-storage', 'acme'];
+    client.setQueryData(planned, {});
+
+    act(() => result.current.choose({ tier: 'team', period: 'month' }, { consented: true }));
+
+    await waitFor(() => expect(vi.mocked(toast.success)).toHaveBeenCalledTimes(1));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(client.getQueryState(derived)?.isInvalidated).toBe(false);
+    // What the page under the panel shows of the plan.
+    expect(client.getQueryState(planned)?.isInvalidated).toBe(true);
+    // The buttons wait until the panel can show what the account holds now.
+    expect(result.current.busy).toBe(true);
+    await act(async () => reread());
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(client.getQueryState(derived)?.isInvalidated).toBe(true);
   });
 });
 

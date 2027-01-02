@@ -475,7 +475,9 @@ assets.post(
       return c.json({
         data: {
           items: outcomes.map((outcome) =>
-            outcome.kind === "refused" ? { refused: { reason: outcome.reason } } : ticketBody(outcome),
+            outcome.kind === "refused"
+              ? { refused: { reason: outcome.reason, ...(outcome.reason === "storage" ? { full: outcome.full } : {}) } }
+              : ticketBody(outcome),
           ),
         },
       });
@@ -502,8 +504,8 @@ assets.post(
       { userId: user.id, studioId, projectId: body.project_id, accountIdentity: c.get("accountIdentity") },
       body,
       async () => {
-        await assertStudioStorageAllowance(studioId, "upload");
-        return true;
+        await assertStudioStorageAllowance(studioId, "upload", user.id);
+        return null;
       },
     );
     if (outcome.kind === "refused") {

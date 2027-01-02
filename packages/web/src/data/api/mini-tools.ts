@@ -3,7 +3,7 @@
 
 import type { MiniToolExecutionRecord, MiniToolPlannedRequest, MiniToolRequest } from '@breatic/shared/mini-tools';
 
-import { apiPost, runOnceRequest } from '@web/data/api/request';
+import { apiPost, generationRequest } from '@web/data/api/request';
 
 /** What a planned run or an analysis would freeze: only what we charge, and whether its model steps run on the payer's own key. */
 export interface MiniToolQuote { credits: number; ownKey: boolean }
@@ -29,7 +29,7 @@ export const miniToolsApi = {
    * @throws {import('@web/data/api/types').ApiException} When admission is refused or unreachable.
    */
   runPlanned(body: MiniToolPlannedRequest, key: string): Promise<MiniToolPlannedRunAnswer> {
-    return apiPost<MiniToolPlannedRunAnswer>('/mini-tools', body, runOnceRequest(key));
+    return apiPost<MiniToolPlannedRunAnswer>('/mini-tools', body, generationRequest(key));
   },
 
   /**
@@ -51,6 +51,6 @@ export const miniToolsApi = {
    * @throws {import('@web/data/api/types').ApiException} When no task was opened.
    */
   run(body: MiniToolRequest, key: string): Promise<MiniToolRunAnswer> {
-    return apiPost<MiniToolRunAnswer>('/mini-tools', body, runOnceRequest(key));
+    return apiPost<MiniToolRunAnswer>('/mini-tools', body, generationRequest(key));
   },
 };

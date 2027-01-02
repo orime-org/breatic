@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-// After an update reload, the box shows the sentence the user had typed,
+// After a reload, the box shows the sentence the user had typed,
 // reference blocks included: the draft and the tray come back from two
 // stores, and a block survives only when both did.
 
 import { describe, expect, it, vi } from 'vitest';
 
-// Written before any store loads: both read what an update reload carried
+// Written before any store loads: both read what the page before kept
 // once, when they are created.
 await vi.hoisted(async () => {
   const { attachmentMarker } = await import('@breatic/shared');
@@ -34,7 +34,7 @@ import { ChatComposer } from '@web/pages/project/chat/ChatComposer';
 import { chatAttachments } from '@web/stores/chat-attachments';
 import { conversationRuntime } from '@web/stores/conversation-runtime';
 
-describe('the chat box after an update reload', () => {
+describe('the chat box after a reload', () => {
   it('shows the carried sentence with its reference block', () => {
     const draft = conversationRuntime.draftOf('c-1');
     expect(draft).toBe(`look ${attachmentMarker('a1')} here`);

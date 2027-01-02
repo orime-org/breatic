@@ -54,14 +54,14 @@ test('the panel opens, offers what the model declares, and stands the first voic
   await expect(page.getByRole('slider', { name: /speed/i })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Another model, other params: ElevenLabs declares two 0-1 ranges, and
-  // stability carries the three positions ElevenLabs names on that scale.
+  // Another model, other params: ElevenLabs declares one 0-1 range, and it
+  // carries the three positions ElevenLabs names on that scale.
   await page.getByTestId('generate-model-trigger').click();
   await page.getByTestId('generate-model-option-elevenlabs-v3').click();
   await page.getByTestId('generate-audio-settings-trigger').click();
   await expect(page.getByRole('slider', { name: /speed/i })).toHaveCount(0);
   await expect(page.getByRole('slider', { name: /stability/i })).toBeVisible();
-  await expect(page.getByRole('slider', { name: /similarity/i })).toBeVisible();
+  await expect(page.getByRole('slider')).toHaveCount(1);
   // Their names are the model's own, in English (value_labels).
   await expect(page.getByTestId('generate-audio-stability-stop-0')).toHaveText('Creative');
   await expect(page.getByTestId('generate-audio-stability-stop-0.5')).toHaveText('Natural');

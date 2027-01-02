@@ -16,6 +16,8 @@ import { SceneSession } from '@web/data/yjs/scene-session';
 import { docName } from '@web/data/yjs/manager';
 import { evictModelImportController, getModelImportController, type ModelImportController, type ModelImportInputs, type PreparedModel } from '@web/spaces/three-d/model-import-controller';
 import SceneEditor from '@web/spaces/three-d/SceneEditor';
+// Loaded with this file, so the lazy panel is there within the wait of a `findBy`.
+import '@web/spaces/three-d/SceneInspector';
 import { EditRightProvider } from '@web/lib/edit-right';
 import { sceneViewfinderSafeArea } from '@web/spaces/three-d/SceneViewfinder';
 import { useUIStore } from '@web/stores/ui';

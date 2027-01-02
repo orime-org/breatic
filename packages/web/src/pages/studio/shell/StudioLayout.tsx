@@ -6,6 +6,7 @@ import { Outlet, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { studiosApi } from '@web/data/api/studios';
+import { withTierRoom } from '@web/data/tier-limit/tier-room';
 import { NewProjectDialog } from '@web/pages/studio/container/dialogs/NewProjectDialog';
 import { NewStudioDialog } from '@web/pages/studio/container/dialogs/NewStudioDialog';
 import {
@@ -13,6 +14,7 @@ import {
   defaultCreateStudioId,
 } from '@web/pages/studio/container/dialogs/studio-create';
 import { useCreateProject } from '@web/pages/studio/container/dialogs/use-create-project';
+import { useNewProjectEntry } from '@web/pages/studio/container/dialogs/use-new-project-entry';
 import { DownloadPanelAnchor } from '@web/features/desktop-downloads/DownloadPanelAnchor';
 import { StudioRail } from '@web/pages/studio/rail/StudioRail';
 import { StudioRailDrawer } from '@web/pages/studio/rail/StudioRailDrawer';
@@ -51,13 +53,15 @@ export default function StudioLayout(): React.JSX.Element {
     queryFn: () => studiosApi.listUserStudios(),
   });
   const studios = studiosQuery.data ?? [];
-  const [createOpen, setCreateOpen] = React.useState(false);
   const [createStudioOpen, setCreateStudioOpen] = React.useState(false);
   const createProject = useCreateProject(studios);
   // The rail's create-project is a GLOBAL entry (not inside a studio), so the
   // selector defaults to the personal studio (the viewer is always its admin).
-  const creatable = creatableStudios(studios);
-  const defaultStudioId = defaultCreateStudioId(studios);
+  const newProject = useNewProjectEntry(creatableStudios(studios), defaultCreateStudioId(studios));
+  /** New studio was pressed. */
+  const pressCreateStudio = React.useCallback((): void => {
+    void withTierRoom({ limit: 'team_studios' }, () => setCreateStudioOpen(true));
+  }, []);
 
   return (
     <div className='flex h-screen flex-col bg-background text-foreground'>
@@ -66,8 +70,8 @@ export default function StudioLayout(): React.JSX.Element {
           <StudioRailDrawer
             studios={studios}
             activeSlug={slug ?? null}
-            onCreateProject={() => setCreateOpen(true)}
-            onCreateStudio={() => setCreateStudioOpen(true)}
+            onCreateProject={newProject.press}
+            onCreateStudio={pressCreateStudio}
           />
         }
       />
@@ -75,26 +79,26 @@ export default function StudioLayout(): React.JSX.Element {
         <StudioRail
           studios={studios}
           activeSlug={slug ?? null}
-          onCreateProject={() => setCreateOpen(true)}
-          onCreateStudio={() => setCreateStudioOpen(true)}
+          onCreateProject={newProject.press}
+          onCreateStudio={pressCreateStudio}
         />
         <main className='relative min-w-0 flex-1 overflow-hidden'>
           <DownloadPanelAnchor />
           <Outlet
             context={
               {
-                onCreateProject: () => setCreateOpen(true),
+                onCreateProject: newProject.press,
               } satisfies StudioLayoutContext
             }
           />
         </main>
       </div>
       <NewProjectDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
+        open={newProject.open}
+        onOpenChange={newProject.setOpen}
         onCreate={createProject}
-        studios={creatable}
-        defaultStudioId={defaultStudioId}
+        studios={newProject.studios}
+        defaultStudioId={newProject.defaultStudioId}
       />
       <NewStudioDialog
         open={createStudioOpen}

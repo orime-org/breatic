@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { apiDelete, apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
+import { apiDelete, apiGet, apiPost, generationRequest } from '@web/data/api/request';
 import type { ProjectAssetPage, SceneControlsConfig, SceneModel, SceneGenerationAnswer, SceneGenerationBody, SceneGenerationOrigin, SceneTaskNotice } from '@breatic/shared';
 
 /**
@@ -122,7 +122,7 @@ export async function reportSpaceTaskFailure(projectId: string, spaceId: string,
  * @returns The run and its row.
  */
 export function submitSceneGeneration(projectId: string, spaceId: string, body: SceneGenerationBody, key: string): Promise<SceneGenerationAnswer> {
-  return apiPost<SceneGenerationAnswer>(`/projects/${projectId}/three-d/${spaceId}/generations`, body, runOnceRequest(key));
+  return apiPost<SceneGenerationAnswer>(`/projects/${projectId}/three-d/${spaceId}/generations`, body, generationRequest(key));
 }
 
 /**

@@ -67,6 +67,8 @@ function ContactLine({
       {text}{' '}
       <a
         href={`mailto:${SALES_EMAIL}`}
+        target='_blank'
+        rel='noopener noreferrer'
         data-testid={testId}
         className='underline underline-offset-2'
       >

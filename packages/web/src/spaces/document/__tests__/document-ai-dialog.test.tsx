@@ -29,6 +29,7 @@ vi.mock('@web/data/api/text-tools', async (importOriginal) => ({
 
 import { assetsApi } from '@web/data/api/assets';
 import { canvasApi } from '@web/data/api/canvas';
+import { ApiException } from '@web/data/api/types';
 import { clearAllDocSizes } from '@web/data/yjs/doc-size';
 import { docName } from '@web/data/yjs/manager';
 import { enterSize, outcomeOf } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
@@ -1415,6 +1416,47 @@ describe('our media in an answer enter this Project before insert and replace (i
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(isDisabled('doc-ai-insert')).toBe(true);
     expect(isDisabled('doc-ai-replace')).toBe(true);
+  });
+
+  it('leaves a full storage to the plan prompt, insert and replace off all the same', async () => {
+    paste = vi.spyOn(canvasApi, 'paste').mockRejectedValue(new ApiException({ status: 507, message: 'full', reason: 'tier_limit_reached' }));
+    const { call } = await polishing();
+
+    await streams(call, [`![a cat](${SOURCE})`], true);
+
+    await waitFor(() => expect(paste).toHaveBeenCalledOnce());
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(toastError).not.toHaveBeenCalled();
+    expect(isDisabled('doc-ai-insert')).toBe(true);
+    expect(isDisabled('doc-ai-replace')).toBe(true);
+  });
+
+  it('marks every request for one answer as one press, so coming back to the tab does not tell a full storage again', async () => {
+    paste = vi.spyOn(canvasApi, 'paste').mockRejectedValue(new ApiException({ status: 507, message: 'full', reason: 'tier_limit_reached' }));
+    const marks = (): unknown[] => paste.mock.calls.map((sent) => sent[1]);
+    const editor = openSharedBody('<p>hello world</p>');
+    const setHidden = mountDocumentEditor(editor, false, 'project-1', true);
+    await selectAgain(editor, 0, 5);
+    await press('refine');
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await streams(calls[0]!, [`![a cat](${SOURCE})`], true);
+    await waitFor(() => expect(paste).toHaveBeenCalledTimes(1));
+
+    await act(async () => { setHidden(true); });
+    await act(async () => { setHidden(false); });
+
+    await waitFor(() => expect(paste).toHaveBeenCalledTimes(2));
+    expect(marks()[0]).toEqual(expect.any(String));
+    expect(marks()[1]).toBe(marks()[0]);
+
+    // Trying again is a press of its own, even when the same words come back.
+    await act(async () => { fireEvent.click(screen.getByTestId('doc-ai-retry')); });
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await streams(calls[1]!, [`![a cat](${SOURCE})`], true);
+
+    await waitFor(() => expect(paste).toHaveBeenCalledTimes(3));
+    expect(marks()[2]).toEqual(expect.any(String));
+    expect(marks()[2]).not.toBe(marks()[0]);
   });
 
   it('asks nothing for an answer without media of ours', async () => {

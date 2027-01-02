@@ -39,7 +39,8 @@ export interface CreatedInvitation {
  * @param role - The granted membership role.
  * @param origin - Trusted frontend origin supplied by the route.
  * @returns The invitation and the delivery path observed under the target lock.
- * @throws {ConflictError} When duplicate, already a member, full or undelivered.
+ * @throws {ConflictError} When duplicate, already a member or undelivered.
+ * @throws {TierLimitReachedError} When the plan has no free seat.
  * @throws {NotFoundError} When the target or invitation is closed.
  * @throws {Error} When persistence fails.
  */

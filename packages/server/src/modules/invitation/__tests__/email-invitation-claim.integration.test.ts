@@ -256,7 +256,7 @@ for (const scope of ["project", "studio"] satisfies Scope[]) {
         await sql`INSERT INTO project_members (project_id, user_id, role) VALUES (${fixture.projectId}, ${member.id}, 'viewer')`;
       }
     }
-    await expect(createInvitation(scope, fixture)).rejects.toBeInstanceOf(ConflictError);
+    await expect(createInvitation(scope, fixture)).rejects.toMatchObject({ statusCode: 409, reason: "tier_limit_reached" });
     expect(await invitationRows(sql, scope, fixture)).toEqual([]);
     expect(vi.mocked(enqueueMail)).toHaveBeenCalledTimes(0);
   });

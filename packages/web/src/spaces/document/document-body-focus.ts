@@ -22,6 +22,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 import { keyedStore } from '@web/lib/keyed-store';
+import { interrupted } from '@web/lib/overlay-focus';
 import { placeOnBlock } from '@web/spaces/document/document-block-place';
 
 /** The attribute on the area around the editable element. */
@@ -419,6 +420,8 @@ export const documentBodyFocusExtension = createExtension(({ editor }) => {
            * @param event - The focusin.
            */
           const onFocusIn = (event: FocusEvent): void => {
+            // A dialog that came up by itself holds it until it gives it back: the body is as it was.
+            if (interrupted()) return;
             clearTimeout(later);
             leaving?.disconnect();
             leaving = undefined;
@@ -432,8 +435,8 @@ export const documentBodyFocusExtension = createExtension(({ editor }) => {
            * @param event - The focusout.
            */
           const onFocusOut = (event: FocusEvent): void => {
-            // The window itself went to the background: the body is as it was.
-            if (!page.hasFocus()) return;
+            // The window itself went to the background, or a dialog came up by itself: the body is as it was.
+            if (!page.hasFocus() || interrupted()) return;
             if (event.relatedTarget !== null) return;
             leaving?.disconnect();
             leaving = undefined;

@@ -15,28 +15,8 @@
 import type { UploadContext } from '@web/data/upload/ingest-upload';
 import { UploadFailedError, uploadMedia, type UploadFailureReason } from '@web/data/upload/media-upload';
 
-/**
- * What a failed picture upload tells the person: their account is full, the
- * format is not one we take, the page could not fingerprint the file (a reload
- * fixes it, a retry on this page does not), they are uploading too often (a
- * retry after a while goes through), the Project was archived before its cover
- * landed, or something else a retry may fix.
- */
-export type PictureFailure = Exclude<UploadFailureReason, 'transfer'>;
-
-/**
- * Reduce whatever a picture upload threw to what the person is told.
- * @param err - What the upload threw.
- * @returns The failure to show.
- */
-export function pictureFailureOf(err: unknown): PictureFailure {
-  if (!(err instanceof UploadFailedError)) return 'upload';
-  // A transfer that broke off is one more failure a retry may fix.
-  return err.reason === 'transfer' ? 'upload' : err.reason;
-}
-
-/** The sentences both pictures share, by failure. */
-const SHARED_MESSAGE: Readonly<Record<Exclude<PictureFailure, keyof PictureMessageKeys>, string>> = {
+/** The sentences both pictures share, by failure; a transfer that broke off is one more failure a retry may fix. */
+const SHARED_MESSAGE: Readonly<Record<Exclude<UploadFailureReason, 'storage' | 'transfer' | 'upload'>, string>> = {
   unsupportedType: 'studio.container.imageError.unsupported_type',
   hash: 'studio.container.imageError.hash_unavailable',
   rateLimited: 'studio.container.imageError.rate_limited',
@@ -44,37 +24,27 @@ const SHARED_MESSAGE: Readonly<Record<Exclude<PictureFailure, keyof PictureMessa
   projectArchived: 'server.project.archived',
 };
 
-/** The caller's own sentences: the two failures that name the picture. */
-export interface PictureMessageKeys {
-  /** The account is out of room. */
-  storage: string;
-  /** Anything else a retry may fix. */
-  upload: string;
-}
-
 /**
  * The sentence a failed cover or avatar upload shows in its crop dialog.
  *
  * A ticket our server refused with its own sentence (the Project was archived
  * while the crop dialog was open) shows that sentence as written. A full
- * account and any other failure read in the
- * caller's own sentences, since they name the picture; a refused format and an
- * unhashable file are the same sentence for both pictures.
+ * account is told by the plan prompt over the dialog, which then shows
+ * nothing itself.
  * @param err - What the upload threw.
  * @param t - The translator.
- * @param keys - The caller's message keys, written out so every key in use is
- *   spelled somewhere a reader of the catalogs can find it.
- * @returns The sentence to show.
+ * @param retryKey - The caller's message key for a failure a retry may fix, since it names the picture.
+ * @returns The sentence to show, or null when it is told elsewhere.
  */
 export function pictureErrorMessage(
   err: unknown,
   t: (key: string) => string,
-  keys: PictureMessageKeys,
-): string {
-  if (err instanceof UploadFailedError && err.serverMessage !== undefined) return err.serverMessage;
-  const failure = pictureFailureOf(err);
-  const messages: Record<PictureFailure, string> = { ...SHARED_MESSAGE, ...keys };
-  return t(messages[failure]);
+  retryKey: string,
+): string | null {
+  if (!(err instanceof UploadFailedError)) return t(retryKey);
+  if (err.serverMessage !== undefined) return err.serverMessage;
+  if (err.reason === 'storage') return null;
+  return t(err.reason === 'transfer' || err.reason === 'upload' ? retryKey : SHARED_MESSAGE[err.reason]);
 }
 
 /** The extension a picture's file is named with, by its type. */

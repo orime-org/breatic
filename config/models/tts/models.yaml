@@ -2853,13 +2853,6 @@ models:
         name: "Wyatt"
         sample_url: "https://storage.googleapis.com/eleven-public-prod/database/workspace/1da06ea679a54975ad96a2221fe6530d/voices/FrS6cKLB1wg4WYgPa9GW/401782f2-fb6e-46fb-b69b-e9c9530608ab.mp3"
     params:
-      similarity:
-        description: "Closeness to base voice (0-1)"
-        min: 0
-        max: 1
-        step: 0.05
-        default: 1
-        fill: "panel"
       stability:
         description: "Voice consistency (0-1)"
         min: 0

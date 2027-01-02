@@ -33,12 +33,10 @@ import { useCheckoutReturn } from '@web/features/credits/use-checkout-return';
 import { useCreditOverview } from '@web/features/credits/use-credit-overview';
 import { LocalAgentsDialog } from '@web/features/local-agents/LocalAgentsDialog';
 import { useChosenProgram } from '@web/features/local-agents/local-agents-query';
-import { MembershipPanel } from '@web/features/membership/MembershipPanel';
 import { MEMBERSHIP_PANEL_PARAM } from '@web/features/membership/membership-query';
 import { PromoterDialog } from '@web/features/referral/PromoterDialog';
 import { usePromoterEntry } from '@web/features/referral/use-promoter-entry';
 import { LogoutOthersDialog } from '@web/pages/studio/shell/LogoutOthersDialog';
-import { useMembershipCheckoutReturn } from '@web/features/membership/use-membership-checkout-return';
 import { useTranslation } from '@web/i18n/use-translation';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { studioTabPath } from '@web/pages/studio/container/studio-tabs';
@@ -46,6 +44,7 @@ import {
   refreshCurrentUser,
   useCurrentUserStore,
 } from '@web/stores/current-user';
+import { useMembershipPanel } from '@web/stores/membership-panel';
 import { StudioAvatar } from '@web/ui/StudioAvatar';
 import { usePaymentTiers } from '@web/features/credits/use-payment-tiers';
 
@@ -119,7 +118,6 @@ export function StudioAccountMenu(): React.JSX.Element {
   const signOut = useCurrentUserStore((s) => s.signOut);
   const personalStudio = user?.personalStudio ?? null;
   const [menuOpen, setMenuOpen] = React.useState(false);
-  const [membershipOpen, setMembershipOpen] = React.useState(false);
   const [logoutOthersOpen, setLogoutOthersOpen] = React.useState(false);
   // BYOK settings open over the page, the way the promoter program does (inner#1953).
   const [byokOpen, setByokOpen] = React.useState(false);
@@ -141,12 +139,6 @@ export function StudioAccountMenu(): React.JSX.Element {
   // the view says this deployment has BYOK off (#1618); the dialog opens on the same cached read.
   const byokOff = useByokView(menuOpen).data?.enabled === false;
 
-  // Reports what a membership checkout came to, on the way back from it. It
-  // lives beside the credits return for the same reason that one does: the
-  // studio layout mounts this menu, so it is on screen whichever page the
-  // purchase was started from.
-  useMembershipCheckoutReturn();
-
   // Opening the menu is the moment somebody looks at the tier and the avatar,
   // and both of them arrived with the session payload at boot. A purchase
   // settles server-side after Stripe has already sent the browser home, so
@@ -166,24 +158,20 @@ export function StudioAccountMenu(): React.JSX.Element {
   const [params, setParams] = useSearchParams();
   const returningFromPayment = params.get('session_id') !== null;
 
-  // `?panel=membership` opens the membership panel: where the prepaid expiry
-  // reminder and the automatic charge reminder lead, from the bell and the
-  // mail, and what a completed membership change loads the page with
-  // (inner#2158, inner#1058).
+  // `?panel=membership` is `TierLimitHost`'s, on every signed-in page.
   // `?panel=credits` opens the credits panel where packs are assigned: a
   // studio's credits page leads there when it has none left (inner#1680).
   // The parameter is taken off once read, so a refresh does not reopen it.
-  const panelFromAddress = params.get(MEMBERSHIP_PANEL_PARAM);
+  const creditsFromAddress = params.get(MEMBERSHIP_PANEL_PARAM) === 'credits';
   React.useEffect(() => {
-    if (panelFromAddress === 'membership') setMembershipOpen(true);
-    else if (panelFromAddress === 'credits') setCreditsOpen({ section: 'assign' });
-    else return;
+    if (!creditsFromAddress) return;
+    setCreditsOpen({ section: 'assign' });
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.delete(MEMBERSHIP_PANEL_PARAM);
       return next;
     }, { replace: true });
-  }, [panelFromAddress, setParams]);
+  }, [creditsFromAddress, setParams]);
   const packs = usePaymentTiers(returningFromPayment);
   const back = useCheckoutReturn({
     confirmTimeoutMs: packs.data?.confirmTimeoutMs ?? CONFIRM_WAIT_BACKSTOP_MS,
@@ -255,7 +243,7 @@ export function StudioAccountMenu(): React.JSX.Element {
    * up, not going somewhere, and what they were doing stays underneath.
    */
   const handleMembership = (): void => {
-    setMembershipOpen(true);
+    useMembershipPanel.setState({ open: true });
   };
 
   return (
@@ -430,7 +418,6 @@ export function StudioAccountMenu(): React.JSX.Element {
         onOpenChange={setLogoutOthersOpen}
         returnFocusTo={accountButtonRef}
       />
-      <MembershipPanel open={membershipOpen} onOpenChange={setMembershipOpen} />
       <ByokDialog open={byokOpen} onOpenChange={setByokOpen} />
       <LocalAgentsDialog open={localAgentsOpen} onOpenChange={setLocalAgentsOpen} />
       <PromoterDialog open={promoter.dialogOpen} onOpenChange={promoter.setDialogOpen} />

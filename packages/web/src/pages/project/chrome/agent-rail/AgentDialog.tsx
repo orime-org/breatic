@@ -260,7 +260,7 @@ export function AgentDialog({ projectId, projectName, editing, color, onClose }:
             </Button>
           </DialogFooter>
         </form>
-        <AvatarFilePicker ref={filePicker} onCropped={cropped} />
+        <AvatarFilePicker ref={filePicker} projectId={projectId} onCropped={cropped} />
         <LocalAgentsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       </DialogContent>
     </Dialog>

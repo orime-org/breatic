@@ -6,7 +6,7 @@ import type { z } from 'zod';
 import type {
   WebAnimationExecutionRequestSchema, WebAnimationListGroup, WebAnimationListPage, WebAnimationListScope, WebAnimationRowView,
 } from '@breatic/shared/space-content';
-import { apiGet, apiPost, runOnceRequest } from '@web/data/api/request';
+import { apiGet, apiPost, generationRequest, runOnceRequest } from '@web/data/api/request';
 
 /** What a Motion Space submits: one kinded request, keyed by the Project. */
 export type WebAnimationAcceptBody = z.input<typeof WebAnimationExecutionRequestSchema> & { projectId: string };
@@ -100,7 +100,7 @@ export const timelineApi = {
    * @throws {ApiException} When it is refused or the request fails.
    */
   acceptExecution(body: WebAnimationAcceptBody, key: string): Promise<WebAnimationRowView> {
-    return apiPost('/timeline/executions', body, runOnceRequest(key));
+    return apiPost('/timeline/executions', body, generationRequest(key));
   },
   /**
    * Ask an execution to stop.
