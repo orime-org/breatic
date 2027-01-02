@@ -188,6 +188,9 @@ function initDeployment(over: Record<string, string> = {}): void {
   initCore({
     ...process.env,
     CHARGING_ENABLED: "true",
+    // A selling deployment takes the billing service's calls on the internal listener.
+    INTERNAL_API_ENABLED: "true",
+    INTERNAL_API_SECRET: "internal-secret-current-0123456789abcdef",
     COMMERCE_API_URL: "http://127.0.0.1:9",
     COMMERCE_API_SECRET: "commerce-secret-current-0123456789abcdef",
     EMAIL_BACKEND: "smtp",
@@ -411,7 +414,7 @@ describe("the alert mail (acceptance 7, 8)", () => {
     initDeployment({ EMAIL_BACKEND: "disabled" });
     await runEnterpriseRenewalStopSweep();
     // The late receipt confirmed it (the row the receipt endpoint leaves).
-    await sql`update enterprise_renewal_stops set status='confirmed', receipt_at=now(),
+    await sql`update enterprise_renewal_stops set status='confirmed', reason=null, receipt_at=now(),
       receipt=${sql.json({ version: 1, outcome: "no_action", decidedAt: "2027-01-01T13:21:00.000Z", subscriptions: [] })}
       where conversion_key=${conversionKey}`;
     initDeployment();

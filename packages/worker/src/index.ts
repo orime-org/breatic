@@ -198,6 +198,7 @@ import { runTimelineExecution } from "@worker/handlers/timeline/web-animation-ex
 import { sweepTimelineExecutions } from "@worker/handlers/timeline/timeline-sweep.js";
 import { DEADLINE_SWEEP_QUEUE, sweepDeadlines } from "@worker/handlers/deadline-sweep.js";
 import { MEMBERSHIP_EXPIRY_REMINDER_QUEUE, runMembershipExpiryReminders } from "@worker/handlers/membership-expiry-reminder.js";
+import { ENTERPRISE_RENEWAL_STOP_SWEEP_QUEUE, runEnterpriseRenewalStopSweep } from "@worker/handlers/enterprise-renewal-stop-sweep.js";
 import { reportTimelineJobFailed } from "@worker/handlers/timeline/timeline-failed-job.js";
 import { sweepCreditCharges } from "@worker/handlers/credit-charge-sweep.js";
 import { sweepMediaReads } from "@worker/handlers/media-read-sweep.js";
@@ -298,6 +299,7 @@ export async function startWorker(): Promise<void> {
   // deployment that sells nothing has no billing service to mirror into and
   // never reads config/commerce.yaml.
   let lotMirror: Worker<Record<string, never>> | null = null;
+  let renewalStopSweep: Worker<Record<string, never>> | null = null;
   if (env.SELLING) {
     const lotMirrorQueue = createQueue(COMMERCE_LOT_MIRROR_QUEUE);
     lotMirror = createWorker<Record<string, never>>(COMMERCE_LOT_MIRROR_QUEUE, () => reconcileLotMirror());
@@ -311,6 +313,21 @@ export async function startWorker(): Promise<void> {
       { name: lotMirrorJob, data: {}, opts: defaultJobOpts() },
     ).catch((err: unknown) => {
       logger.error({ err }, "commerce_lot_mirror_schedule_failed");
+    });
+
+    // Enterprise conversions whose self-service renewal stop got no receipt, or could not be confirmed (inner#2537).
+    const renewalStopSweepQueue = createQueue(ENTERPRISE_RENEWAL_STOP_SWEEP_QUEUE);
+    renewalStopSweep = createWorker<Record<string, never>>(ENTERPRISE_RENEWAL_STOP_SWEEP_QUEUE, () => runEnterpriseRenewalStopSweep());
+    renewalStopSweep.on("failed", (job, err) => {
+      logger.error({ err, jobId: job?.id }, "enterprise_renewal_stop_sweep_failed");
+    });
+    const renewalStopSweepJob = "enterprise-renewal-stop-sweep";
+    void renewalStopSweepQueue.upsertJobScheduler(
+      renewalStopSweepJob,
+      { every: getCommerceConfig().renewal_stop_sweep_seconds * 1000 },
+      { name: renewalStopSweepJob, data: {}, opts: defaultJobOpts() },
+    ).catch((err: unknown) => {
+      logger.error({ err }, "enterprise_renewal_stop_sweep_schedule_failed");
     });
   }
 
@@ -704,6 +721,7 @@ export async function startWorker(): Promise<void> {
       () => creditChargeSweep.close(),
       () => mediaReadSweep.close(),
       () => lotMirror?.close() ?? Promise.resolve(),
+      () => renewalStopSweep?.close() ?? Promise.resolve(),
       () => slotWaitSweep.close(),
       () => runStepSweep.close(),
       () => plannedRunSweep.close(),
