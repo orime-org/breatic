@@ -27,6 +27,8 @@ export const google: Vendor = {
     at: atLevel,
   },
   cache: cachesOnItsOwn,
+  // Gemini 4 writes 65,536 tokens a request (Google's long-decode page) and ends a longer reply with this.
+  requestLimitReason: "CONTINUATION",
   // Measured 2026-10-27; the free tier never answered with a balance refusal.
   refusal: (status, body) => (status === 404 && errorOf(body).status === "NOT_FOUND" ? "model_not_found" : undefined),
 };

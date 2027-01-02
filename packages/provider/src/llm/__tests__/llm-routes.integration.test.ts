@@ -7,7 +7,7 @@
  * request body is the only way to tell "asked for" from "meant to ask for".
  */
 
-import { generateText, tool, type ModelMessage } from "ai";
+import { generateText, streamText, tool, type ModelMessage } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { NoUpstreamAvailable } from "../../errors.js";
@@ -277,6 +277,29 @@ describe("a conversation straight to Google on Gemini 4 Neon (inner#2540)", () =
     const unsigned = (messages: ModelMessage[]): ModelMessage[] => messages.map((m) => (typeof m.content === "string" ? m
       : { ...m, content: (m.content as { providerOptions?: unknown }[]).map(({ providerOptions: _gone, ...part }) => part) } as ModelMessage));
     expect(await replay(unsigned)).toEqual([expect.objectContaining({ thoughtSignature: "skip_thought_signature_validator" })]);
+  });
+});
+
+describe("a reply Google cut at its own limit for one request (inner#2540)", () => {
+  // Google ends such a reply with CONTINUATION rather than MAX_TOKENS when more was asked for than one request writes
+  // (its long-decode page); the AI SDK does not know the word.
+  const cut = (finishReason: string): Record<string, unknown> => ({
+    candidates: [{ content: { role: "model", parts: [{ text: "half an answ" }] }, finishReason, index: 0 }],
+    usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 65_536, totalTokenCount: 65_541 },
+  });
+  const prepare = (): ReturnType<ReturnType<typeof llmProvider>["llm"]["prepare"]> =>
+    llmProvider(fakes, { GOOGLE_API_KEY: "k" }).llm.prepare("google/gemini-4-neon", { thinking: true, cache: "1h" });
+
+  it.each([["CONTINUATION", "length"], ["MAX_TOKENS", "length"], ["STOP", "stop"], ["OTHER", "other"]])("ends a reply Google finished with %s as %s, streamed or not", async (reason, finish) => {
+    fakes.google.answer((request) => (request.path.includes("streamGenerateContent")
+      ? { status: 200, raw: `data: ${JSON.stringify(cut(reason))}\n\n`, contentType: "text/event-stream" }
+      : { status: 200, body: cut(reason) }));
+    const whole = prepare();
+    expect((await generateText({ model: whole.model, prompt: "hi", maxOutputTokens: 128_000, ...whole.options })).finishReason).toBe(finish);
+    const streamed = prepare();
+    const stream = streamText({ model: streamed.model, prompt: "hi", maxOutputTokens: 128_000, ...streamed.options });
+    expect(await stream.text).toBe("half an answ");
+    expect(await stream.finishReason).toBe(finish);
   });
 });
 

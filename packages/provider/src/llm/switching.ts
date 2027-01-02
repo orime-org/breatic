@@ -21,6 +21,7 @@ import { tryInOrder } from "@provider/routing/try-in-order.js";
 
 type CallOptions = Parameters<ModelV4["doStream"]>[0];
 type GenerateResult = Awaited<ReturnType<ModelV4["doGenerate"]>>;
+type FinishReason = GenerateResult["finishReason"];
 type StreamResult = Awaited<ReturnType<ModelV4["doStream"]>>;
 type StreamPart = StreamResult["stream"] extends ReadableStream<infer P> ? P : never;
 
@@ -298,6 +299,18 @@ export class SwitchingModel implements ModelV4 {
   }
 
   /**
+   * Why a call ended, a cut at the upstream's own limit for one request told as any other length cut, so the caller
+   * carries the reply on or tells the user it is unfinished.
+   * @param upstream - Who served it.
+   * @param reason - The reason its SDK read.
+   * @returns The reason to hand on.
+   */
+  private endedBy(upstream: string, reason: FinishReason): FinishReason {
+    const limit = this.setup.vendorFor(upstream).requestLimitReason;
+    return limit !== undefined && reason.raw === limit ? { ...reason, unified: "length" } : reason;
+  }
+
+  /**
    * Hand a generation an upstream billed to the call's pending lookups.
    * @param upstream - The upstream that answered.
    * @param generationId - The id the answer named, if any.
@@ -383,7 +396,7 @@ export class SwitchingModel implements ModelV4 {
     const responseId = answer.response?.id;
     const id = this.setup.vendorFor(servedBy.upstream).costs?.isGeneration(responseId) === true ? responseId : undefined;
     const breatic = this.finished(servedBy.upstream, id, answer.providerMetadata, sentAt);
-    return { ...answer, providerMetadata: { ...answer.providerMetadata, breatic: breatic as Record<string, never> } };
+    return { ...answer, finishReason: this.endedBy(servedBy.upstream, answer.finishReason), providerMetadata: { ...answer.providerMetadata, breatic: breatic as Record<string, never> } };
   }
 
   /**
@@ -459,7 +472,7 @@ export class SwitchingModel implements ModelV4 {
       if (generationId !== undefined) pending.delete(generationId);
       if (opened.missing !== undefined) pending.delete(opened.missing);
       const breatic = this.finished(upstream, generationId, part.providerMetadata, sentAt);
-      return { ...part, providerMetadata: { ...part.providerMetadata, breatic: breatic as Record<string, never> } };
+      return { ...part, finishReason: this.endedBy(upstream, part.finishReason), providerMetadata: { ...part.providerMetadata, breatic: breatic as Record<string, never> } };
     };
     const stream = new ReadableStream<StreamPart>(
       {
