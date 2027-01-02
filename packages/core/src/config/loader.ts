@@ -188,7 +188,7 @@ const agentConfigSchema = z.object({
   max_output_tokens: z.number().int().positive().default(128000),
   /**
    * How many times one turn goes on by itself after a call was cut at
-   * `max_output_tokens`. Past it the user is told the reply is unfinished.
+   * `max_output_tokens` or at the upstream's own limit for one request. Past it the user is told the reply is unfinished.
    */
   length_continuations_per_turn: z.number().int().min(0).default(3),
   /**

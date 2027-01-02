@@ -155,7 +155,8 @@ consolidation_max_operations: 50
 max_output_tokens: 128000
 
 # How many times one turn goes on by itself after a call was cut at the line
-# above. Past it the user is told the reply is unfinished.
+# above, or at the upstream's own limit for one request (Gemini 4 straight to
+# Google: 65,536). Past it the user is told the reply is unfinished.
 length_continuations_per_turn: 3
 
 # How long the words of one turn's question may be, in characters.
