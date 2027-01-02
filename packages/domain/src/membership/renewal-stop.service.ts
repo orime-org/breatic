@@ -143,7 +143,9 @@ function alertMail(row: RenewalStopRow): { subject: string; text: string; html: 
       convertedAtBeijing: beijingTime(row.convertedAt),
       deadline: row.deadlineAt.toISOString(),
     }).split("\n");
-    const link = base === "" ? [] : [t("server.mail.renewal_stop_alert.link", { recordUrl: `${base}/enterprise-memberships/operations/${row.conversionKey}` })];
+    // The back office opens an operation at its enterprise accounts page by the bare UUID of its `bo-<uuid>` key.
+    const request = row.conversionKey.slice("bo-".length);
+    const link = base === "" ? [] : [t("server.mail.renewal_stop_alert.link", { recordUrl: `${base}/accounts/enterprise?request=${request}` })];
     const lines = [...facts, ...link];
     return {
       subject: t("server.mail.renewal_stop_alert.subject", { conversionKey: row.conversionKey }),

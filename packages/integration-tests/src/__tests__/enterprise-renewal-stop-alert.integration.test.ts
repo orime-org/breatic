@@ -15,7 +15,7 @@
  * is tried again on the next pass; an empty `ALERT_EMAIL_TO` records
  * `recipient_missing`. A round opens one alert and sends at most one mail,
  * and a task confirmed before its mail went out is not mailed. The mail names
- * the conversion key and links `${BACK_OFFICE_URL}/enterprise-memberships/operations/<key>`
+ * the conversion key and links `${BACK_OFFICE_URL}/accounts/enterprise?request=<uuid>`, the key without its `bo-`
  * (no link when the address is empty), and never carries the customer's email.
  *
  * Real PostgreSQL and Redis; the server's save and the worker's handler read
@@ -324,7 +324,8 @@ describe("the deadline sweep (acceptance 6)", () => {
     const mails = mailsFor(conversionKey);
     expect(mails).toHaveLength(1);
     expect(mails[0]!.recipients).toEqual([ALERTS_TO]);
-    expect(mails[0]!.text).toContain(`${BACK_OFFICE}/enterprise-memberships/operations/${conversionKey}`);
+    expect(mails[0]!.text).toContain(`${BACK_OFFICE}/accounts/enterprise?request=${conversionKey.slice("bo-".length)}`);
+    expect(mails[0]!.text).not.toContain(`request=${conversionKey}`);
     expect(mails[0]!.text).not.toContain(email);
     expect(mails[0]!.text).not.toContain("ENT-2537-ALERT");
     expect(smtp.asked).not.toContain(email);
@@ -479,7 +480,7 @@ describe("the alert mail (acceptance 7, 8)", () => {
     await runEnterpriseRenewalStopSweep();
     const mails = mailsFor(conversionKey);
     expect(mails).toHaveLength(1);
-    expect(mails[0]!.text).not.toContain("/enterprise-memberships/operations/");
+    expect(mails[0]!.text).not.toContain("/accounts/enterprise?request=");
   });
 
   it("holds: across passes with mail sent, skipped or refused, a round mails once, only after a sent pass, to the alert address only", async () => {
