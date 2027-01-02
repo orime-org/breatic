@@ -5,7 +5,6 @@
   "runs": [
     {
       "params": {
-        "aspect_ratio": "auto",
         "duration": 5,
         "resolution": "720p",
         "dynamic_range": "sdr",
@@ -18,7 +17,6 @@
         "model": "kling-v4.0-image-to-video",
         "input": {
           "prompt": "a red fox running through fresh snow at dawn",
-          "aspect_ratio": "auto",
           "duration": 5,
           "resolution": "720p",
           "dynamic_range": "sdr",

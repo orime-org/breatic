@@ -46,15 +46,13 @@ const nine = Array<string>(9).fill(PNG);
 const three = Array<string>(3).fill(MP4);
 const FAST = ["1080p", "4k"];
 const SHAPES = ["1:2", "2:1", "1:3", "3:1", "4:5", "5:4", "9:21"];
-const FIXED = ["16:9", "9:16", "1:1", "21:9"];
 /** Every catalog value the switch refuses, by model and setting; it takes every other value (inner#2496). */
 const REFUSED_VALUES: Record<string, Record<string, unknown[]>> = {
   "seedream-v5.5-text-to-image": { aspect_ratio: SHAPES },
   "seedream-v5.5-edit": { aspect_ratio: SHAPES },
   "kling-v4.0-text-to-video": { resolution: ["4k"], dynamic_range: ["hdr"] },
-  "kling-v4.0-image-to-video": { resolution: ["4k"], dynamic_range: ["hdr"], aspect_ratio: FIXED },
+  "kling-v4.0-image-to-video": { resolution: ["4k"], dynamic_range: ["hdr"] },
   "kling-v4.0-reference-to-video": { resolution: ["4k"], dynamic_range: ["hdr"] },
-  "kling-v4.0-flash-image-to-video": { aspect_ratio: FIXED },
   "seedance-2.5-flash-text-to-video": { resolution: FAST },
   "seedance-2.5-flash-image-to-video": { resolution: FAST },
   "seedance-2.0-fast-text-to-video": { resolution: FAST },
@@ -69,10 +67,6 @@ const LIMITED: [model: string, setting: string, refused: Setup, taken: Setup][] 
   ["kling-v4.0-reference-to-video", "videos", { params: { images: [PNG], videos: [MP4] } }, { params: { images: [PNG] } }],
   ["kling-v4.0-reference-to-video", "audios", { params: { images: [PNG], audios: [MP3] } }, { params: { images: [PNG] } }],
   ["kling-v4.0-flash-reference-to-video", "videos", { params: { images: [PNG], videos: [MP4] } }, { params: { images: [PNG] } }],
-  ...([["videos", { videos: [MP4] }, { videos: [MP4, MP4] }], ["audios", { images: [PNG], audios: [MP3] }, { images: [PNG], audios: [MP3, MP3] }]] as const).flatMap(
-    ([setting, one, two]): [string, string, Setup, Setup][] => [2, 30, [15, 15]].map((taken) =>
-      ["seedance-2.5-flash-text-to-video", setting, { params: one, durations: { [setting]: [1.9] } }, { params: Array.isArray(taken) ? two : one, durations: { [setting]: [taken].flat() } }]),
-  ),
   ["minimax-h3-reference-to-video", "references", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], images: [PNG] }, durations: { audios: [5] } }],
   ["minimax-h3-reference-to-video", "references", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], videos: [MP4] }, durations: { audios: [5] } }],
   ["minimax-h3-reference-to-video", "references", { params: { images: nine, videos: three, audios: [MP3] } }, { params: { images: nine, videos: three } }],

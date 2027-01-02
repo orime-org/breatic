@@ -180,18 +180,22 @@ describe("a run as the application resolves it", () => {
 
   it("fills the defaults and leaves out a blank param and one whose condition does not hold", () => {
     const params = resolvedParams(tripo, { face_limit: "" });
-    expect(params).toMatchObject({ texture: true, pbr: true, texture_quality: "standard", texture_version: "v3.0", export_uv: true });
+    expect(params).toMatchObject({ texture: true, pbr: true, texture_quality: "standard", delight: false, export_uv: true });
     expect(params).not.toHaveProperty("face_limit");
-    expect(params).not.toHaveProperty("delight");
   });
 
   it("applies forced values until nothing changes, then drops what they switch off", () => {
     const parts = resolvedParams(tripo, { generate_parts: true, auto_size: true });
     expect(parts).toMatchObject({ generate_parts: true, texture: false, pbr: false });
-    for (const name of ["texture_quality", "texture_version", "delight", "auto_size"]) expect(parts).not.toHaveProperty(name);
+    for (const name of ["texture_quality", "delight", "auto_size"]) expect(parts).not.toHaveProperty(name);
     expect(resolvedParams(tripo, { texture: false })).toMatchObject({ texture: true, pbr: true });
-    expect(resolvedParams(tripo, { texture_quality: "fast" })).toMatchObject({ texture_version: "v3.5", delight: true });
   });
+});
+
+it.each(["tripo-h3.1-t23d", "tripo-h3.1-i23d", "tripo-h3.1-multiview"])("%s asks for texture v3.5 and states whether to remove lighting, which Tripo otherwise does on it", (name) => {
+  const sent = (params: Record<string, unknown>): Record<string, unknown> => buildBody(bindingOf(name, "wavespeed")!, { prompt: "", params: resolvedParams(catalogModels.get(name)!, params) });
+  expect(sent({})).toMatchObject({ texture_version: "v3.5-20260815", delight: false });
+  expect(sent({ delight: true, texture_quality: "fast" })).toMatchObject({ texture_version: "v3.5-20260815", delight: true, texture_quality: "fast" });
 });
 
 describe("the reseller upstreams", () => {
@@ -514,25 +518,18 @@ describe("the limits a reseller states beyond its schema", () => {
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A], smart_low_poly: true, face_limit: 499 } }, { params: { images: [URL_A, URL_A], smart_low_poly: true, face_limit: 500 } }, "500 – 20,000"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A], smart_low_poly: true, face_limit: 20001 } }, { params: { images: [URL_A, URL_A], smart_low_poly: true, face_limit: 20000 } }, "500 – 20,000"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A], face_limit: 1500001 } }, { params: { images: [URL_A, URL_A], face_limit: 1500000 } }, "1,500,000"],
-    ["tripo-h3.1-t23d", unforced({ prompt: "a fox", params: { texture_quality: "fast", texture_version: "v3.0" } }), { prompt: "a fox", params: { texture_quality: "fast", texture_version: "v3.5" } }, "only available on texture"],
-    // Tripo derives texture v3.0 when texture_version is left out, and its pbr defaults to true when left out.
-    ["tripo-h3.1-t23d", unforced({ prompt: "a fox", params: { texture_quality: "fast", texture_version: null } }), { prompt: "a fox", params: { texture_quality: "fast", texture_version: "v3.5" } }, "only available on texture"],
     ["tripo-h3.1-t23d", unforced({ prompt: "a fox", params: { generate_parts: true, texture: false, pbr: null } }), { prompt: "a fox", params: { generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-t23d", unforced({ prompt: "a fox", params: { generate_parts: true } }), { prompt: "a fox", params: { generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-t23d", unforced({ prompt: "a fox", params: { generate_parts: true, texture: false } }), { prompt: "a fox", params: { generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-t23d", unforced({ prompt: "a fox", params: { generate_parts: true, texture: null, pbr: false } }), { prompt: "a fox", params: { generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-t23d", { prompt: "a fox", params: { geometry_quality: "detailed", face_limit: 2000001 } }, { prompt: "a fox", params: { geometry_quality: "detailed", face_limit: 2000000 } }, "Ultra mode ceiling"],
-    ["tripo-h3.1-i23d", unforced({ params: { image: URL_A, texture_quality: "fast", texture_version: "v3.0" } }), { params: { image: URL_A, texture_quality: "fast", texture_version: "v3.5" } }, "only available on texture"],
     ["tripo-h3.1-i23d", unforced({ params: { image: URL_A, generate_parts: true } }), { params: { image: URL_A, generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-i23d", unforced({ params: { image: URL_A, generate_parts: true, texture: false } }), { params: { image: URL_A, generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
-    ["tripo-h3.1-i23d", unforced({ params: { image: URL_A, texture_quality: "fast", texture_version: null } }), { params: { image: URL_A, texture_quality: "fast", texture_version: "v3.5" } }, "only available on texture"],
     ["tripo-h3.1-i23d", unforced({ params: { image: URL_A, generate_parts: true, texture: false, pbr: null } }), { params: { image: URL_A, generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-i23d", unforced({ params: { image: URL_A, generate_parts: true, texture: null, pbr: false } }), { params: { image: URL_A, generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-i23d", { params: { image: URL_A, geometry_quality: "detailed", face_limit: 2000001 } }, { params: { image: URL_A, geometry_quality: "detailed", face_limit: 2000000 } }, "Ultra mode ceiling"],
-    ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], texture_quality: "fast", texture_version: "v3.0" } }), { params: { images: [URL_A, URL_A], texture_quality: "fast", texture_version: "v3.5" } }, "only available on texture"],
     ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], generate_parts: true } }), { params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], generate_parts: true, texture: false } }), { params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
-    ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], texture_quality: "fast", texture_version: null } }), { params: { images: [URL_A, URL_A], texture_quality: "fast", texture_version: "v3.5" } }, "only available on texture"],
     ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: null } }), { params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-multiview", unforced({ params: { images: [URL_A, URL_A], generate_parts: true, texture: null, pbr: false } }), { params: { images: [URL_A, URL_A], generate_parts: true, texture: false, pbr: false } }, "error code `1004`"],
     ["tripo-h3.1-multiview", { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000001 } }, { params: { images: [URL_A, URL_A], geometry_quality: "detailed", face_limit: 2000000 } }, "Ultra mode ceiling"],
@@ -662,8 +659,10 @@ describe("the limits a reseller states beyond its schema", () => {
     ["seedance-2.6-flash-text-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [16, 14] } }, "must not exceed 30 seconds"],
     ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14] } }, "must not exceed 30 seconds"],
     ["seedance-2.6-flash-text-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [16, 14] } }, "must not exceed 30 seconds"],
-    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.7] } }, { prompt: "a fox", params: { duration: 5, videos: [URL_A] }, durations: { videos: [1.8] } }, "1.8 to 30.2 seconds"],
-    ["seedance-2.5-flash-text-to-video", { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.7] } }, { prompt: "a fox", params: { duration: 5, audios: [URL_A] }, durations: { audios: [1.8] } }, "1.8 to 30.2 seconds"],
+    ...["seedance-2.5-flash-text-to-video", "seedance-2.6-flash-text-to-video", "seedance-2.0-fast-text-to-video"].flatMap((model) => (["videos", "audios"] as const).map((clips): (typeof VENDOR)[number] =>
+      [model, { prompt: "a fox", params: { duration: 5, [clips]: [URL_A] }, durations: { [clips]: [1.9] } }, { prompt: "a fox", params: { duration: 5, [clips]: [URL_A] }, durations: { [clips]: [2] } }, "must be 2–"])),
+    ["seed-audio-1.5-stem-separation", { params: { audio: URL_A }, durations: { audio: [1.9] } }, { params: { audio: URL_A }, durations: { audio: [2] } }, "[2, 360] seconds"],
+    ["seed-audio-1.5-stem-separation", { params: { audio: URL_A }, durations: { audio: [360.1] } }, { params: { audio: URL_A }, durations: { audio: [360] } }, "[2, 360] seconds"],
     // Seed Audio 1.5 (inner#2082): OpenRouter's model page on what may go together, WaveSpeed's on the lengths.
     ["seed-audio-1.5", { prompt: "rain", params: { images: [URL_A], audios: [URL_A] } }, { prompt: "rain", params: { audios: [URL_A] } }, "excluded"],
     ["seed-audio-1.5", { prompt: "rain", params: { voice_id: "Tim", audios: [URL_A] } }, { prompt: "rain", params: { voice_id: "auto", audios: [URL_A] } }, "excluded"],

@@ -1332,7 +1332,6 @@
         "texture": "เท็กซ์เจอร์",
         "pbr": "PBR",
         "texture_quality": "คุณภาพเท็กซ์เจอร์",
-        "texture_version": "เวอร์ชันเท็กซ์เจอร์",
         "delight": "ลบแสง",
         "geometry_quality": "คุณภาพเรขาคณิต",
         "smart_low_poly": "โลว์โพลีอัจฉริยะ",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "โลว์โพลีอัจฉริยะไม่แยกชิ้นส่วน",
         "parts_geometry_only": "แยกชิ้นส่วนสร้างเฉพาะรูปทรงเรขาคณิต",
-        "pbr_needs_texture": "PBR ต้องมีเท็กซ์เจอร์",
-        "fast_uses_v35": "เท็กซ์เจอร์แบบเร็วใช้ได้กับ v3.5 เท่านั้น"
+        "pbr_needs_texture": "PBR ต้องมีเท็กซ์เจอร์"
       },
       "generateDialog": {
         "descriptionBlank": "โมเดลจะอยู่ในรายการงาน เมื่อเสร็จแล้วจึงจัดวางในฉากได้",

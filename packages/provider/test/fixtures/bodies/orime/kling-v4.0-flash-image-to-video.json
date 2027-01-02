@@ -5,7 +5,6 @@
   "runs": [
     {
       "params": {
-        "aspect_ratio": "auto",
         "duration": 5,
         "image": "https://example.com/image.png",
         "relaxed_moderation": false
@@ -15,7 +14,6 @@
         "model": "kling-v4.0-flash-image-to-video",
         "input": {
           "prompt": "a red fox running through fresh snow at dawn",
-          "aspect_ratio": "auto",
           "duration": 5,
           "image": "https://example.com/image.png",
           "relaxed_moderation": false

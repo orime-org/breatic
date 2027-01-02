@@ -1332,7 +1332,6 @@
         "texture": "Doku",
         "pbr": "PBR",
         "texture_quality": "Doku kalitesi",
-        "texture_version": "Doku sürümü",
         "delight": "Aydınlatmayı kaldır",
         "geometry_quality": "Geometri kalitesi",
         "smart_low_poly": "Akıllı low poly",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "\"Akıllı low poly\" parçalara ayırmaz.",
         "parts_geometry_only": "\"Parçalara ayır\" yalnızca geometri üretir.",
-        "pbr_needs_texture": "PBR için doku gerekir.",
-        "fast_uses_v35": "Hızlı doku yalnızca v3.5 kullanır."
+        "pbr_needs_texture": "PBR için doku gerekir."
       },
       "generateDialog": {
         "descriptionBlank": "Model görev listesine gider; tamamlanınca sahneye yerleştirilebilir.",

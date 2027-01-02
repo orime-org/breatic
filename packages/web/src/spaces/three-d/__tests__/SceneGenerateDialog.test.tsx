@@ -330,18 +330,15 @@ describe('SceneGenerateDialog (inner#1691 design 7.1)', () => {
     expect(shown(toast.warning).at(-1)).toBe(t('spaces.threeD.force.low_poly_skips_parts'));
   });
 
-  it('holds the texture version at v3.5 under Fast, its menu saying why when pressed', async () => {
+  it('offers Remove lighting, off, whenever texture is on, and Fast without changing another setting', async () => {
     const user = userEvent.setup();
     renderDialog();
     await ready();
+    expect(screen.getByTestId('generate-param-delight-toggle')).toHaveAttribute('aria-checked', 'false');
     await pick(user, 'texture_quality', 'fast');
-    expect(screen.getByTestId('generate-param-texture_version-menu')).toHaveTextContent(valueLabel('texture_version', 'v3.5'));
-    const version = screen.getByTestId('generate-param-texture_version-menu');
-    expect(version).toHaveAttribute('aria-disabled', 'true');
-    await user.click(version);
-    expect(screen.queryByTestId('generate-param-texture_version-option-v3.0')).toBeNull();
-    expect(version).toHaveTextContent(valueLabel('texture_version', 'v3.5'));
-    expect(shown(toast.warning)).toEqual([t('spaces.threeD.force.fast_uses_v35')]);
+    expect(screen.getByTestId('generate-param-texture_quality-menu')).toHaveTextContent(valueLabel('texture_quality', 'fast'));
+    expect(screen.getByTestId('generate-param-delight-toggle')).toHaveAttribute('aria-checked', 'false');
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it('marks a value outside its rule and keeps Generate unavailable until it is fixed', async () => {
@@ -398,6 +395,18 @@ describe('SceneGenerateDialog (inner#1691 design 7.1)', () => {
     expect(slotImage(0)).toBe('https://cdn.test/a1.png');
     expect(screen.getByTestId('generate-param-texture_alignment-menu')).toHaveTextContent(valueLabel('texture_alignment', 'geometry'));
     expect(screen.getByTestId('generate-param-texture_quality-menu')).toHaveTextContent(valueLabel('texture_quality', 'standard'));
+  });
+
+  it('retries a row that holds a setting the model no longer has without sending it (inner#2360)', async () => {
+    const user = userEvent.setup();
+    api.post.mockResolvedValue({ task_id: 'task-1', row_id: 'row-1', status: 'pending' });
+    renderDialog(fillOf({ prompt: 'A lamp', params: { texture_version: 'v3.0', texture_quality: 'detailed' } }));
+    await ready();
+    await user.click(screen.getByTestId('scene-generate-run'));
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    const { params } = api.post.mock.calls[0]![1] as { params: Record<string, unknown> };
+    expect(params).toMatchObject({ texture_quality: 'detailed', delight: false });
+    expect(params).not.toHaveProperty('texture_version');
   });
 
   it('closes while the submit waits, and the answer still hands its row on', async () => {

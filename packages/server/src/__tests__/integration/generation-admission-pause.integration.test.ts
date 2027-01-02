@@ -92,7 +92,7 @@ function gate(): { promise: Promise<void>; resolve: () => void } {
 
 /** The settings a text-to-3D submission states. */
 const TEXT_SETTINGS = {
-  texture: true, pbr: false, texture_quality: "detailed", texture_version: "v3.0", delight: true, geometry_quality: "standard",
+  texture: true, pbr: false, texture_quality: "detailed", delight: true, geometry_quality: "standard",
   smart_low_poly: false, generate_parts: false, face_limit: 10_000, auto_size: false, export_uv: true, model_seed: 7,
 };
 

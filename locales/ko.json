@@ -1308,7 +1308,6 @@
         "texture": "텍스처",
         "pbr": "PBR",
         "texture_quality": "텍스처 품질",
-        "texture_version": "텍스처 버전",
         "delight": "조명 제거",
         "geometry_quality": "지오메트리 품질",
         "smart_low_poly": "스마트 로우폴리",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "스마트 로우폴리에서는 파트 분리가 되지 않습니다.",
         "parts_geometry_only": "파트 분리는 지오메트리만 생성합니다.",
-        "pbr_needs_texture": "PBR에는 텍스처가 필요합니다.",
-        "fast_uses_v35": "‘빠름’ 텍스처는 v3.5만 지원합니다."
+        "pbr_needs_texture": "PBR에는 텍스처가 필요합니다."
       },
       "generateDialog": {
         "descriptionBlank": "생성된 모델은 작업 목록에 들어가며 완료되면 장면에 배치할 수 있습니다.",

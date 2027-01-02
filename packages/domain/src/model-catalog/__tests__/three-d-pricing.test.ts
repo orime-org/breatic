@@ -38,8 +38,7 @@ function textured(quality: "standard" | "fast" | "detailed" | "extreme"): Record
     texture: true,
     pbr: true,
     texture_quality: quality,
-    texture_version: quality === "fast" ? "v3.5" : "v3.0",
-    ...(quality === "fast" ? { delight: true } : {}),
+    delight: false,
   };
 }
 

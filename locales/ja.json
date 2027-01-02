@@ -1308,7 +1308,6 @@
         "texture": "テクスチャ",
         "pbr": "PBR",
         "texture_quality": "テクスチャ品質",
-        "texture_version": "テクスチャバージョン",
         "delight": "光の削除",
         "geometry_quality": "ジオメトリ品質",
         "smart_low_poly": "スマートローポリ",
@@ -5268,8 +5267,7 @@
       "force": {
         "low_poly_skips_parts": "スマートローポリではパーツ分割できません。",
         "parts_geometry_only": "パーツ分割はジオメトリのみ生成します。",
-        "pbr_needs_texture": "PBR にはテクスチャが必要です。",
-        "fast_uses_v35": "高速テクスチャは v3.5 のみです。"
+        "pbr_needs_texture": "PBR にはテクスチャが必要です。"
       },
       "generateDialog": {
         "descriptionBlank": "生成したモデルはタスク一覧に入り、完了後にシーンに配置できます。",
