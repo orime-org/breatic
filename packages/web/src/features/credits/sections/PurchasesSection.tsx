@@ -246,8 +246,9 @@ const PurchaseLine = React.memo(function PurchaseLine({
         // something left to do.
         //
         // A purchase on its way out of the account, or invalidated, says where
-        // it stands instead. Those four carry no designation, so "Unassigned" there sends the user to the assign screen,
-        // which does not list them.
+        // it stands instead. Those four carry no designation — the database
+        // refuses one — so "Unassigned" there sends the user to the assign
+        // screen, which does not list them.
         //
         // Then where it points, while it still has something to point: a pack
         // spent to nothing has no credits to give a Studio, so whether it was
