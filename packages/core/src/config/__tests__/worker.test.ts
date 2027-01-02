@@ -95,7 +95,7 @@ describe("media read sweep", () => {
 // A misspelt queue name would leave that queue at the default without a word.
 describe("assertKnownQueues", () => {
   it("accepts per-queue figures that name the queues the worker runs", () => {
-    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "provider-sync", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "credit-charge-sweep", "commerce-lot-mirror"])).not.toThrow();
+    expect(() => assertKnownQueues(["tasks", "upload-finish", "url-ingest", "provider-sync", "mail", MINI_TOOL_SETTLEMENT_QUEUE, "credit-charge-sweep", "commerce-lot-mirror", "enterprise-renewal-stop-sweep"])).not.toThrow();
   });
 
   it("refuses a per-queue figure for a queue the worker does not run", () => {
