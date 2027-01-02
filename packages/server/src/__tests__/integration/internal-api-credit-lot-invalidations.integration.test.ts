@@ -107,9 +107,9 @@ describe("issued credit lot invalidation over signed HTTP", () => {
     const body = await invalidationBody(suite.sql, fx.lotId);
     const refused = await postInvalidation(suite, fx.lotId, grantKey(), body);
     expect(refused.status).toBe(200); expect(refused.json).toMatchObject({ status: "refused", code: "already_invalidated" });
-    await expect(creditLotService.designateLot({ lotId: fx.lotId, requestingUserId: fx.userId, studioId: fx.studioId })).rejects.toMatchObject({ statusCode: 409 });
-    await expect(creditLotService.designateLot({ lotId: fx.lotId, requestingUserId: fx.userId, studioId: null })).rejects.toMatchObject({ statusCode: 409 });
-    await expect(creditLotService.requestRefund({ lotId: fx.lotId, requestingUserId: fx.userId })).rejects.toMatchObject({ statusCode: 409 });
+    await expect(creditLotService.designateLot({ lotId: fx.lotId, requestingUserId: fx.userId, studioId: fx.studioId })).rejects.toMatchObject({ statusCode: 409, message: "This credit pack is no longer valid." });
+    await expect(creditLotService.designateLot({ lotId: fx.lotId, requestingUserId: fx.userId, studioId: null })).rejects.toMatchObject({ statusCode: 409, message: "This credit pack is no longer valid." });
+    await expect(creditLotService.requestRefund({ lotId: fx.lotId, requestingUserId: fx.userId })).rejects.toMatchObject({ statusCode: 409, message: "This credit pack is no longer valid." });
     await expect(db.transaction(tx => creditLotService.restoreRefundedCredits({ lotId: fx.lotId, operationId: randomUUID() }, tx))).rejects.toMatchObject({ statusCode: 409 });
     expect(await lotSnapshot(suite.sql, fx.lotId)).toEqual(body.expected);
     expect(await suite.sql`select id from credit_ledger where lot_id=${fx.lotId} and entry_type='refund_reversed'`).toEqual([]);

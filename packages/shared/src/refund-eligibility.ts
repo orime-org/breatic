@@ -20,6 +20,7 @@ export const REFUND_LIFECYCLES: ReadonlySet<CreditLotLifecycle> = new Set([
 
 /** Why a purchase cannot be asked about right now. */
 export type RefundRefusal =
+  | "invalidated"
   | "not_purchased"
   | "offline_contract"
   | "already_asked"
@@ -70,9 +71,10 @@ export interface RefundCandidate {
 /**
  * Why this purchase cannot be asked about, or null when it can.
  *
- * The original funding channel comes first: enterprise purchases follow the
- * offline contract process, and grants have no purchase payment to return.
- * Next comes the purchase lifecycle, then whether its
+ * An invalidated lot comes first, whatever funded it: nothing else about it
+ * can be acted on. Then the original funding channel: enterprise purchases
+ * follow the offline contract process, and grants have no purchase payment to
+ * return. Next comes the purchase lifecycle, then whether its
  * credits were restored after a failed refund, what was drawn from it, and
  * whether the window has shut. The designation comes last
  * because it is the only one the buyer can undo: reaching it means every
@@ -85,11 +87,12 @@ export function refundRefusal(
   lot: RefundCandidate,
   now: Date,
 ): RefundRefusal | null {
+  if (lot.lifecycle === "invalidated") return "invalidated";
   if (lot.sourceKind === "enterprise") return "offline_contract";
   if (lot.sourceKind !== "payment") {
     return "not_purchased";
   }
-  if (lot.lifecycle === "invalidated" || REFUND_LIFECYCLES.has(lot.lifecycle)) {
+  if (REFUND_LIFECYCLES.has(lot.lifecycle)) {
     return "already_asked";
   }
   if (lot.everRestored) {

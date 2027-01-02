@@ -23,6 +23,7 @@
       "none": "クレジットが不足しています。チャージしてください。",
       "held_by_running": "{held} クレジットが実行中のタスクに確保されています。現在の利用可能額は {available} です。",
       "granted_elsewhere": "お持ちのクレジットは付与されたもので、個人スタジオでのみ使用できます。",
+      "lot_invalidated": "このクレジットパックは無効になりました。",
       "refund_already_asked": "この購入はすでに返金を申請済みです。",
       "refund_restored": "この購入は返金に失敗した後にクレジットが戻りました。そのため、返金を申請できなくなりました。",
       "refund_not_purchased": "このクレジットは付与されたもので、お支払いがないため返金できません。",
@@ -6486,7 +6487,8 @@
       "depleted": "使い切りました",
       "refund_pending": "審査中",
       "refunding": "返金処理中",
-      "refunded": "返金済み"
+      "refunded": "返金済み",
+      "invalidated": "無効になりました"
     },
     "billingOff": {
       "title": "セルフホスト環境ではクレジットを消費しません",

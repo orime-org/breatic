@@ -23,6 +23,7 @@
       "none": "Not enough credits. Add credits to continue.",
       "held_by_running": "{held} credits are held by running tasks. {available} available now.",
       "granted_elsewhere": "Your credits were granted, and can only be used in your personal Studio.",
+      "lot_invalidated": "This credit pack is no longer valid.",
       "refund_already_asked": "This purchase has already been sent for a refund.",
       "refund_restored": "Credits were restored to this purchase after its refund failed, so it can no longer be refunded.",
       "refund_not_purchased": "These credits were granted, not paid for, so there is nothing to refund.",
@@ -6486,7 +6487,8 @@
       "depleted": "Used up",
       "refund_pending": "Under review",
       "refunding": "Refunding",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "invalidated": "No longer valid"
     },
     "billingOff": {
       "title": "A self-hosted deployment does not charge credits",

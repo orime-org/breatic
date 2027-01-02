@@ -84,6 +84,7 @@ export const REFKEY_PATTERN = /^[A-Za-z0-9_:.-]{1,255}$/;
  * to be loading this module.
  */
 const REFUSAL_ERRORS: Record<RefundRefusal, () => AppError> = {
+  invalidated: () => new AppError(409, t("server.credit.lot_invalidated")),
   offline_contract: () => new AppError(422, t("server.credit.refund_offline_contract")),
   not_purchased: () =>
     new AppError(422, t("server.credit.refund_not_purchased")),
@@ -656,7 +657,8 @@ export async function designateLot(input: {
     if (!lot || lot.userId !== input.requestingUserId) {
       throw new NotFoundError(t("server.error.not_found"));
     }
-    if (lot.lifecycle === "invalidated" || REFUND_LIFECYCLES.has(lot.lifecycle)) {
+    if (lot.lifecycle === "invalidated") throw REFUSAL_ERRORS.invalidated();
+    if (REFUND_LIFECYCLES.has(lot.lifecycle)) {
       throw new AppError(409, t("server.credit.designation_locked"));
     }
     // Where granted credits point was decided when they were written, and
