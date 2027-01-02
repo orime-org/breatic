@@ -271,7 +271,7 @@ The inbound filter (`infra/inbound-filter.ts`) runs on every reassembled message
 | 闸 | 键 | 默认 | 管什么 |
 |---|---|---|---|
 | 输入 | `user_message_max_chars` | 15,000 | 一条用户消息进得来多长(浏览器同一道闸在 10,000 字先拦一次,后端这道是真判据) |
-| 输出 | `max_output_tokens` | 128,000 | **一次模型调用**答得出多长 —— 一轮可以调很多次(上限 `max_tool_iterations`),每次各受它约束,思考和正文共用。撞上它时没有工具调用要跑的,这一轮自己接着写:另开一个流接在同一条回复后面,带上已写出的正文(去掉思考)和一句说明不是用户发的话,每回合最多 `length_continuations_per_turn`(3)次,步数合计不超过 `max_tool_iterations`;还没写完才标 `truncated` |
+| 输出 | `max_output_tokens` | 128,000 | **一次模型调用**答得出多长 —— 一轮可以调很多次(上限 `max_tool_iterations`),每次各受它约束,思考和正文共用。撞上它时没有工具调用要跑的,这一轮自己接着写:另开一个流接在同一条回复后面,带上已写出的正文(去掉思考)和一句说明不是用户发的话,每回合最多 `length_continuations_per_turn`(3)次,步数合计不超过 `max_tool_iterations`;还没写完才标 `truncated`。直连谷歌时,Gemini 4 一次请求最多写 65,536 个 token,到了会以 `CONTINUATION` 结束,provider 把它当作到了长度上限交回(`requestLimitReason`),处理相同 |
 | 归纳线 | min(`fold_trigger_tokens`, 主模型窗口 − `max_output_tokens`) | `fold_trigger_tokens` 750,000;窗口取 OpenRouter 上这个模型可用端点的 `context_length` 最小值(锁定了服务方的模型只看锁定的那几家),拿不到用 `context_window_fallback_tokens`(1,000,000) | provider 报回的上一次调用输入 + 输出到了这条线,发下一次调用之前先归纳;provider 报上下文超限,也归纳 |
 | 归纳后 | `memory_keep_tokens` | 300,000(必须低于 `fold_trigger_tokens`,否则归纳完下一次调用又到线) | 归纳取到剩余落在 min(它, 窗口 − `max_output_tokens`) − 记忆预留以下(token);记忆预留(`memoryReserveTokens`)= 2 ×(索引条数上限 ×(每行开销 + 标题上限)+ 进展上限),按一个字符一个 token 算 |
 
