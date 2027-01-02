@@ -19,7 +19,7 @@ import { redactText } from "@breatic/shared";
 import { env } from "@core/config/env.js";
 import { db, type DbTx } from "@core/db/client.js";
 import { commerceOutbox, commerceOutboxDeadLetters } from "@core/db/schema.js";
-import type { CommerceOutboxType } from "@core/commerce/contract.js";
+import type { CommerceOutboxType, EnterpriseRenewalStopEvent } from "@core/commerce/contract.js";
 
 /**
  * Append one event.
@@ -88,6 +88,18 @@ export async function appendReferralBinding(binding: { userId: string; code: str
  */
 export async function appendInfluencerStatus(change: { code: string; enabled: boolean; changedAt: Date }, tx: DbTx): Promise<boolean> {
   return await append(`influencer:${change.code}`, "influencer_status", { code: change.code, enabled: change.enabled, changedAt: change.changedAt.toISOString() }, tx);
+}
+
+/**
+ * Append a round of stopping a converted account's self-service renewal
+ * (inner#2537). Every round of one conversion shares its aggregate, so a
+ * retry's round reaches the billing service after the one before it.
+ * @param event - The conversion and the round.
+ * @param tx - The conversion's or the retry's transaction.
+ * @returns Whether a row was written: none is while the deployment sells nothing.
+ */
+export async function appendEnterpriseRenewalStop(event: EnterpriseRenewalStopEvent, tx: DbTx): Promise<boolean> {
+  return await append(`renewal-stop:${event.conversionKey}`, "enterprise_renewal_stop", { ...event }, tx);
 }
 
 /** One claimed outbox row. */

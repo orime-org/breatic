@@ -45,6 +45,7 @@ import type { CreditGrantResult, CreditGrantWrite } from "@core/credit/credit-gr
 import type { CreditLotInvalidationResult, CreditLotInvalidationWrite } from "@core/credit/credit-lot-invalidation-contract.js";
 import type { EnterpriseCreditPurchaseResult, EnterpriseCreditPurchaseWrite } from "@core/credit/enterprise-credit-purchase-contract.js";
 import type { EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@core/auth/enterprise-membership-contract.js";
+import type { RenewalStopReceipt } from "@core/commerce/contract.js";
 import type { AccountManagementWrite, AccountManagementDecision, AccountEffectsProgress } from "@core/auth/account-management-contract.js";
 import type { ReclaimScope, ReclaimDecision, ReclaimControlDecision, ReclaimItemResult, ReclaimRun } from "@core/maintenance/types.js";
 import { PROJECT_NAME_MAX_CHARS } from "@breatic/shared";
@@ -3666,6 +3667,41 @@ export const enterpriseMembershipOperations = pgTable("enterprise_membership_ope
   requestedBy: varchar("requested_by", { length: 255 }).notNull(),
   requestBody: jsonb("request_body").$type<EnterpriseMembershipWrite>().notNull(),
   result: jsonb("result").$type<EnterpriseMembershipResult>().notNull(),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+/**
+ * Stopping a converted account's self-service renewal (inner#2537): one row
+ * per applied enterprise save from pro or team, its current round, the
+ * billing service's receipt for that round and the round's alert mail.
+ */
+export const enterpriseRenewalStops = pgTable("enterprise_renewal_stops", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  conversionKey: text("conversion_key").notNull().unique(),
+  userId: uuid("user_id").notNull(),
+  convertedAt: timestamp("converted_at", { withTimezone: true }).notNull(),
+  attempt: integer("attempt").notNull().default(1),
+  status: varchar("status", { length: 32 }).notNull().default("pending"),
+  reason: varchar("reason", { length: 32 }),
+  deadlineAt: timestamp("deadline_at", { withTimezone: true }).notNull(),
+  receipt: jsonb("receipt").$type<RenewalStopReceipt>(),
+  receiptAt: timestamp("receipt_at", { withTimezone: true }),
+  alertOpenedAt: timestamp("alert_opened_at", { withTimezone: true }),
+  alertMailedAt: timestamp("alert_mailed_at", { withTimezone: true }),
+  alertLastError: varchar("alert_last_error", { length: 500 }),
+  ...timestamps,
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
+});
+
+/** The stored answer of each back-office renewal-stop retry, replayed for its key. */
+export const enterpriseRenewalStopRetryOperations = pgTable("enterprise_renewal_stop_retry_operations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  key: text("key").notNull().unique(),
+  requestHash: varchar("request_hash", { length: 64 }).notNull(),
+  conversionKey: text("conversion_key").notNull(),
+  requestedBy: varchar("requested_by", { length: 255 }).notNull(),
+  result: jsonb("result").$type<Record<string, unknown>>().notNull(),
   ...timestamps,
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
