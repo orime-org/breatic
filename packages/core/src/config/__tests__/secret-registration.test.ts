@@ -88,6 +88,7 @@ describe("secrets held as JSON", () => {
  * here, so no secret is left unregistered by its name.
  */
 const NOT_SECRET: Record<string, string> = {
+  ALERT_EMAIL_TO: "an operations mailbox for alerts",
   ALLOWED_ORIGINS: "browser origins",
   BYOK_ENABLED: "a switch",
   ORIME_SEARCH_ENABLED: "a switch",
