@@ -1141,7 +1141,6 @@
       "audioLegacyNoPrompt": "Этот узел устарел. Создайте новый узел аудио.",
       "audioParams": "Параметры",
       "voiceStability": "Стабильность",
-      "voiceSimilarity": "Сходство",
       "voiceSpeed": "Скорость",
       "voiceVolume": "Громкость",
       "sfxDuration": "Длительность",

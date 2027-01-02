@@ -5,7 +5,7 @@
  * Which generation parameters the audio panel offers, and what each one looks
  * like (#1960).
  *
- * A model states its own: ElevenLabs takes stability and similarity, MiniMax
+ * A model states its own: ElevenLabs takes stability, MiniMax
  * takes speed and volume, and a sound-effect model takes a clip length. The
  * worker sends each under the name its catalog entry maps it to.
  *
@@ -72,10 +72,6 @@ interface AudioParamSpec {
 export const PARAMS: Readonly<Record<string, AudioParamSpec>> = {
   stability: {
     labelKey: 'canvas.generatePanel.voiceStability',
-    format: (v) => formatDecimal(v, 2, 2),
-  },
-  similarity: {
-    labelKey: 'canvas.generatePanel.voiceSimilarity',
     format: (v) => formatDecimal(v, 2, 2),
   },
   speed: {

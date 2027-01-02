@@ -1141,7 +1141,6 @@
       "audioLegacyNoPrompt": "Este nó é antigo demais. Crie um novo nó de áudio.",
       "audioParams": "Parâmetros",
       "voiceStability": "Estabilidade",
-      "voiceSimilarity": "Semelhança",
       "voiceSpeed": "Velocidade",
       "voiceVolume": "Volume",
       "sfxDuration": "Duração",

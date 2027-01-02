@@ -5,7 +5,6 @@
   "runs": [
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Adam"
       },
@@ -23,7 +22,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Alice"
       },
@@ -41,7 +39,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Bella"
       },
@@ -59,7 +56,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Bill"
       },
@@ -77,7 +73,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Brian"
       },
@@ -95,7 +90,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Callum"
       },
@@ -113,7 +107,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Charlie"
       },
@@ -131,7 +124,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Chris"
       },
@@ -149,7 +141,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Daniel"
       },
@@ -167,7 +158,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Eric"
       },
@@ -185,7 +175,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "George"
       },
@@ -203,7 +192,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Harry"
       },
@@ -221,7 +209,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Jessica"
       },
@@ -239,7 +226,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Laura"
       },
@@ -257,7 +243,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Liam"
       },
@@ -275,7 +260,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Lily"
       },
@@ -293,7 +277,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Matilda"
       },
@@ -311,7 +294,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "River"
       },
@@ -329,7 +311,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Roger"
       },
@@ -347,7 +328,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Sarah"
       },
@@ -365,7 +345,6 @@
     },
     {
       "params": {
-        "similarity": 1,
         "stability": 0.5,
         "voice_id": "Will"
       },

@@ -1141,7 +1141,6 @@
       "audioLegacyNoPrompt": "Dieser Knoten ist zu alt. Erstelle einen neuen Audioknoten.",
       "audioParams": "Parameter",
       "voiceStability": "Stabilität",
-      "voiceSimilarity": "Ähnlichkeit",
       "voiceSpeed": "Geschwindigkeit",
       "voiceVolume": "Lautstärke",
       "sfxDuration": "Dauer",

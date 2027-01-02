@@ -1117,7 +1117,6 @@
       "audioLegacyNoPrompt": "このノードは古すぎます。音声ノードを新規作成してください。",
       "audioParams": "パラメータ",
       "voiceStability": "安定性",
-      "voiceSimilarity": "類似度",
       "voiceSpeed": "速度",
       "voiceVolume": "音量",
       "sfxDuration": "長さ",

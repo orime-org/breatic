@@ -1802,7 +1802,7 @@ export function renderProductGuide(): string {
       "play in, starting from the one the user last picked there, else the interface language; it changes only what the user hears there, and the speech " +
       "generated is in the language of the script; " +
       `sliders such as ${quoted(t("canvas.generatePanel.voiceSpeed"))}, ` +
-      `${quoted(t("canvas.generatePanel.voiceVolume"))}, ${quoted(t("canvas.generatePanel.voiceSimilarity"))} ` +
+      `${quoted(t("canvas.generatePanel.voiceVolume"))} ` +
       `and ${quoted(t("canvas.generatePanel.voiceStability"))} (marked ` +
       `${["Creative", "Natural", "Robust"].map(modelValueName).join(", ")} along it) when the model has ` +
       "them; a sound " +
