@@ -719,7 +719,7 @@ describe("registration and retirement share an observed SQL lock", () => {
     const input = (contentHash: string, storageKey: string): Omit<Parameters<typeof registerWithDedup>[0], "studioId"> => ({
       producedByUserId: fixture.userId, contentHash, storageKey, fileUrl: `https://cdn.example.test/${storageKey}`, sizeBytes: 128, mimeType: "image/png", kind: "image", source: "upload",
     });
-    const fresh = (digit: string): string => fixture.contentHash.replace(/^../, `${digit}${fixture.contentHash[0] === digit ? "0" : digit}`);
+    const fresh = (digit: string): string => fixture.contentHash.replace(/^../, `${digit}${fixture.contentHash[1] === "0" ? "1" : "0"}`);
 
     const filed = await registerManyWithDedup(fixture.studioId, [input(fresh("a"), `${fixture.storageKey}.a.png`), input(fixture.contentHash, fixture.storageKey)]);
     expect(filed.map(({ asset, deduped }) => [asset.storageKey, deduped])).toEqual([[`${fixture.storageKey}.a.png`, false], [fixture.keptStorageKey, true]]);
