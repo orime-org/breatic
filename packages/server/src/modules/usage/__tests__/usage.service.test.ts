@@ -8,10 +8,14 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { creditLotRepo } from "@breatic/domain";
 
 /** The isolation of the transaction open right now, and the one each read ran in. */
 let open: string | undefined;
 const reads: [read: string, isolation: string | undefined][] = [];
+
+/** The days each sum was asked for. */
+const windows: creditLotRepo.UsageWindow[] = [];
 
 /**
  * A read that notes the isolation it ran in.
@@ -48,14 +52,19 @@ vi.mock("@breatic/core", async (importOriginal) => {
 vi.mock("@breatic/domain", () => ({
   accountStorageUsage: read("account", 5),
   creditLotRepo: {
-    sumConsumed: (_scope: unknown, _window: unknown, split: string) => read(split, [{ key: null, consumed: "1.000000" }])(),
+    sumConsumed: (_scope: unknown, window: creditLotRepo.UsageWindow, split: string) => {
+      windows.push(window);
+      return read(split, [{ key: null, consumed: "1.000000" }])();
+    },
+    // A day no clock here shows, so only the database can have said it.
+    todayIn: async () => "2031-03-05",
   },
   projectRepo: { listNamesInStudio: read("names", []) },
   spendLimitRepo: { listPayers: read("payers", []) },
   studioRepo: { getPersonalIdentitiesByCreators: read("identities", new Map()) },
 }));
 
-const { getStudioStorage, getStudioCreditUsage, getProjectCreditUsage } = await import("@server/modules/usage/usage.service.js");
+const { getStudioStorage, getStudioCreditUsage, getProjectCreditUsage, consumedLast30Days } = await import("@server/modules/usage/usage.service.js");
 
 describe("usage is read in one snapshot (U2)", () => {
   beforeEach(() => {
@@ -69,5 +78,19 @@ describe("usage is read in one snapshot (U2)", () => {
   ])("reads all of %s in it", async (_what, get, names) => {
     await get();
     expect(reads.sort()).toEqual(names.map((name) => [name, "repeatable read"]));
+  });
+});
+
+describe("the user's today is the database's, which also says what day a run fell on", () => {
+  // Node and PostgreSQL carry time zone tables of their own. When a country changes its clocks and only one knows,
+  // a today worked out here can end a day before the runs of the last hour.
+  it.each([
+    ["a Studio's credits", () => getStudioCreditUsage("s-1", "30d", "America/Havana")],
+    ["a Project's credits", () => getProjectCreditUsage({ id: "p-1", studioId: "s-1" }, "30d", "America/Havana")],
+    ["the credits page's last 30 days", () => consumedLast30Days("s-1", "America/Havana")],
+  ])("for %s", async (_what, get) => {
+    windows.length = 0;
+    await get();
+    expect(new Set(windows.map((window) => JSON.stringify(window)))).toEqual(new Set([JSON.stringify({ from: "2031-02-04", until: "2031-03-05", timeZone: "America/Havana" })]));
   });
 });

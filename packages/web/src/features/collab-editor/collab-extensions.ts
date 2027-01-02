@@ -44,6 +44,7 @@ import type * as Y from 'yjs';
 import { docNameOf } from '@web/data/yjs/manager';
 import { CollabCaretRefresh } from '@web/features/collab-editor/collab-caret-refresh';
 import { ySyncPluginKey, yUndoPluginKey } from '@web/features/collab-editor/collab-plugin-keys';
+import { refusedCompositionPlugin } from '@web/features/collab-editor/refused-composition';
 import { gatedHistoryStep, spaceSizeFilterPlugin } from '@web/features/collab-editor/space-size-gate';
 import { CollabUndoSelection } from '@web/features/collab-editor/collab-undo-selection';
 import {
@@ -125,7 +126,8 @@ const SizedCollaboration = Collaboration.extend({
 });
 
 /**
- * The size filter for an editor on a y-tiptap fragment.
+ * The size filter for an editor on a y-tiptap fragment, and what keeps a
+ * composition the Space has no room for out of it.
  * @param fragment - The fragment it edits, whose document names the Space.
  * @returns The extension.
  */
@@ -134,6 +136,7 @@ function sizeFilterExtension(fragment: Y.XmlFragment): Extension {
     name: 'spaceSizeFilter',
     addProseMirrorPlugins: () => [
       spaceSizeFilterPlugin({ syncKey: ySyncPluginKey, docName: () => docNameOf(fragment.doc) }),
+      refusedCompositionPlugin({ docName: () => docNameOf(fragment.doc) }),
     ],
   });
 }

@@ -21,6 +21,7 @@ const canvas = vi.hoisted(() => ({
 vi.mock('@web/data/yjs/canvas-space', () => canvas);
 const api = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock('@web/data/api/mini-tools', () => ({ miniToolsApi: api }));
+vi.mock('@sentry/react', async (original) => ({ ...(await original<object>()), captureException: vi.fn() }));
 vi.mock('@web/lib/toast', () => ({
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
@@ -31,6 +32,7 @@ vi.mock('@web/spaces/canvas/mini-tool/grid-export', async (original) => ({
   ...grid,
 }));
 
+import { captureException } from '@sentry/react';
 import { UploadFailedError } from '@web/data/upload/media-upload';
 import { toast } from '@web/lib/toast';
 import { DrawingEmptyError } from '@web/spaces/canvas/mini-tool/export-drawing';
@@ -70,6 +72,16 @@ function expectAllFailed(message: object): void {
   const marks = marksOfBuilt();
   expect(marks.length).toBeGreaterThan(0);
   for (const mark of marks) expect(mark).toMatchObject({ state: 'failed', message });
+}
+
+/**
+ * The failed export was sent to the error monitor once, with its tool and its cause (inner#1558).
+ * @param toolId - The tool.
+ */
+function expectReported(toolId: string): void {
+  expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: 'cors' }), {
+    tags: { area: 'mini_tool', tool: toolId, step: 'export' },
+  });
 }
 
 /**
@@ -167,7 +179,7 @@ describe('startMiniToolRun', () => {
     expect(edges.every((edge) => edge.source === 'src' && edge.toolId === 'audio.separate')).toBe(true);
     // Each node's footprint, which the camera frames.
     expect(run.onBuilt).toHaveBeenCalledWith(
-      nodes.map((node) => ({ id: node.id, position: node.position, ...EMPTY_NODE_SIZE })),
+      nodes.map((node) => ({ id: node.id, position: node.position, width: 288, height: 194 })),
       undefined,
     );
   });
@@ -472,6 +484,7 @@ describe('startMiniToolRun', () => {
     );
     expect(toast.warning).not.toHaveBeenCalled();
     expectAllFailed({ key: 'canvas.miniTool.panel.imageTooLarge' });
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it('says on its node that the export failed, and keeps the node', async () => {
@@ -481,6 +494,7 @@ describe('startMiniToolRun', () => {
     expect(toast.warning).not.toHaveBeenCalled();
     expect(canvas.addNode).toHaveBeenCalledTimes(1);
     expectAllFailed({ key: 'canvas.miniTool.panel.exportFailed' });
+    expectReported('image.rotate');
   });
 
   // §7.2: the source went while the export ran.
@@ -551,6 +565,7 @@ describe('startMiniToolRun', () => {
       expect(toast.warning).not.toHaveBeenCalled();
       expect(api.run).not.toHaveBeenCalled();
       expectAllFailed({ key: 'canvas.miniTool.panel.exportFailed' });
+      expectReported('image.expand');
     });
   });
 
@@ -606,6 +621,12 @@ describe('startMiniToolRun', () => {
       );
     });
 
+    it('says on its node that the drawing could not be exported, and reports why', async () => {
+      await startMiniToolRun(drawingPress('image.erase', 'mask', { exportDrawing: vi.fn(() => Promise.reject(new Error('cors'))) }));
+      expectAllFailed({ key: 'canvas.miniTool.panel.exportFailed' });
+      expectReported('image.erase');
+    });
+
     it('asks for a drawing on its node when the drawing leaves nothing', async () => {
       const run = drawingPress('image.erase', 'mask', {
         exportDrawing: vi.fn(() => Promise.reject(new DrawingEmptyError())),
@@ -615,6 +636,7 @@ describe('startMiniToolRun', () => {
       expect(api.run).not.toHaveBeenCalled();
       expect(vi.mocked(run.setExporting).mock.calls).toEqual([[true], [false]]);
       expectAllFailed({ key: 'canvas.miniTool.panel.drawingEmpty' });
+      expect(captureException).not.toHaveBeenCalled();
     });
 
     it('says on its node why an upload of the drawing failed', async () => {

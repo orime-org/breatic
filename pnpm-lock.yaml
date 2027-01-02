@@ -262,7 +262,7 @@ overrides:
 
 patchedDependencies:
   '@blocknote/core@0.58.0':
-    hash: pq5ldzjly2hpafzltn4i6d4c6y
+    hash: psqbphv5x5bjutkwdc667qk54u
     path: patches/@blocknote__core@0.58.0.patch
   '@hocuspocus/server@4.6.0':
     hash: hpzr4xvnkve6m5bk6sati2tinm
@@ -283,10 +283,10 @@ patchedDependencies:
     hash: 7jpc67tegm3zk4u27ibpbo34nu
     path: patches/@xyflow__react@12.11.2.patch
   ioredis@5.11.1:
-    hash: mkqddjf6b35xukihebamuopwri
+    hash: qose6znojlvasafx5dy45oxhgq
     path: patches/ioredis@5.11.1.patch
   prosemirror-tables@1.8.5:
-    hash: qxdw3mw6csjj5gvsxiyiyol4eq
+    hash: 5dne5n6m3f6rib5csq7hmsavmq
     path: patches/prosemirror-tables@1.8.5.patch
   prosemirror-view@1.42.6:
     hash: b5ej5jmfcxeucg3jh365cdjlaa
@@ -298,10 +298,10 @@ patchedDependencies:
     hash: owjxlg5drxrvbpft5zc357s3ly
     path: patches/use-smooth-text@0.1.1.patch
   y-prosemirror@1.3.7:
-    hash: qqovpfs3tpce6o5etf4b2kkdfi
+    hash: cmoq3ggjfbp7in7zxgthwnpwwi
     path: patches/y-prosemirror@1.3.7.patch
   yjs@13.6.33:
-    hash: g2xhcdasxcrcu73oj5dia44oci
+    hash: gkqn55677qhp4t5lektmyr5at4
     path: patches/yjs@13.6.33.patch
 
 importers:
@@ -398,7 +398,7 @@ importers:
     dependencies:
       '@blocknote/core':
         specifier: 'catalog:'
-        version: 0.58.0(patch_hash=pq5ldzjly2hpafzltn4i6d4c6y)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 0.58.0(patch_hash=psqbphv5x5bjutkwdc667qk54u)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@breatic/core':
         specifier: workspace:*
         version: link:../core
@@ -407,16 +407,16 @@ importers:
         version: link:../shared
       '@hocuspocus/extension-redis':
         specifier: 'catalog:'
-        version: 4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@hocuspocus/server':
         specifier: 'catalog:'
-        version: 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@sentry/node':
         specifier: 'catalog:'
         version: 11.4.0(@babel/core@7.29.7)(rollup@4.62.4)
       '@sesamecare-oss/redlock':
         specifier: ^1.4.0
-        version: 1.4.0(ioredis@5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri))
+        version: 1.4.0(ioredis@5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq))
       dotenv:
         specifier: 'catalog:'
         version: 16.6.1
@@ -428,16 +428,16 @@ importers:
         version: 0.2.117
       y-prosemirror:
         specifier: 'catalog:'
-        version: 1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       y-protocols:
         specifier: 'catalog:'
-        version: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       yaml:
         specifier: 'catalog:'
         version: 2.9.0
       yjs:
         specifier: 'catalog:'
-        version: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+        version: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -507,7 +507,7 @@ importers:
         version: 4.13.1
       ioredis:
         specifier: 5.11.1
-        version: 5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri)
+        version: 5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq)
       ipaddr.js:
         specifier: 'catalog:'
         version: 2.5.0
@@ -531,7 +531,7 @@ importers:
         version: 2.9.0
       yjs:
         specifier: 'catalog:'
-        version: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+        version: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -578,6 +578,9 @@ importers:
       pino:
         specifier: 'catalog:'
         version: 9.14.0
+      zod:
+        specifier: 'catalog:'
+        version: 4.4.3
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -754,10 +757,10 @@ importers:
         version: link:../shared
       '@hocuspocus/extension-redis':
         specifier: 'catalog:'
-        version: 4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@hocuspocus/server':
         specifier: 'catalog:'
-        version: 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@testcontainers/postgresql':
         specifier: 'catalog:'
         version: 11.14.0
@@ -796,7 +799,7 @@ importers:
         version: 8.21.3
       yjs:
         specifier: 'catalog:'
-        version: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+        version: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
 
   packages/provider:
     dependencies:
@@ -969,7 +972,7 @@ importers:
         version: 2.9.0
       yjs:
         specifier: 'catalog:'
-        version: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+        version: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -1000,16 +1003,19 @@ importers:
         version: 2.47.2
       '@blocknote/core':
         specifier: 'catalog:'
-        version: 0.58.0(patch_hash=pq5ldzjly2hpafzltn4i6d4c6y)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 0.58.0(patch_hash=psqbphv5x5bjutkwdc667qk54u)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@blocknote/react':
         specifier: 'catalog:'
-        version: 0.58.0(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.8.3)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 0.58.0(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.8.3)(y-prosemirror@1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@breatic/provider':
         specifier: workspace:*
         version: link:../provider
       '@breatic/shared':
         specifier: workspace:*
         version: link:../shared
+      '@dagrejs/dagre':
+        specifier: 3.1.5
+        version: 3.1.5
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1039,7 +1045,7 @@ importers:
         version: 2.2.10(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@hocuspocus/provider':
         specifier: ^4.6.0
-        version: 4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@hookform/resolvers':
         specifier: ^5.7.1
         version: 5.7.1(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.85.0(react@19.3.0))(zod@4.4.3)
@@ -1147,10 +1153,10 @@ importers:
         version: 3.31.4(@tiptap/pm@3.31.4)
       '@tiptap/extension-collaboration':
         specifier: 'catalog:'
-        version: 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@tiptap/extension-collaboration-caret':
         specifier: 'catalog:'
-        version: 3.31.4(patch_hash=bistjc5eyv2shnetnlx6ujlatm)(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))
+        version: 3.31.4(patch_hash=bistjc5eyv2shnetnlx6ujlatm)(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))
       '@tiptap/extension-document':
         specifier: 'catalog:'
         version: 3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))
@@ -1186,7 +1192,7 @@ importers:
         version: 3.31.4(@floating-ui/dom@1.8.0)(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)
       '@tiptap/y-tiptap':
         specifier: 'catalog:'
-        version: 3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@xyflow/react':
         specifier: ^12.11.2
         version: 12.11.2(patch_hash=7jpc67tegm3zk4u27ibpbo34nu)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(immer@11.1.16)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -1396,13 +1402,13 @@ importers:
         version: 0.18.5
       y-prosemirror:
         specifier: 'catalog:'
-        version: 1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       y-protocols:
         specifier: 'catalog:'
-        version: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       yjs:
         specifier: 'catalog:'
-        version: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+        version: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -1427,7 +1433,7 @@ importers:
         version: 9.39.5
       '@hocuspocus/server':
         specifier: 'catalog:'
-        version: 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+        version: 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@sentry/vite-plugin':
         specifier: ^4.9.1
         version: 4.9.1
@@ -2167,6 +2173,12 @@ packages:
   '@csstools/css-tokenizer@4.0.0':
     resolution: {integrity: sha512-QxULHAm7cNu72w97JUNCBFODFaXpbDg+dP8b/oWFAZ2MTRppA3U00Y2L1HqaS4J6yBqxwa/Y3nMBaxVKbB/NsA==}
     engines: {node: '>=20.19.0'}
+
+  '@dagrejs/dagre@3.1.5':
+    resolution: {integrity: sha512-KPbJ8C3/hnevW2itK2B9+xXd8lL6Z6zYqQiMWQ1syhSPSpjP//JOAGPz+jK2aJpfdc6JFAF8gAXIZEohacVJrw==}
+
+  '@dagrejs/graphlib@4.1.0':
+    resolution: {integrity: sha512-7oFU4fumrAOl2Rb2Gj9IjxYPyhZNqBd5upBVy/uYjQ3dRaPBccjmgvEeaWTAcFBemhFzUkv6EvPUhCiYrpZIpg==}
 
   '@daybrush/utils@1.13.0':
     resolution: {integrity: sha512-ALK12C6SQNNHw1enXK+UO8bdyQ+jaWNQ1Af7Z3FNxeAwjYhQT7do+TRE4RASAJ3ObaS2+TJ7TXR3oz2Gzbw0PQ==}
@@ -12592,7 +12604,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@blocknote/core@0.58.0(patch_hash=pq5ldzjly2hpafzltn4i6d4c6y)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@blocknote/core@0.58.0(patch_hash=psqbphv5x5bjutkwdc667qk54u)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))':
     dependencies:
       '@handlewithcare/prosemirror-inputrules': 0.1.4(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))
       '@shikijs/types': 4.4.3
@@ -12609,7 +12621,7 @@ snapshots:
       prosemirror-highlight: 0.15.3(@shikijs/types@4.4.3)(@types/hast@3.0.5)(highlight.js@11.11.2)(lowlight@3.3.0)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))
       prosemirror-model: 1.25.12
       prosemirror-state: 1.4.4
-      prosemirror-tables: 1.8.5(patch_hash=qxdw3mw6csjj5gvsxiyiyol4eq)
+      prosemirror-tables: 1.8.5(patch_hash=5dne5n6m3f6rib5csq7hmsavmq)
       prosemirror-transform: 1.12.2
       prosemirror-view: 1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)
       react-fast-compare: 3.2.4
@@ -12617,9 +12629,9 @@ snapshots:
       '@y/prosemirror': 2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))
       '@y/protocols': 1.0.6-rc.1(@y/y@14.0.0-rc.26)
       '@y/y': 14.0.0-rc.26
-      y-prosemirror: 1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      y-prosemirror: 1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
     transitivePeerDependencies:
       - '@lezer/common'
       - '@lezer/highlight'
@@ -12629,9 +12641,9 @@ snapshots:
       - refractor
       - sugar-high
 
-  '@blocknote/react@0.58.0(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.8.3)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@blocknote/react@0.58.0(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.2.4(@types/react@19.2.18))(@types/react@19.2.18)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@5.8.3)(y-prosemirror@1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))':
     dependencies:
-      '@blocknote/core': 0.58.0(patch_hash=pq5ldzjly2hpafzltn4i6d4c6y)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+      '@blocknote/core': 0.58.0(patch_hash=psqbphv5x5bjutkwdc667qk54u)(@types/hast@3.0.5)(@y/prosemirror@2.0.0-15(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-transform@1.12.2)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)))(@y/protocols@1.0.6-rc.1(@y/y@14.0.0-rc.26))(@y/y@14.0.0-rc.26)(highlight.js@11.11.2)(lowlight@3.3.0)(y-prosemirror@1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
       '@floating-ui/react': 0.27.20(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
       '@tiptap/pm': 3.31.4
@@ -12860,6 +12872,12 @@ snapshots:
       css-tree: 3.2.1
 
   '@csstools/css-tokenizer@4.0.0': {}
+
+  '@dagrejs/dagre@3.1.5':
+    dependencies:
+      '@dagrejs/graphlib': 4.1.0
+
+  '@dagrejs/graphlib@4.1.0': {}
 
   '@daybrush/utils@1.13.0': {}
 
@@ -13485,36 +13503,36 @@ snapshots:
     dependencies:
       lib0: 0.2.117
 
-  '@hocuspocus/extension-redis@4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@hocuspocus/extension-redis@4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))':
     dependencies:
       '@hocuspocus/common': 4.6.0
-      '@hocuspocus/server': 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      '@sesamecare-oss/redlock': 1.4.0(ioredis@5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri))
-      ioredis: 5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri)
+      '@hocuspocus/server': 4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      '@sesamecare-oss/redlock': 1.4.0(ioredis@5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq))
+      ioredis: 5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq)
       kleur: 4.1.5
-      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
     transitivePeerDependencies:
       - srvx
       - supports-color
 
-  '@hocuspocus/provider@4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@hocuspocus/provider@4.6.0(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))':
     dependencies:
       '@hocuspocus/common': 4.6.0
       '@lifeomic/attempt': 3.1.0
       lib0: 0.2.117
-      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
 
-  '@hocuspocus/server@4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@hocuspocus/server@4.6.0(patch_hash=hpzr4xvnkve6m5bk6sati2tinm)(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))':
     dependencies:
       '@hocuspocus/common': 4.6.0
       async-mutex: 0.5.0
       crossws: 0.4.10
       kleur: 4.1.5
       lib0: 0.2.117
-      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
     transitivePeerDependencies:
       - srvx
 
@@ -15191,9 +15209,9 @@ snapshots:
       - encoding
       - supports-color
 
-  '@sesamecare-oss/redlock@1.4.0(ioredis@5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri))':
+  '@sesamecare-oss/redlock@1.4.0(ioredis@5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq))':
     dependencies:
-      ioredis: 5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri)
+      ioredis: 5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq)
 
   '@shikijs/engine-oniguruma@3.23.0':
     dependencies:
@@ -15488,18 +15506,18 @@ snapshots:
     dependencies:
       '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
 
-  '@tiptap/extension-collaboration-caret@3.31.4(patch_hash=bistjc5eyv2shnetnlx6ujlatm)(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))':
+  '@tiptap/extension-collaboration-caret@3.31.4(patch_hash=bistjc5eyv2shnetnlx6ujlatm)(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))':
     dependencies:
       '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
       '@tiptap/pm': 3.31.4
-      '@tiptap/y-tiptap': 3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
+      '@tiptap/y-tiptap': 3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
 
-  '@tiptap/extension-collaboration@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@tiptap/extension-collaboration@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))(@tiptap/pm@3.31.4)(@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))':
     dependencies:
       '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
       '@tiptap/pm': 3.31.4
-      '@tiptap/y-tiptap': 3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      '@tiptap/y-tiptap': 3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
 
   '@tiptap/extension-document@3.31.4(@tiptap/core@3.31.4(@tiptap/pm@3.31.4))':
     dependencies:
@@ -15597,7 +15615,7 @@ snapshots:
       prosemirror-model: 1.25.12
       prosemirror-schema-list: 1.5.1
       prosemirror-state: 1.4.4
-      prosemirror-tables: 1.8.5(patch_hash=qxdw3mw6csjj5gvsxiyiyol4eq)
+      prosemirror-tables: 1.8.5(patch_hash=5dne5n6m3f6rib5csq7hmsavmq)
       prosemirror-transform: 1.12.2
       prosemirror-view: 1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)
 
@@ -15651,14 +15669,14 @@ snapshots:
       '@tiptap/core': 3.31.4(@tiptap/pm@3.31.4)
       '@tiptap/pm': 3.31.4
 
-  '@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))':
+  '@tiptap/y-tiptap@3.0.8(patch_hash=jlo72bzxdrvygnrfuga2p2zqkm)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))':
     dependencies:
       lib0: 0.2.117
       prosemirror-model: 1.25.12
       prosemirror-state: 1.4.4
       prosemirror-view: 1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)
-      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
 
   '@tokenizer/inflate@0.4.1':
     dependencies:
@@ -16727,7 +16745,7 @@ snapshots:
   bullmq@5.81.3:
     dependencies:
       cron-parser: 4.9.0
-      ioredis: 5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri)
+      ioredis: 5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq)
       msgpackr: 2.0.5
       node-abort-controller: 3.1.1
       semver: 7.8.5
@@ -19081,7 +19099,7 @@ snapshots:
       '@formatjs/fast-memoize': 3.1.7
       '@formatjs/icu-messageformat-parser': 3.5.16
 
-  ioredis@5.11.1(patch_hash=mkqddjf6b35xukihebamuopwri):
+  ioredis@5.11.1(patch_hash=qose6znojlvasafx5dy45oxhgq):
     dependencies:
       '@ioredis/commands': 1.10.0
       cluster-key-slot: 1.1.1
@@ -21676,7 +21694,7 @@ snapshots:
       prosemirror-transform: 1.12.2
       prosemirror-view: 1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)
 
-  prosemirror-tables@1.8.5(patch_hash=qxdw3mw6csjj5gvsxiyiyol4eq):
+  prosemirror-tables@1.8.5(patch_hash=5dne5n6m3f6rib5csq7hmsavmq):
     dependencies:
       prosemirror-keymap: 1.2.3
       prosemirror-model: 1.25.12
@@ -23872,19 +23890,19 @@ snapshots:
 
   xtend@4.0.2: {}
 
-  y-prosemirror@1.3.7(patch_hash=qqovpfs3tpce6o5etf4b2kkdfi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)))(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)):
+  y-prosemirror@1.3.7(patch_hash=cmoq3ggjfbp7in7zxgthwnpwwi)(prosemirror-model@1.25.12)(prosemirror-state@1.4.4)(prosemirror-view@1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa))(y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)))(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)):
     dependencies:
       lib0: 0.2.117
       prosemirror-model: 1.25.12
       prosemirror-state: 1.4.4
       prosemirror-view: 1.42.6(patch_hash=b5ej5jmfcxeucg3jh365cdjlaa)
-      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci))
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      y-protocols: 1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4))
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
 
-  y-protocols@1.0.7(yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)):
+  y-protocols@1.0.7(yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)):
     dependencies:
       lib0: 0.2.117
-      yjs: 13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci)
+      yjs: 13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4)
 
   y18n@5.0.8: {}
 
@@ -23910,7 +23928,7 @@ snapshots:
       y18n: 5.0.8
       yargs-parser: 21.1.1
 
-  yjs@13.6.33(patch_hash=g2xhcdasxcrcu73oj5dia44oci):
+  yjs@13.6.33(patch_hash=gkqn55677qhp4t5lektmyr5at4):
     dependencies:
       lib0: 0.2.117
 

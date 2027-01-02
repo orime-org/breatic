@@ -11,11 +11,12 @@
  */
 
 import { assetsApi, requestBodyLimitOf } from '@web/data/api/assets';
+import { GENERATION_PAUSED_REASON } from '@breatic/shared';
 import { ApiException } from '@web/data/api/types';
 import { refusalSentence } from '@web/data/api/server-message';
 import { isTierLimitRefusal } from '@web/data/tier-limit/tier-limit-prompt';
 import { formatBytes } from '@web/lib/format-bytes';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 
 /** The translate function, with ICU values. */
 type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -53,6 +54,8 @@ export async function tooLargeMessage(): Promise<{ key: string; params?: { limit
 export async function executeErrorMessage(err: unknown, translate: Translate): Promise<string> {
   const refused = refusalSentence(err);
   if (refused !== null) return refused;
+  // A deployment paused new generation (inner#2522): our server says so, and that what was accepted goes on.
+  if (err instanceof ApiException && err.status === 503 && err.reason === GENERATION_PAUSED_REASON && err.fromServer) return err.message;
   switch (err instanceof ApiException ? err.status : undefined) {
     case 402:
       return translate('canvas.generatePanel.errorCredits');
@@ -69,22 +72,26 @@ export async function executeErrorMessage(err: unknown, translate: Translate): P
 
 /**
  * Maps any failed execute press to what the user reads: the sentence our server refused it with (a 422 names the
- * rule, the limit or the slot, a 403 what the account may not do, in the user's language), else {@link executeErrorMessage}.
+ * rule, the limit or the slot, a 403 what the account may not do, a reached plan ceiling which one, in the user's
+ * language), else {@link executeErrorMessage}.
  * @param err - What the request threw.
  * @param translate - The i18n translate function.
  * @returns A localized error message.
  */
 export async function executeFailureMessage(err: unknown, translate: Translate): Promise<string> {
-  if (err instanceof ApiException && (err.status === 422 || err.status === 403) && err.fromServer) return err.message;
+  if (err instanceof ApiException && (err.status === 422 || err.status === 403 || isTierLimitRefusal(err)) && err.fromServer) return err.message;
   return executeErrorMessage(err, translate);
 }
 
 /**
- * Say in a toast why an execute press failed, unless a reached plan ceiling stopped it, which its own prompt has told.
+ * Say why an execute press failed, unless a reached plan ceiling stopped it, which its own prompt has told. A run our
+ * server refused for its settings or files stays long enough to read.
  * @param err - What the request threw.
  * @param translate - The i18n translate function.
- * @returns Once it is said.
+ * @returns Nothing, once it is on screen.
  */
-export async function toastExecuteFailure(err: unknown, translate: Translate): Promise<void> {
-  if (!isTierLimitRefusal(err)) toast.error(await executeFailureMessage(err, translate));
+export async function sayExecuteFailure(err: unknown, translate: Translate): Promise<void> {
+  if (isTierLimitRefusal(err)) return;
+  const refused = err instanceof ApiException && err.status === 422 && err.fromServer;
+  toast.error(await executeFailureMessage(err, translate), refused ? { duration: LONG_TOAST_MS } : undefined);
 }

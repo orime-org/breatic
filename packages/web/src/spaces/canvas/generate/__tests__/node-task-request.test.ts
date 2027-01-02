@@ -11,6 +11,8 @@ import { _resetForTests, docName, getDoc } from '@web/data/yjs/manager';
 import { slotForParam } from '@web/spaces/canvas/generate/proposal-fills';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';
 import { runStepsFor, taskRequestForNode } from '@web/spaces/canvas/generate/node-task-request';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
+import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 import { useNodeCreation, type PlacedProposal } from '@web/spaces/canvas/use-node-creation';
 import { useCurrentUserStore } from '@web/stores/current-user';
 
@@ -292,6 +294,24 @@ describe('runStepsFor on nodes already on the canvas (inner#2039 design 5.6)', (
     expect(step?.request.params.images).toEqual([{ [FROM_NODE_KEY]: fox }]);
     expect(fromNodeIdsOf(step!.request.params)).toEqual([fox]);
     expect(JSON.stringify(steps)).not.toContain('https://cdn/old-fox.png');
+  });
+
+  it('sends what a pose image means, and drops it once that image is made again (inner#1827)', () => {
+    const catalog = { ...CATALOG, image: [T2I, { ...I2I, params: { images: { ...I2I.params.images!, mention: 'image {n}' } } }] };
+    const pose = freshScene();
+    const fox = seedPicture('Fox', 't2i', 'paint', ['a red fox'], 'https://cdn/pose.png');
+    canvasSpace.nodeDataMap(getDoc(docName.canvasSpace('p', 's')), fox)!.set('pose', pose);
+    const night = seedPicture('Night', 'i2i', 'edit', ['make it night ', { id: fox, label: 'Fox' }]);
+    canvasSpace.addEdge('p', 's', { id: `${fox}->${night}`, source: fox, target: night });
+    const words = poseWords(pose, '{{ref:images:1}}');
+    const input = { projectId: 'p', spaceId: 's', catalog, keyPlan: undefined };
+    expect(String(taskRequestForNode({ ...input, nodeId: night }).params.prompt).startsWith(`${words}\n\nmake it night`)).toBe(true);
+
+    const rerun = (id: string, name: string): Node => ({ existing: id, role: 'generate', type: 'image', name, rerun: true }) as unknown as Node;
+    const proposal = { nodes: [rerun(fox, 'Fox'), rerun(night, 'Night')], edges: [], rationale: '', spaceId: 's', spaceName: 'Animals' } as CanvasProposal;
+    const step = runStepsFor({ ...input, proposal, nodeIds: [fox, night] }).find((one) => one.node_id === night);
+    expect(step?.request.params.images).toEqual([{ [FROM_NODE_KEY]: fox }]);
+    expect(String(step?.request.params.prompt).trimStart().startsWith('make it night')).toBe(true);
   });
 
   it('gives a rerun node whose slot holds an upstream step\'s old result that step\'s placeholder, not the old address', () => {

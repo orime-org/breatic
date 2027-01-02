@@ -8,8 +8,9 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { withoutProposed } from "@breatic/shared";
 import { turnToolsContext } from "@server/agent/turn-tools-context.js";
-import { readCanvasesOf, readDocumentsOf, withoutProposed, type ReplayRow } from "@server/agent/history-replay.js";
+import { readCanvasesOf, readDocumentsOf, type ReplayRow } from "@server/agent/history-replay.js";
 
 const usage = { recordServiceCall: () => undefined, recordModelCall: () => undefined } as never;
 const saveToStorage = async () => ({ url: "u", mimeType: "image/png", width: 1, height: 1 });

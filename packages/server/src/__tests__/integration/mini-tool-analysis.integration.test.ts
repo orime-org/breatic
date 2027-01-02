@@ -7,7 +7,7 @@ import type { Hono } from "hono";
 import postgres from "postgres";
 import { z } from "zod";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
-import { getMiniToolsConfig, getNodeTaskConfig, getRedis, getStorageAdapter, initCore, loadLocales, sessionCookieName, setSession } from "@breatic/core";
+import { generationAdmissionRepo, getMiniToolsConfig, getNodeTaskConfig, getRedis, getStorageAdapter, initCore, loadLocales, sessionCookieName, setSession } from "@breatic/core";
 import type * as shared from "@breatic/shared";
 import { miniToolAnalysisRequestSchema, miniToolAnalysisService, runningSlotService, taskRepo } from "@breatic/domain";
 import { fingerprintMiniToolAnalysisInput, miniToolAnalysisRecordSchema, miniToolConsumptionKey, projectMiniToolAnalysisInput, type MiniToolAnalysisKind, type MiniToolAnalysisRecord } from "@breatic/shared/mini-tools";
@@ -704,5 +704,35 @@ describe("analysis tool input and pins (inner#1306 §90 E4-2; design §7.11 分�
     const queued = await sql<{ storage_key: string; kind: string; kept_storage_key: string | null }[]>`SELECT storage_key,kind,kept_storage_key FROM storage_reclaim_queue WHERE storage_key=${editKey}`;
     // A presentation-derived object is registered with its canonical key (frames-split §7.15).
     expect([...queued]).toEqual([{ storage_key: editKey, kind: "derived", kept_storage_key: fixture.sourceKey }]);
+  });
+});
+
+describe("mini-tool analysis admission while new generation is paused (inner#2522)", () => {
+  it("refuses a new analysis with 503 generation_paused and opens no task, node task or hold", async () => {
+    const fixture = await seed();
+    const body = requestFor(fixture);
+    await generationAdmissionRepo.pause("analysis-new");
+    try {
+      const response = await post(body, fixture.ownerCookie);
+      expect(response.status, await response.clone().text()).toBe(503);
+      expect(((await response.json()) as { error: Record<string, unknown> }).error).toMatchObject({ code: 503, reason: "generation_paused" });
+      expect(response.headers.get("Retry-After")).toMatch(/^[1-9]\d*$/);
+      expect(await counts(body.analysisRunId)).toEqual({ tasks: 0, rows: 0, holds: 0 });
+    } finally {
+      await generationAdmissionRepo.resume("analysis-new");
+    }
+  });
+
+  it("answers an analysis accepted before the pause, resent under a new press, with its stored record", async () => {
+    const fixture = await seed();
+    const body = requestFor(fixture);
+    const first = await accepted(await post(body, fixture.ownerCookie));
+    await generationAdmissionRepo.pause("analysis-replay");
+    try {
+      expect(await accepted(await post(body, fixture.ownerCookie))).toEqual(first);
+      expect(await counts(body.analysisRunId)).toEqual({ tasks: 1, rows: 1, holds: 1 });
+    } finally {
+      await generationAdmissionRepo.resume("analysis-replay");
+    }
   });
 });

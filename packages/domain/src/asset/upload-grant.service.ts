@@ -24,6 +24,7 @@
  */
 
 import { storageKey, type DbTx } from "@breatic/core";
+import type { PoseScene } from "@breatic/shared";
 import { resolveOwnerStudioId } from "@domain/asset/asset.service.js";
 import { issueGrant, type GrantAssetSource, type SceneLookTarget, type SpaceUploadTarget, type UploadLanding } from "@domain/asset/upload-grant.repo.js";
 
@@ -65,6 +66,7 @@ export type UploadTarget =
  * @param params.context.generationTaskId - The generation these bytes came out
  *   of, when one did.
  * @param params.context.sceneLook - The 3D object part a picture upload is for.
+ * @param params.context.pose - The figures of a pose image.
  * @param params.context.landing - Where the result lands once registered.
  * @param tx - Optional enclosing upload admission transaction.
  * @returns The minted storage key K and the owner studio it was attributed to.
@@ -88,6 +90,7 @@ export async function issueUploadGrant(params: UploadTarget & {
     assetSource?: GrantAssetSource | null;
     generationTaskId?: string | null;
     sceneLook?: SceneLookTarget | null;
+    pose?: PoseScene | null;
     landing?: UploadLanding | null;
   };
 }, tx?: DbTx): Promise<{ key: string; studioId: string }> {

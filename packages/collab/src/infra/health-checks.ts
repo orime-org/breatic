@@ -74,6 +74,32 @@ export interface CollabHealthProbes {
 }
 
 /**
+ * Whether a document opens within a time limit. However late it opens, it is
+ * closed again: left open it would stay loaded, and every later probe would
+ * answer from memory without loading anything.
+ * @param open - Opens a server-side connection to the document.
+ * @param limitMs - How long it may take, in milliseconds.
+ * @returns True when it opened in time; false when it failed or took longer.
+ */
+export async function opensInTime(open: () => Promise<{ disconnect: () => Promise<unknown> }>, limitMs: number): Promise<boolean> {
+  const opened = open().then(
+    (connection) => {
+      // Best effort: the document loaded, which is what the probe asks.
+      connection.disconnect().catch(() => undefined);
+      return true;
+    },
+    () => false,
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), limitMs); });
+  try {
+    return await Promise.race([opened, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Assemble the `/healthz` check list for the collab service.
  * @param probes - Per-dependency reachability thunks
  * @returns The check array to hand to `startHealthServer`, which core owns

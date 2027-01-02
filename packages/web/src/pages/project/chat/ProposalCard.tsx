@@ -5,8 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, LocateFixed, Plus } from 'lucide-react';
 import * as React from 'react';
 
-import { formatCredits, generationModeKey, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, runsOnRun, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
-import { sumEstimates } from '@breatic/shared/pricing';
+import { generationModeKey, getLocale, MAX_SPACES_PER_PROJECT, promptPlainText, runsOnRun, type CanvasProposal, type ProposalNode, type ModelCatalog, type ProposalPrice } from '@breatic/shared';
 
 import { Button } from '@web/components/ui/button';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@web/components/ui/popover';
@@ -16,7 +15,8 @@ import { voicesApi } from '@web/data/api/voices';
 import { withNames } from '@web/lib/slotted-text';
 import { canvasMenuRows } from '@web/pages/project/chat/proposal-canvas-menu';
 import { ProposalSurroundingsContext } from '@web/pages/project/chat/proposal-surroundings';
-import { toastExecuteFailure } from '@web/spaces/canvas/generate/execute-error-message';
+import { proposalTotal } from '@web/pages/project/chat/proposal-total';
+import { sayExecuteFailure } from '@web/spaces/canvas/generate/execute-error-message';
 import { withFirstVoices } from '@web/spaces/canvas/generate/first-voice-query';
 import { runsOnGoneModel, runStepsFor } from '@web/spaces/canvas/generate/node-task-request';
 import { useSpaceOpenRequestStore, type SpaceOpenRequest, type SpaceOpenRequestState } from '@web/stores/space-open-request';
@@ -147,18 +147,7 @@ export const ProposalCard = React.memo(function ProposalCard({
 
   const rows = React.useMemo(() => canvasMenuRows(spaces, activeSpaceId), [spaces, activeSpaceId]);
   const full = spaces.length >= MAX_SPACES_PER_PROJECT;
-  const total = React.useMemo(() => {
-    const sum = sumEstimates((proposal.prices ?? []).map((price) => price.estimate));
-    if (sum === undefined) return null;
-    const credits = formatCredits(sum.credits, locale);
-    // A sum holding a run that may cost more and one that may cost less bounds nothing either way, as the Agent's
-    // total line says too; runs it leaves out are then named, since "about" alone would read as the whole cost.
-    if (sum.ceiling && sum.left > 0) return t('chat.proposal.totalLeftOut', { credits, count: sum.left });
-    if (sum.floor && !sum.ceiling) return t('chat.proposal.totalAtLeast', { credits });
-    if (sum.ceiling && !sum.floor) return t('chat.proposal.totalAtMost', { credits });
-    return t('chat.proposal.total', { credits });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the total line reads the active locale
-  }, [proposal.prices, locale]);
+  const total = React.useMemo(() => proposalTotal(proposal.prices, locale), [proposal.prices, locale]);
 
   // Run waits in runOnce under one intent per card, so a press still on its way keeps the button waiting after the
   // card is drawn again (the Agent column folded and opened, the conversation switched back) and a second press joins
@@ -243,7 +232,9 @@ export const ProposalCard = React.memo(function ProposalCard({
         return { project_id: projectId, space_id: placed.spaceId, steps };
       },
       send: (key, body: Parameters<typeof canvasApi.createRun>[0]) => canvasApi.createRun(body, key),
-      onFailure: (err) => toastExecuteFailure(err, t),
+      onFailure: async (err) => {
+        await sayExecuteFailure(err, t);
+      },
     });
   }, [place, runIntent, catalog, queryClient, projectId, proposal, t]);
 

@@ -10,6 +10,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import type { PoseScene } from '@breatic/shared';
 
 const h = vi.hoisted(() => ({
   toast: { warning: vi.fn(), error: vi.fn(), success: vi.fn(), info: vi.fn() },
@@ -163,6 +164,14 @@ describe('uploadIntoNode', () => {
     await expect(uploadIntoNode(TARGET, FILE)).resolves.toBeUndefined();
     expect(h.reportNodeTaskFailure).toHaveBeenCalledWith('task-1');
     expect(getRetryUpload('p1', 's1', 'task-1')?.file).toBe(FILE);
+  });
+
+  it('sends the figures of a pose image with its ticket, and keeps them with the file for Retry (inner#1827)', async () => {
+    const pose: PoseScene = { v: 1, w: 1024, h: 1024, figures: [{ id: 1, kind: 'dog', facing: 'right', preset: 'stand', build: 1, size: 1, x: 0.5, y: 0.5, bones: { body: [0, 1], neck: [0, 1], head: [0, 1], tail: [0, 1], rF1: [0, 1], rF2: [0, 1], lF1: [0, 1], lF2: [0, 1], rH1: [0, 1], rH2: [0, 1], lH1: [0, 1], lH2: [0, 1] } }] };
+    h.sendFileAndFinish.mockRejectedValue(new BytesNotDelivered(new TypeError('offline')));
+    await uploadIntoNode(TARGET, FILE, { tag: { pose } });
+    expect(h.requestUploadTicket).toHaveBeenCalledWith(expect.objectContaining({ nodeId: 'n1', pose }), undefined);
+    expect(getRetryUpload('p1', 's1', 'task-1')).toEqual({ file: FILE, context: { pose } });
   });
 
   it('toasts a finish the server recorded as failed', async () => {

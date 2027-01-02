@@ -73,7 +73,7 @@ const FORCES = [
  */
 function formula(geometry: number, standard: number, detailed: number, extreme: number): string {
   return `{"total_price": ((generate_parts or texture = false) ? ${geometry} : (texture_quality = "detailed" ? ${detailed} : (texture_quality = "extreme" ? ${extreme} : ${standard})))`
-    + ' + (geometry_quality = "detailed" ? 240000 : 0) + (smart_low_poly ? 120000 : 0) + (generate_parts ? 240000 : 0)}';
+    + ' + (geometry_quality = "detailed" ? 200000 : 0) + (smart_low_poly ? 100000 : 0) + (generate_parts ? 200000 : 0)}';
 }
 
 /**
@@ -103,17 +103,17 @@ export const RAW_CATALOG = {
     entry({
       name: T23D, mode: 't23d', takes_prompt: true, prompt_max_length: 1024,
       params: { ...COMMON, negative_prompt: { description: 'Negative prompt', fill: 'panel', label: 'Negative prompt', type: 'text', max_length: 255, default: '' } },
-      pricing: { base_price: 240_000, formula: formula(120_000, 240_000, 360_000, 480_000), discount_rate: 100 },
+      pricing: { base_price: 200_000, formula: formula(100_000, 200_000, 300_000, 400_000), discount_rate: 100 },
     }),
     entry({
       name: I23D, variant: 'Image-to-3D', mode: 'i23d', takes_prompt: false,
       params: { ...COMMON, ...IMAGE_ONLY, image: { description: 'Front view', fill: 'canvas', accepts: 'image', default: null } },
-      pricing: { base_price: 360_000, formula: formula(240_000, 360_000, 480_000, 600_000), discount_rate: 100 },
+      pricing: { base_price: 300_000, formula: formula(200_000, 300_000, 400_000, 500_000), discount_rate: 100 },
     }),
     entry({
       name: MULTIVIEW, variant: 'Multi-view', mode: 'i23d', takes_prompt: false,
       params: { ...COMMON, ...IMAGE_ONLY, images: { description: 'Views', fill: 'canvas', accepts: 'image', type: 'list', min_items: 2, max_items: 4, default: [] } },
-      pricing: { base_price: 360_000, formula: formula(240_000, 360_000, 480_000, 600_000), discount_rate: 100 },
+      pricing: { base_price: 300_000, formula: formula(200_000, 300_000, 400_000, 500_000), discount_rate: 100 },
     }),
   ],
 };

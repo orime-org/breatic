@@ -8,8 +8,8 @@
  * to; the conversation list needs to redraw when it changes. Its own store,
  * because the reader is a pages hook and `stores/` may not import from
  * `pages/`.
- * Written only by `chat-sessions` and `chat-live`, read only by
- * `useAgentMarks`.
+ * Written only by `chat-sessions`, `chat-live` and, for what a turn asks, the
+ * chat panel; read only by `useAgentMarks`.
  */
 
 import { create } from 'zustand';
@@ -17,6 +17,8 @@ import { create } from 'zustand';
 interface RunningTurnsState {
   /** Present and true while that conversation has a turn running here. */
   byConversation: Record<string, true>;
+  /** Present and true while a local Agent's program asks the user something there (inner#2487). */
+  asking: Record<string, true>;
   /**
    * Counted up each time a sync marked a finished turn as seen (inner#2250),
    * which is when the rail's statuses are worth reading again.
@@ -24,7 +26,7 @@ interface RunningTurnsState {
   readAdvances: number;
 }
 
-const useStore = create<RunningTurnsState>(() => ({ byConversation: {}, readAdvances: 0 }));
+const useStore = create<RunningTurnsState>(() => ({ byConversation: {}, asking: {}, readAdvances: 0 }));
 
 /** The store, for the hook that marks the conversation list. */
 export const useRunningTurns = useStore;
@@ -52,6 +54,18 @@ export function noteTurnSettled(conversationId: string): void {
   });
 }
 
+/**
+ * Record that the turn on this page asks the user something, or does no more.
+ * @param conversationId - The conversation.
+ * @param asks - Whether it asks.
+ */
+export function noteTurnAsking(conversationId: string, asks: boolean): void {
+  useStore.setState((s) => {
+    const { [conversationId]: _was, ...rest } = s.asking;
+    return { asking: asks ? { ...rest, [conversationId]: true as const } : rest };
+  });
+}
+
 /** Record that a sync marked a finished turn as seen (inner#2250). */
 export function noteReadAdvanced(): void {
   useStore.setState((s) => ({ readAdvances: s.readAdvances + 1 }));
@@ -59,5 +73,5 @@ export function noteReadAdvanced(): void {
 
 /** Forget every conversation, for leaving the project. */
 export function clearRunningTurns(): void {
-  useStore.setState({ byConversation: {} });
+  useStore.setState({ byConversation: {}, asking: {} });
 }

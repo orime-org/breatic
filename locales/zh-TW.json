@@ -253,9 +253,6 @@
       "invalidParam": "「{name}」的值這個工具不支援。",
       "foreignSource": "這個檔案無法處理。",
       "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-      "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
-      "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
-      "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
       "resultTooLarge": "這張圖片太大，不能再放大這麼多倍。",
       "clipsTooLarge": "這些片段加起來太大，無法拼接。",
       "joinClipCount": "拼接需要 2 到 {max} 個片段。",
@@ -318,16 +315,24 @@
       "not_configured": "這個部署還沒設定好 {model}：需要設定 {envVars}。",
       "upstream_not_bound": "{model} 不透過 {upstream} 提供。",
       "input_limit": {
-        "characters_max": "{model} 的{field}最多 {max, number} 個字元。",
-        "characters_min": "{model} 的{field}至少要 {min, number} 個字元。",
-        "line_characters_max": "{model} 的{field}每行最多 {max, number} 個字元。",
-        "item_characters_max": "{model} 的{field}每條最多 {max, number} 個字元。",
-        "lines_max": "{model} 的{field}最多 {max, number} 行。",
-        "chinese_characters_max": "{model} 的{field}最多 {max, number} 個漢字。",
-        "bytes_max": "{model} 的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
-        "seconds_max": "{model} 每次呼叫的{field}最長 {max, number} 秒。",
-        "seconds_min": "{model} 每次呼叫的{field}至少要 {min, number} 秒。",
-        "unsupported": "{model} 無法以目前的設定執行，請修改設定或選另一個模型。",
+        "characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 個字元。",
+        "characters_min": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}至少要 {min, number} 個字元。",
+        "line_characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}每行最多 {max, number} 個字元。",
+        "item_characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}每條最多 {max, number} 個字元。",
+        "lines_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 行。",
+        "chinese_characters_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 個漢字。",
+        "bytes_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}的{field}最多 {max, number} 位元組（一個中日韓字元算 3 位元組，一個英文字母算 1 位元組）。",
+        "seconds_max": "{by, select, way {這種方式} tool {這個工具} other {{model} }}每次呼叫的{field}最長 {max, number} 秒。",
+        "seconds_min": "{by, select, way {這種方式} tool {這個工具} other {{model} }}每次呼叫的{field}至少要 {min, number} 秒。",
+        "media_format": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}只接受 {formats} 格式的檔案，這個是 {actual}。",
+        "media_bytes_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}最大接受 {max} 的檔案，這個是 {actual}。",
+        "media_side_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求寬和高都不超過 {max, number} 像素，這個是 {actual}。",
+        "media_side_min": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求寬和高都至少 {min, number} 像素，這個是 {actual}。",
+        "media_pixels_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求總像素（寬 × 高）不超過 {max, number}，這個是 {actual}。",
+        "media_pixels_min": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求總像素（寬 × 高）至少 {min, number}，這個是 {actual}。",
+        "media_ratio_max": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}要求長邊不超過短邊的 {max, number} 倍，這個是 {actual}。",
+        "media_sizes": "{field}：{by, select, way {這種方式} tool {這個工具} other {{model} }}只接受這些尺寸：{sizes}，這個是 {actual}。",
+        "unsupported": "{by, select, way {這種方式無法以目前的設定執行，請修改設定或選另一種方式。} tool {這個工具無法以目前的設定執行，請修改設定。} other {{model} 無法以目前的設定執行，請修改設定或選另一個模型。}}",
         "relaxed_moderation": "開啟寬鬆審核時，{model} 不支援目前的{field}設定。請修改它，或關閉寬鬆審核。"
       },
       "input_field": {
@@ -337,7 +342,9 @@
         "style": "風格",
         "video": "影片",
         "audio": "音訊",
-        "source_audio": "原錄音"
+        "source_audio": "原錄音",
+        "reference_image": "參考圖片",
+        "style_image": "風格圖片"
       }
     },
     "document": {
@@ -356,6 +363,10 @@
     "spend_cap": {
       "member": "你本月在這個工作室的花費已達上限（{limit} 點數）。需要更多請聯絡工作室管理員。",
       "studio": "這個工作室本月的花費已達上限。請聯絡工作室管理員。"
+    },
+    "generation": {
+      "paused": "Breatic 即將更新，暫時不接收新的生成，已提交的任務會照常完成。請幾分鐘後再試。",
+      "operator_invalid": "操作者名稱須為 1 到 128 個可見字元。"
     }
   },
   "chat": {
@@ -462,7 +473,7 @@
     },
     "message": {
       "interrupted": "已停止",
-      "truncated": "已達長度上限",
+      "truncated": "這次沒寫完，傳送「繼續」可以接著寫",
       "waiting": "正在回覆",
       "consolidating": "正在整理這則對話的記憶…",
       "blocked": "等你回答",
@@ -705,6 +716,74 @@
       "delete": "刪除",
       "listAria": "等待智能體讀取的訊息"
     },
+    "local": {
+      "away": "離線",
+      "thisComputer": "這台電腦",
+      "folder": "專案資料夾",
+      "openFolder": "開啟資料夾",
+      "changeFolder": "換一個資料夾…",
+      "folderMissing": "找不到專案資料夾，可能已被移走或刪除。",
+      "folderChosen": "之後都用這個資料夾",
+      "folderRefused": "不能用這個資料夾。請不要選使用者主目錄，也不要選包含它的資料夾。",
+      "elsewhere": "在「{name}」上執行",
+      "moveHere": "移到這台電腦",
+      "moved": "之後在這台電腦上執行，訊息都帶過來了",
+      "waitingAway": "等「{name}」上的桌面版上線，上線後自動開始。",
+      "placeholder": "讓它做點什麼，或按 + 加檔案…",
+      "empty": "它能編輯這個專案，也能用專案資料夾裡的檔案。",
+      "giveFailed": "檔案沒能複製到專案資料夾，請重試。",
+      "working": "正在做",
+      "workingOn": "正在做：{detail}",
+      "show": "去看",
+      "goneSpace": "已刪除的空間",
+      "chooseProgram": "選擇程式",
+      "itsProgram": "執行它的程式",
+      "ask": {
+        "heading": "{name} 需要你同意這一步",
+        "once": "允許一次",
+        "always": "一律允許",
+        "deny": "不允許"
+      },
+      "answered": {
+        "once": "你允許了一次：{detail}",
+        "always": "你設為一律允許：{detail}",
+        "deny": "你沒有允許：{detail}"
+      },
+      "step": {
+        "command": "執行了 {detail}",
+        "write": "寫了 {detail}",
+        "read": "讀了 {detail}",
+        "web": "查了網頁 {detail}",
+        "plan": "規劃了步驟",
+        "other": "用了 {detail}",
+        "failed": "沒有成功：{detail}",
+        "outside": "用不了 {detail}，它在專案資料夾外面。按 + 新增後，它就能用。",
+        "watched": "看了或聽了媒體",
+        "watchFailed": "看或聽媒體沒有成功",
+        "placed": "在「{space}」放置了 {count} 個節點{generating, select, yes {，並開始生成} other {}}",
+        "edited": "編輯了「{space}」{generating, select, yes {，並開始生成} other {}}",
+        "arranged": "整理了「{space}」裡的 {count} 個節點",
+        "replied": "回覆了「{space}」裡的註解",
+        "space": "建立了「{space}」",
+        "undone": "復原了在「{space}」的上一步",
+        "uploaded": "上傳了 {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} 尚未登入。登入後傳送「繼續」，它會接著做。",
+        "local_quota": "{name} 的額度用完了。等額度重置，或者在設定裡換一個程式，然後傳送「繼續」，它會接著做。",
+        "local_program_failed": "{name} 出錯停下了。傳送「繼續」再試一次，也可以先換一個程式。",
+        "local_no_program": "這台電腦還沒有選好能用的程式。選好後傳送「繼續」，它會接著做。",
+        "local_folder_missing": "找不到專案資料夾，可能已被移走或刪除。重新選好資料夾後傳送「繼續」，它會接著做。",
+        "client_gone": "桌面版結束或中斷連線了，這次做到這裡中斷。開啟桌面版後傳送「繼續」，它會接著做。"
+      },
+      "remedy": {
+        "local_signed_out": "登入",
+        "local_quota": "換一個程式",
+        "local_program_failed": "換一個程式",
+        "local_no_program": "選擇程式",
+        "local_folder_missing": "重新選擇資料夾"
+      }
+    },
     "agent": {
       "untitled": "未命名智能體",
       "new": "新增智能體",
@@ -716,6 +795,24 @@
         "role": "角色",
         "create": "建立",
         "save": "儲存"
+      },
+      "home": {
+        "label": "在哪裡執行",
+        "online": "線上",
+        "onlineDesc": "隨時可用，思考會扣點數",
+        "local": "本機",
+        "localAway": "本機，離線",
+        "localDesc": "在你的電腦上執行，能寫程式碼、用你的檔案，思考用你自己的帳號，生成和看影片、聽聲音會扣點數",
+        "program": "由 {name} 執行",
+        "noProgram": "還沒選擇執行它的程式",
+        "choose": "選擇",
+        "change": "更換",
+        "folderToMake": "建立時會新增這個資料夾，它能讀寫裡面的所有檔案。",
+        "folderUse": "它能讀寫這個資料夾裡的所有檔案。",
+        "folderShared": "這個專案的本機智能體共用它，可以在聊天面板上更換。",
+        "folderMissing": "找不到這個資料夾，可能已被移走或刪除。重新選好才能建立。",
+        "folderFailed": "專案資料夾沒有建成，請換一個資料夾再試。",
+        "chooseFolder": "選擇資料夾"
       },
       "role": {
         "general": "通用",
@@ -782,6 +879,7 @@
       "arrangeGrid": "網格排列",
       "arrangeRow": "橫向排列",
       "arrangeColumn": "縱向排列",
+      "arrangeFlow": "按連線排列",
       "download": "批次下載",
       "insertDocument": "插入到文件"
     },
@@ -839,7 +937,9 @@
       "locked": "此項目已鎖定，解除鎖定後才能進行變更。",
       "handling": "此項目還有任務在執行。開啟它的任務清單。",
       "notYours": "這則註解不是你寫的。",
-      "remote": "這項內容正被他人移動。"
+      "remote": "這項內容正被他人移動。",
+      "lockedStay": "{count} 個鎖定的節點留在原位，解除鎖定後才能整理。",
+      "remoteStay": "{count} 個節點正被他人移動，留在原位。"
     },
     "annotation": {
       "placeholder": "寫下註解 · Enter 確認",
@@ -1328,6 +1428,7 @@
       "force": {
         "draft_480p": "樣片固定 480p",
         "hdr_4k": "HDR 固定 4K",
+        "last_frame_1080p": "尾幀固定 1080p",
         "prime_4k": "4K 需要 Prime"
       }
     },
@@ -1340,6 +1441,7 @@
       "lock": "鎖定節點",
       "unlock": "解除鎖定節點",
       "resetEmpty": "重設為空白圖片",
+      "pose": "生成姿勢圖",
       "history": "歷史記錄",
       "annotate": "註解",
       "snapshot": "儲存快照",
@@ -1412,6 +1514,101 @@
         "ratio": "比例",
         "resolution": "解析度",
         "color": "顏色"
+      }
+    },
+    "pose": {
+      "title": "姿勢圖",
+      "addPerson": "新增人物",
+      "addAnimal": "新增動物",
+      "forward": "移到前面",
+      "backward": "移到後面",
+      "empty": "還沒有人物或動物",
+      "choose": "按一下一個人物或動物來調整",
+      "full": "一張圖片最多 {max} 個",
+      "pose": "姿勢",
+      "facing": "朝向",
+      "flip": "左右翻轉",
+      "gender": "性別",
+      "female": "女",
+      "male": "男",
+      "age": "年齡",
+      "height": "身高",
+      "build": "體型",
+      "preset": {
+        "run": "奔跑",
+        "squat": "蹲下",
+        "kneel": "跪下",
+        "rear": "揚蹄",
+        "lieAnimal": "臥下"
+      },
+      "facings": {
+        "front": "正面",
+        "back": "背面",
+        "left": "左側",
+        "right": "右側"
+      },
+      "ages": {
+        "child": "兒童",
+        "teen": "少年",
+        "adult": "成年",
+        "elder": "老年"
+      },
+      "builds": {
+        "slim": "瘦",
+        "ordinary": "標準",
+        "sturdy": "壯",
+        "heavy": "胖"
+      },
+      "kinds": {
+        "person": "人物",
+        "dog": "狗",
+        "cat": "貓",
+        "horse": "馬"
+      },
+      "note": "跟圖片一起傳送給模型的說明",
+      "words": {
+        "image": "{image} 是姿勢示意圖片，只用來說明構圖和姿勢。圖片裡{people, select, yes {每個彩色人形代表一個真人，顏色只區分身體部位（灰色軀幹，藍色右臂，紅色左臂，綠色右腿，紫色左腿{animals, select, yes {；動物的前腿用手臂的顏色} other {}}），跟皮膚和衣服無關，白底也不是背景；衣服的款式和顏色依提示詞和場景重新設計，左右袖子、左右褲管同色。} other {顏色只區分身體部位（灰色軀幹，藍色右前腿，紅色左前腿，綠色右後腿，紫色左後腿），跟皮毛無關，白底也不是背景。}}{several, select, yes {從左到右共 {count} 個：{figures}} other {圖片裡是{figures}}}。照圖片裡的位置、姿勢、朝向、高矮和胖瘦來畫。{people, select, yes {人物是誰、多大年紀、穿什麼，提示詞裡另外寫了的，以提示詞為準。} other {}}",
+        "person": "{who}，身高約 {height}{build, select, slim {，身材偏瘦} sturdy {，身材壯實} heavy {，身材肥胖} other {}}，{pose}，{facing}",
+        "animal": "{who}{build, select, slim {，身材偏瘦} sturdy {，身材壯實} heavy {，身材肥胖} other {}}，{pose}，{facing}",
+        "nth": "第 {n} 個，{figure}",
+        "between": "；",
+        "placed": "{pose}，手腳的具體位置照圖片",
+        "placedAnimal": "{pose}，腿腳的具體位置照圖片",
+        "drawn": "姿勢照圖片",
+        "who": {
+          "femaleChild": "小女孩",
+          "femaleTeen": "少女",
+          "femaleAdult": "成年女性",
+          "femaleElder": "老年女性",
+          "maleChild": "小男孩",
+          "maleTeen": "少年",
+          "maleAdult": "成年男性",
+          "maleElder": "老年男性",
+          "dog": "狗",
+          "cat": "貓",
+          "horse": "馬"
+        },
+        "pose": {
+          "stand": "站著",
+          "sit": "坐在椅子或凳子上",
+          "walk": "走路",
+          "run": "奔跑",
+          "squat": "蹲著",
+          "kneel": "跪著",
+          "lie": "躺著",
+          "wave": "揮手",
+          "sitAnimal": "坐著",
+          "lieAnimal": "臥著",
+          "rear": "前腿揚起"
+        },
+        "facing": {
+          "front": "正面朝向鏡頭",
+          "back": "背對鏡頭，看不到臉",
+          "left": "側身，朝畫面左邊",
+          "right": "側身，朝畫面右邊",
+          "lieLeft": "側面視角，臉朝上，頭在圖片右邊",
+          "lieRight": "側面視角，臉朝上，頭在圖片左邊"
+        }
       }
     },
     "history": {
@@ -1942,9 +2139,6 @@
         "sourceTooLargeToExpand": "這張圖片已經到外擴能做的最大尺寸。",
         "ratioTooLarge": "超出外擴能為這張圖片做到的最大尺寸",
         "sourceTooLong": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {amount} {unit, select, seconds {秒} other {分鐘}}以內的{kind, select, video {影片} other {音訊}}。",
-        "sourceTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {size} 以內的檔案。",
-        "sourceFrameTooLarge": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {width} × {height} 以內的影片。",
-        "sourceFormat": "{by, select, way {用這種方式只能} other {這個工具只}}處理 {formats} 格式的檔案。",
         "noUsableFactor": "這張圖片太大，用這種方式不能再放大。",
         "joinClips": "片段 · 依順序拼接，可拖曳調整",
         "joinCrossfadeCap": "最多 {cap} 秒：最短片段（{shortest} 秒）的一半",
@@ -4334,6 +4528,7 @@
     "loading": "載入中…",
     "clipboardError": "複製失敗",
     "nextPageError": "下一頁沒能載入。",
+    "partUnavailable": "這部分沒有載入，請重新整理頁面後再試。",
     "pageUnavailable": {
       "message": "這個頁面未能載入。",
       "action": "重新整理"
@@ -5009,6 +5204,7 @@
         "errorDuplicate": "存在相同路徑的檔案，請重新選擇沒有衝突的檔案集合。",
         "errorUpload": "模型上傳失敗，請重試。",
         "errorLoad": "模型載入失敗，請重試。",
+        "unavailable": "匯入功能沒有載入，請重新整理頁面後再試。",
         "limit": {
           "input": "所選檔案共 {actual} MiB，上限 {allowed} MiB。",
           "files": "共 {actual} 個檔案，上限 {allowed} 個。",
@@ -5255,6 +5451,7 @@
     "zoomIn": "放大",
     "fit": "適應",
     "fitAria": "適應視窗",
+    "tidyUp": "一鍵整理",
     "snap": {
       "on": "啟用對齊格線",
       "off": "停用對齊格線",
@@ -5809,7 +6006,8 @@
       "trigger": "說明",
       "manual": "使用手冊",
       "contact": "聯絡支援",
-      "changelog": "更新記錄"
+      "changelog": "更新記錄",
+      "feishuGroup": "飛書群組"
     }
   },
   "projectJoin": {
@@ -6212,6 +6410,39 @@
       "audio": "音訊",
       "tts": "配音",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "本機智能體",
+    "intro": "選一個裝在這台電腦上的程式。這台電腦上的本機智能體都由它執行，思考用你自己的帳號，不扣點數；生成和看影片、聽聲音會扣點數。",
+    "others": "其他程式",
+    "search": "搜尋",
+    "noMatch": "沒有找到",
+    "untried": "我們還沒試過",
+    "missing": "沒有安裝",
+    "outdated": "裝好了，版本太舊，更新後才能用",
+    "installing": "正在安裝",
+    "installingPercent": "正在安裝 {percent}%",
+    "signedOut": "裝好了，還沒登入",
+    "signingIn": "在瀏覽器裡完成登入",
+    "ready": "可以用",
+    "readyInUse": "所有本機智能體都用它",
+    "needsPackages": "在終端機裡執行這條指令，再點重試：",
+    "installFailed": "沒裝上：{message}",
+    "signInFailed": "沒登入：{message}",
+    "install": "安裝",
+    "update": "更新",
+    "retry": "重試",
+    "signIn": "登入",
+    "use": "使用",
+    "inUse": "正在使用",
+    "actionFailed": "沒有成功，請重試。",
+    "loadFailed": "沒能載入這台電腦上的程式。",
+    "getClient": {
+      "title": "本機智能體在桌面版裡用",
+      "body": "它由你電腦上的 Claude Code、Codex 等程式執行，要先安裝 Breatic 桌面版。",
+      "action": "下載桌面版",
+      "comingSoon": "桌面版即將推出"
     }
   },
   "credits": {

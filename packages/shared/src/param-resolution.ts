@@ -14,6 +14,7 @@
  */
 
 import { extractPromptText } from "@shared/agent/extract-prompt.js";
+import type { MissingSource } from "@shared/missing-sources.js";
 import { paramsForMode } from "@shared/param-modes.js";
 import type { ParamBound, ParamDescriptor, ParamForce, ParamGate, ParamScalar } from "@shared/types/model-catalog.js";
 
@@ -71,10 +72,19 @@ export interface AppliedForces {
 /**
  * The params a condition reads.
  * @param when - The condition.
- * @returns Their names, the switch first.
+ * @returns Their names, the switch first and the input last.
  */
 export function gateParams(when: ParamGate): string[] {
-  return [...(when.flag_on !== undefined ? [when.flag_on] : []), ...Object.keys(when.equals ?? {})];
+  return [...(when.flag_on !== undefined ? [when.flag_on] : []), ...Object.keys(when.equals ?? {}), ...(when.filled !== undefined ? [when.filled] : [])];
+}
+
+/**
+ * Whether an input holds nothing.
+ * @param value - What it holds.
+ * @returns True for nothing, an empty address and an empty list.
+ */
+function isEmpty(value: unknown): boolean {
+  return value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
 }
 
 /**
@@ -85,6 +95,7 @@ export function gateParams(when: ParamGate): string[] {
  */
 export function gateHolds(when: ParamGate, params: Readonly<Record<string, unknown>>): boolean {
   if (when.flag_on !== undefined && params[when.flag_on] !== true) return false;
+  if (when.filled !== undefined && isEmpty(params[when.filled])) return false;
   return Object.entries(when.equals ?? {}).every(([key, value]) => params[key] === value);
 }
 
@@ -116,6 +127,32 @@ export function applyForces(
     if (changedBy.length === 0) break;
   }
   return { params: out, forcedBy, unsettled: changedBy };
+}
+
+/**
+ * Each input a mode asks for, as filled, so what a forced value holds shows before the user has picked them.
+ * @param needs - What a run in the mode needs, from `missingSources`.
+ * @returns The inputs required by themselves; one of several that would do is not among them.
+ */
+export function asFilled(needs: readonly MissingSource[]): Record<string, true> {
+  return Object.fromEntries(needs.flatMap(([name, ...others]) => (name !== undefined && others.length === 0 ? [[name, true] as const] : [])));
+}
+
+/**
+ * {@link applyForces} for a mode whose inputs live beside the params, as the panel holds them.
+ * @param forces - The model's forced values.
+ * @param params - The params to apply them to; not modified.
+ * @param needs - What a run in the mode needs, from `missingSources`.
+ * @returns As `applyForces`, the inputs left out of the params.
+ */
+export function applyForcesInMode(
+  forces: readonly ParamForce[],
+  params: Readonly<Record<string, unknown>>,
+  needs: readonly MissingSource[],
+): AppliedForces {
+  const applied = applyForces(forces, { ...params, ...asFilled(needs) });
+  const held = Object.keys(applied.forcedBy).map((name) => [name, applied.params[name]] as const);
+  return { ...applied, params: { ...params, ...Object.fromEntries(held) } };
 }
 
 /**

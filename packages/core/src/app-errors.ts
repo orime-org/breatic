@@ -8,7 +8,8 @@
  * middleware converts them to structured JSON responses.
  */
 
-import { formatCredits, getActiveLocale, t, TIER_LIMIT_REASON, type ProjectCreditsView, type TierLimitReached } from "@breatic/shared";
+import { formatCredits, GENERATION_PAUSED_REASON, getActiveLocale, t, TIER_LIMIT_REASON, type ProjectCreditsView, type TierLimitReached } from "@breatic/shared";
+import { getGenerationAdmissionConfig } from "@core/config/generation-admission.js";
 
 /** Base application error with an HTTP status code. */
 export class AppError extends Error {
@@ -48,6 +49,22 @@ export class UnavailableError extends AppError {
     super(503, message);
     this.name = "UnavailableError";
     this.reason = reason;
+  }
+}
+
+/**
+ * New generation is paused for a deployment (inner#2522): a 503 the browser tells apart by `reason`, with the wait
+ * the error handler sends as `Retry-After`.
+ */
+export class GenerationPausedError extends UnavailableError {
+  /** Whole seconds to wait before asking again. */
+  public readonly retryAfterSeconds: number;
+
+  /** Construct the refusal in the request's language, with the configured wait. */
+  constructor() {
+    super(t("server.generation.paused"), GENERATION_PAUSED_REASON);
+    this.name = "GenerationPausedError";
+    this.retryAfterSeconds = getGenerationAdmissionConfig().retry_after_seconds;
   }
 }
 

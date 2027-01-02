@@ -35,10 +35,12 @@ import {
   MEMORY_TOOL_NAMES as REAL_MEMORY_TOOL_NAMES,
   UNDERSTAND_MEDIA as REAL_UNDERSTAND_MEDIA,
   WEB_FETCH as REAL_WEB_FETCH,
+  GET_CANVAS_CAPABILITIES as REAL_GET_CANVAS_CAPABILITIES,
+  GET_MODEL_USAGE as REAL_GET_MODEL_USAGE,
+  GET_PRODUCT_GUIDE as REAL_GET_PRODUCT_GUIDE,
+  GET_SKILL as REAL_GET_SKILL,
 } from "../../../../domain/src/agent/tools/tool-names.js";
 import { STOPPED_BY_USER as REAL_STOPPED_BY_USER } from "../../../../domain/src/agent/tools/failure.js";
-// The shape a stored reply keeps a read document in, which the history replay parses with.
-import { readDocumentSchema as REAL_READ_DOCUMENT_SCHEMA } from "../../../../domain/src/agent/tools/read-document.js";
 // Pure rules about an address a caller hands over, which the routes read off
 // the barrel since they moved there (inner#1315); real, so a route checks an
 // address the way it does in production.
@@ -52,6 +54,7 @@ import {
 // route names it on the row, on the job and against the charge, and a copy
 // here would let all three drift from it while the suite stayed green.
 import { UNDERSTAND_PINS as REAL_UNDERSTAND_PINS } from "../../../../domain/src/understand/types.js";
+import { shortfallLine as REAL_SHORTFALL_LINE } from "../../../../domain/src/credit/shortfall-line.js";
 import { creditsForUsd as REAL_CREDITS_FOR_USD } from "../../../../domain/src/credit/usage-cost.js";
 import {
   instructionsText as REAL_INSTRUCTIONS_TEXT,
@@ -542,6 +545,7 @@ export const coreMock = async (importOriginal: () => Promise<Record<string, unkn
     // its account version, actor lock and consumer registry independently.
     readSessionIdentity: vi.fn(async () => ({ userId: "user-1", accessVersion: 0 })),
     registerAccountConsumer: vi.fn(async () => ({ isActive: () => true, release: async () => {} })),
+    generationAdmissionRepo: { assertOpen: vi.fn(async () => {}), assertOpenNow: vi.fn(async () => {}), readPause: vi.fn(async () => null) },
     withActorAdmission: vi.fn(async <T>(userId: string, callback: (tx: typeof mocks.activityTransaction, identity: { userId: string; accessVersion: number }) => Promise<T>, expectedVersion = 0): Promise<T> => callback(mocks.activityTransaction, { userId, accessVersion: expectedVersion })),
     // Fixtures across this suite build cookie headers with the bare name;
     // the per-deployment suffix is covered by session-store's own test.
@@ -836,6 +840,7 @@ export const domainMock = async () => ({
   MIN_TASK_CREDIT_COST: 5,
   // Arithmetic, so the real one: a double would be a second copy of the rate.
   creditsForUsd: REAL_CREDITS_FOR_USD,
+  shortfallLine: REAL_SHORTFALL_LINE,
   // Imported here, not at the top: the billing rule reads the deployment's
   // cloud from `@breatic/core`, which this file's `coreMock` stands in for.
   containerCostUsd: (await import("../../../../domain/src/credit/container-cost.js")).containerCostUsd,
@@ -878,7 +883,6 @@ export const domainMock = async () => ({
   GET_GENERATION_TEMPLATE: REAL_GET_GENERATION_TEMPLATE,
   // Read by the turn when it hands the document proposal the open document (inner#1509).
   PROPOSE_DOCUMENT_EDIT: REAL_PROPOSE_DOCUMENT_EDIT,
-  readDocumentSchema: REAL_READ_DOCUMENT_SCHEMA,
   // Read by the turn when it hands the 3D generation proposal the project (inner#1691).
   PROPOSE_SCENE_GENERATION: REAL_PROPOSE_SCENE_GENERATION,
   // Read by the turn when it hands the save its context (inner#1315).
@@ -891,6 +895,11 @@ export const domainMock = async () => ({
   RECORD_TOOL_NAMES: REAL_RECORD_TOOL_NAMES,
   // Read by the turn when it hands the memory tools the turn's memory (#1363).
   MEMORY_TOOL_NAMES: REAL_MEMORY_TOOL_NAMES,
+  // Read by the list of tools a local Agent is lent (inner#2487).
+  GET_CANVAS_CAPABILITIES: REAL_GET_CANVAS_CAPABILITIES,
+  GET_MODEL_USAGE: REAL_GET_MODEL_USAGE,
+  GET_PRODUCT_GUIDE: REAL_GET_PRODUCT_GUIDE,
+  GET_SKILL: REAL_GET_SKILL,
   extFromUrl: REAL_EXT_FROM_URL,
   labelForUrl: REAL_LABEL_FOR_URL,
   userUrlSchema: REAL_USER_URL_SCHEMA,

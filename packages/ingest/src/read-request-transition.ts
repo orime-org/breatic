@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * One Agent read request held by a MediaContainer or a WebReader object
- * (inner#2072 design 4.5, state table F8). An Agent turn starts a read under its
- * own request id and waits for a completion message; the object keeps one
- * record per request, writes a message when it ends, keeps its result for the
- * turn to read, and deletes it once that retention ends.
+ * One read request held by a MediaContainer or a WebReader object (inner#2072).
+ * An Agent turn, or the worker making a copy of a run's file (inner#2134),
+ * starts a read under its own request id and waits for a completion message;
+ * the object keeps one record per request, writes a message when it ends, keeps
+ * its result for the caller to read, and deletes it once that retention ends.
  *
  * A MediaContainer serves one storage key for every reader, so cancelling one
  * request leaves its container running; a WebReader runs one container per

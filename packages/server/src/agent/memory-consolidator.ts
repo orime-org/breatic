@@ -24,7 +24,6 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { parseCreditDecimal } from "@breatic/shared";
 
 import { stepCountIs } from "ai";
 import type { ModelMessage } from "ai";
@@ -37,6 +36,7 @@ import {
   handOffLookups,
   provider,
   resolveKeys,
+  shortfallLine,
 } from "@breatic/domain";
 import { CHARGE_DESCRIPTIONS, gradeFailure, ModelStopped, watchModelCalls, type UsageRecorder } from "@breatic/domain";
 import { noteFailedCall } from "@breatic/provider";
@@ -282,23 +282,10 @@ async function bill(input: ConsolidationBill): Promise<void> {
       },
     );
 
-    if (outcome && parseCreditDecimal(outcome.shortfall) > 0n) {
-      // The pool ran out, or its credits were reassigned while this ran. The
-      // call already happened, so what could not be charged goes to
-      // reconciliation.
-      logger.error(
-        {
-          userId,
-          conversationId,
-          studioId: outcome.studioId,
-          charged: outcome.charged,
-          shortfall: outcome.shortfall,
-        },
-        // The same key the turn's own charge logs under, so one query finds
-        // every model call that ran without being paid for.
-        "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
-      );
-    }
+    // The same key the turn's own charge logs under, so one query finds every
+    // model call that ran without being paid for.
+    const short = shortfallLine(outcome);
+    if (short !== null) logger[short.level]({ userId, conversationId, ...short.fields }, short.message);
   } catch (err) {
     // A recorded request that failed to settle waits pending for the sweep.
     logger.error(

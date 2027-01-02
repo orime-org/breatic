@@ -26,6 +26,7 @@
  */
 
 import { z } from "zod";
+import type { ModelAudioRead } from "@shared/upload/model-audio-types.js";
 import { agentPictureReadSchema, type AgentPictureRead, type AgentPictureSpec } from "@shared/upload/agent-picture.js";
 import { MAX_TIMER_MS } from "@shared/http/constants.js";
 import { untilDeadline, type UntilDeadline } from "@shared/http/deadline.js";
@@ -424,6 +425,8 @@ export interface StoredMediaRead extends MediaNumbers {
   peaks?: PreviewOutcome;
   /** Measured facts of the static JPEG prepared for a model request. */
   agentPicture?: AgentPictureRead;
+  /** What became of the MP3 copy a media read asked for (inner#2134). */
+  modelAudio?: ModelAudioRead;
 }
 
 const previewOutcome = z

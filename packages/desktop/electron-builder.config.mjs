@@ -97,6 +97,9 @@ export function builderConfig(env) {
     // A right-click on the installed launcher icon opens another window (design §5.1).
     // The AppImage writes its own hidden entry for the scheme and has no launcher icon.
     deb: {
+      // electron-builder's own list, which this one replaces, the two packages that hold a
+      // local Agent's commands to the Project's folder, and what the makers' installers download with.
+      depends: ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1", "libsecret-1-0", "bubblewrap", "socat", "curl"],
       desktop: {
         entry: { Actions: "NewWindow;" },
         desktopActions: {

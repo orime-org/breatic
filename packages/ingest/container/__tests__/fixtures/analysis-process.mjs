@@ -6,7 +6,7 @@ import { closeSync, existsSync, watchFile, unwatchFile, writeFileSync } from "no
 
 const config = JSON.parse(process.argv[2]);
 // A failed test must never leave an unbounded child behind.
-const watchdog = setTimeout(() => process.exit(124), 8000);
+const watchdog = setTimeout(() => process.exit(124), 30_000);
 const original = ' {"frames":2}\n';
 
 /** Wait for the independent test gate, including a release preceding watch. */

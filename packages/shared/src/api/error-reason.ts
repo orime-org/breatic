@@ -24,3 +24,9 @@ export const REQUEST_SHAPE_REASON = "request_shape";
  * say which of them a page built before a release would trip.
  */
 export const REQUEST_SHAPE_PARAMS = { requestShape: true } as const;
+
+/**
+ * The `error.reason` of a request refused because a deployment paused new generation (inner#2522): a 503 with a
+ * `Retry-After`, whose sentence the page shows; what was already accepted goes on.
+ */
+export const GENERATION_PAUSED_REASON = "generation_paused";

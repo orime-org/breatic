@@ -216,7 +216,7 @@ describe('where pasted nodes land', () => {
       { x: -100, y: -100, width: 800, height: 600 },
       'here',
     );
-    const box = { width: 288, height: 192 };
+    const box = { width: 288, height: 194 };
     // The node's centre lands on the view's centre.
     expect(offset.dx + box.width / 2).toBe(-100 + 400);
     expect(offset.dy + box.height / 2).toBe(-100 + 300);

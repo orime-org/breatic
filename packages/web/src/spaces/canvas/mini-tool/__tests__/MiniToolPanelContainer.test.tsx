@@ -7,12 +7,13 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ReactFlow } from '@xyflow/react';
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-vi.mock('@web/lib/toast', () => ({
+vi.mock('@web/lib/toast', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@web/lib/toast')>()),
   toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
 // jsdom has no 2D rasteriser; the pixel check runs in Playwright.
@@ -446,12 +447,11 @@ describe('an audio source past the model\'s ceilings', () => {
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringContaining('30'));
   });
 
-  it('says how large a source the tool takes', () => {
+  it('runs on an audio larger than the tool takes, which is made an MP3 it takes (inner#2134)', () => {
     const onRun = vi.fn(() => Promise.resolve());
     render(tree(audio(60, 600_000_000), onRun));
     fireEvent.click(screen.getByTestId('mini-tool-run'));
-    expect(onRun).not.toHaveBeenCalled();
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringContaining('512'));
+    expect(onRun).toHaveBeenCalledOnce();
   });
 });
 
@@ -468,7 +468,7 @@ describe('an enlargement whose most depends on the way picked', () => {
     generation_time: 30,
     takes_prompt: true,
     params: {
-      video: { description: '', default: null, accepts: 'video', fill: 'tool', max_frame: [2560, 1440] },
+      video: { description: '', default: null, accepts: 'video', fill: 'tool', max_pixels: 2560 * 1440 },
       creativity: { description: '', default: 1, values: [0, 1], fill: 'tool' },
       upscale_factor: { description: '', default: 2, min: 1.5, max: 5, step: 0.1, fill: 'tool', bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
     },
@@ -487,6 +487,37 @@ describe('an enlargement whose most depends on the way picked', () => {
     expect(slider).toHaveAttribute('aria-valuenow', shown);
   });
 
+  // inner#2504: OpenRouter bills by the pixels made, so the credits shown follow the clip's frame.
+  it.each([
+    ['a 1280 by 720 clip', { width: 1280, height: 720 }, '92.16'],
+    ['a 640 by 360 clip', { width: 640, height: 360 }, '23.04'],
+    ['a clip whose size is not known', {}, '≤ 343.75'],
+  ])('shows the credits of %s', async (_label, size, credits) => {
+    const priced = {
+      ...UPSCALE,
+      availability: { upstreams: [{ upstream: 'openrouter', weight: 1, configured: true, envVar: 'OPENROUTER_API_KEY' }] },
+      pricing_rules: {
+        model: UPSCALE.name,
+        upstreams: [{
+          upstream: 'openrouter',
+          fields: { video: 'input_references' },
+          pricing: { kind: 'formula', base_price: 50000, formula: '{"total_price": $min([get_pixels(video, 3686400) * upscale_factor * upscale_factor, 13750000]) / 1000000 * get_duration(video) * base_price}', discount_rate: 100 },
+          steps: [],
+        }],
+      },
+    };
+    const served = { ...CATALOG, video: [priced] } as unknown as ModelCatalog;
+    const list = vi.spyOn(modelsApi, 'list').mockResolvedValue(served);
+    client.setQueryData(modelCatalogQuery().queryKey, served);
+    canvasSessions.of('').getState().closeActivePanel();
+    canvasSessions.of('').getState().openMiniTool('src', 'video.upscale', { sourceContent: 'a.mp4', params: { method: 'creative', creativity: 1, upscale_factor: 2 } });
+    render(tree([
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, ...size } },
+    ] as unknown as CanvasNodeView[], vi.fn(() => Promise.resolve())));
+    await waitFor(() => expect(screen.getByTestId('mini-tool-credit').textContent).toContain(credits));
+    list.mockRestore();
+  });
+
   it('says how large a frame the tool takes when a larger clip is run', () => {
     client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [UPSCALE] } as unknown as ModelCatalog);
     canvasSessions.of('').getState().closeActivePanel();
@@ -497,48 +528,41 @@ describe('an enlargement whose most depends on the way picked', () => {
     ] as unknown as CanvasNodeView[], onRun));
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
-    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringMatching(/2,?560 × 1,?440/));
+    expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(expect.stringMatching(/^Video: This way takes .*3,686,400/), { duration: 8000 });
   });
 });
 
 // inner#2496: another way of the same tool may take the clip, so the sentence names the way picked.
-describe('a video past a limit of the model the run is pinned to', () => {
-  const VIDEO = { description: '', default: null, accepts: 'video', fill: 'tool', max_total_duration: 60, max_bytes: 52_428_800, max_frame: [2560, 1440], containers: ['mp4'] };
-  const OVER = {
-    length: { duration: 61 },
-    bytes: { sizeBytes: 52_428_801 },
-    container: { mimeType: 'video/quicktime' },
-    frame: { width: 3840, height: 2160 },
-  };
+describe('a video longer than the model the run is pinned to takes', () => {
+  const VIDEO = { description: '', default: null, accepts: 'video', fill: 'tool', max_total_duration: 60 };
 
   /**
-   * What pressing run on a tool says over a clip past one limit.
+   * What pressing run on a tool says over a clip of 61 seconds.
    * @param toolId - The tool.
    * @param model - The model its run is pinned to.
    * @param params - The tool's params.
-   * @param over - The clip's facts past the limit.
    * @returns The sentence shown.
    */
-  function said(toolId: string, model: string, params: Record<string, unknown>, over: Record<string, unknown>): unknown {
+  function said(toolId: string, model: string, params: Record<string, unknown>): unknown {
     const entry = { name: model, display_name: model, modality: 'video', mode: ['upscale'], description: '', guide: '', tier: 'internal', generation_time: 30, takes_prompt: false, params: { video: VIDEO }, availability: { upstreams: [] } };
     client.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [entry] } as unknown as ModelCatalog);
     canvasSessions.of('').getState().closeActivePanel();
     canvasSessions.of('').getState().openMiniTool('src', toolId, { sourceContent: 'a.mp4', params });
     const onRun = vi.fn(() => Promise.resolve());
     render(tree([
-      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 5, width: 1280, height: 720, mimeType: 'video/mp4', ...over } },
+      { id: 'src', type: 'video', position: { x: 0, y: 0 }, data: { handling: false, content: 'a.mp4', duration: 61 } },
     ] as unknown as CanvasNodeView[], onRun));
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     return vi.mocked(toast.warning).mock.calls[0]?.[0];
   }
 
-  it.each(Object.entries(OVER))('names the way picked where a tool has several (%s)', (_limit, over) => {
-    expect(said('video.upscale', 'flux-3-video-upscale', { method: 'creative' }, over)).toMatch(/^This way takes /);
+  it('names the way picked where a tool has several', () => {
+    expect(said('video.upscale', 'flux-3-video-upscale', { method: 'creative' })).toMatch(/^This way takes /);
   });
 
-  it.each(Object.entries(OVER))('names the tool where it has one (%s)', (_limit, over) => {
-    expect(said('video.interpolate', 'rife-interpolation', {}, over)).toMatch(/^This tool takes /);
+  it('names the tool where it has one', () => {
+    expect(said('video.interpolate', 'rife-interpolation', {})).toMatch(/^This tool takes /);
   });
 });
 
@@ -603,7 +627,7 @@ describe('a mini-tool run no upstream here takes', () => {
     fireEvent.click(screen.getByTestId('mini-tool-run'));
     expect(onRun).not.toHaveBeenCalled();
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(
-      'Vocal Remover can’t take this run as set up. Change the settings or pick another model.',
+      'This way can’t take this run as set up. Change the settings or pick another way.', { duration: 8000 },
     );
   });
 });

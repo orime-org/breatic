@@ -286,15 +286,16 @@ describe('StudioAccountMenu', () => {
       .getAllByRole('menuitem')
       .map((entry) => entry.textContent ?? '');
     // BYOK settings is account-level too, so it joins the account group, after settings (inner#1953).
-    expect(labels).toHaveLength(8);
+    expect(labels).toHaveLength(9);
     expect(labels[0]).toContain('Account settings');
     expect(labels[1]).toBe('BYOK settings');
-    expect(labels[2]).toBe('Promoter program');
-    expect(labels[3]).toContain('Membership');
-    expect(labels[4]).toContain('Credits');
-    expect(labels[5]).toBe('Licenses and notices');
-    expect(labels[6]).toBe('Sign out of other devices');
-    expect(labels[7]).toBe('Sign out');
+    expect(labels[2]).toBe('Local Agents');
+    expect(labels[3]).toBe('Promoter program');
+    expect(labels[4]).toContain('Membership');
+    expect(labels[5]).toContain('Credits');
+    expect(labels[6]).toBe('Licenses and notices');
+    expect(labels[7]).toBe('Sign out of other devices');
+    expect(labels[8]).toBe('Sign out');
   });
 
   it('opens the licence, the trademark policy and the third-party notices in the public repository, each in a new tab (inner#2183)', async () => {

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
+import type { ChatAgentStatusAnswer } from '@breatic/shared';
 import { chatApi } from '@web/data/api/chat';
 import { useRunningTurns } from '@web/stores/running-turns';
 
@@ -10,11 +11,33 @@ import { useRunningTurns } from '@web/stores/running-turns';
 export type AgentMark = 'running' | 'awaiting' | 'unread';
 
 /**
+ * The query of a project's Agent statuses.
+ * @param projectId - The project.
+ * @returns Its key and how it is asked.
+ */
+const statusQuery = (projectId: string): UseQueryOptions<ChatAgentStatusAnswer> => ({
+  queryKey: ['chat', 'agent-status', projectId],
+  queryFn: ({ signal }) => chatApi.agentStatus(projectId, signal),
+});
+
+/**
+ * The local Agents whose computer is not connected (inner#2487), as the answer
+ * `useAgentMarks` last fetched says.
+ * @param projectId - The project whose Agents are on the rail.
+ * @returns Their ids.
+ */
+export function useAgentsAway(projectId: string): ReadonlySet<string> {
+  const { data } = useQuery({ ...statusQuery(projectId), enabled: false });
+  return React.useMemo(() => new Set(data?.offline_ids), [data]);
+}
+
+/**
  * What each Agent on the rail is doing (#1394, inner#2250): running, waiting
  * for the user, or holding a result the user has not seen. One mark each,
  * running first, then waiting, then the new result.
  *
- * Turns running on this page come from `stores/running-turns` at once. The
+ * Turns running on this page come from `stores/running-turns` at once, one
+ * that asks the user something as waiting. The
  * rest comes from the server, and only an answer fetched during this open of
  * the rail counts: React Query hands back the last open's cached answer
  * first, and that can name turns that ended long ago. A failed last fetch
@@ -44,7 +67,7 @@ export function useAgentMarks(
   shownId: string | undefined,
 ): ReadonlyMap<string, AgentMark> {
   const queryClient = useQueryClient();
-  const queryKey = React.useMemo(() => ['chat', 'agent-status', projectId] as const, [projectId]);
+  const queryKey = React.useMemo(() => statusQuery(projectId).queryKey, [projectId]);
   // When this open began, set in the same render that sees the rail open, so
   // no render ever pairs a new open with the last open's time.
   const [opening, setOpening] = React.useState(() => ({ open, at: open ? Date.now() : 0 }));
@@ -74,8 +97,7 @@ export function useAgentMarks(
   const pollMs = config?.runningPollIntervalMs ?? null;
 
   const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => chatApi.agentStatus(projectId, signal),
+    ...statusQuery(projectId),
     enabled: open,
     staleTime: 0,
     retry: false,
@@ -108,6 +130,7 @@ export function useAgentMarks(
   );
 
   const local = useRunningTurns((s) => s.byConversation);
+  const asking = useRunningTurns((s) => s.asking);
   const { data, dataUpdatedAt, isError } = query;
   const fresh = open && !isError && data !== undefined && openedAt > 0 && dataUpdatedAt >= openedAt;
   const shown = fresh ? data : undefined;
@@ -120,9 +143,9 @@ export function useAgentMarks(
       if (id !== shownId && (lookedAt[id] ?? 0) < dataUpdatedAt) marks.set(id, 'unread');
     }
     for (const id of shown?.awaiting_ids ?? []) marks.set(id, 'awaiting');
-    for (const id of [...(shown?.running_ids ?? []), ...Object.keys(local)]) marks.set(id, 'running');
+    for (const id of [...(shown?.running_ids ?? []), ...Object.keys(local)]) marks.set(id, asking[id] ? 'awaiting' : 'running');
     return JSON.stringify([...marks].sort(([a], [b]) => a.localeCompare(b)));
-  }, [local, shown, shownId, lookedAt, dataUpdatedAt]);
+  }, [local, asking, shown, shownId, lookedAt, dataUpdatedAt]);
   return React.useMemo(
     (): ReadonlyMap<string, AgentMark> => new Map(JSON.parse(spelled) as [string, AgentMark][]),
     [spelled],

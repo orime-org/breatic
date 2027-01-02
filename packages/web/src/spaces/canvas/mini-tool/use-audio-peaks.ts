@@ -6,7 +6,7 @@ import * as React from 'react';
 import { fetchAudioPeaks } from '@web/spaces/canvas/mini-tool/audio-peaks';
 import { onAudioPeaksReady } from '@web/spaces/canvas/mini-tool/audio-peaks-ready';
 
-/** Where an audio source's peaks stand for an open cut band. */
+/** Where an audio source's peaks stand for an open cut band or an audio player's waveform. */
 export type AudioPeaksState =
   | { kind: 'loading' }
   | { kind: 'ready'; peaks: number[] }
@@ -14,7 +14,7 @@ export type AudioPeaksState =
   | { kind: 'invalid' };
 
 /**
- * An audio source's peaks while its cut band is open (inner#1305 §4.4, #1580).
+ * An audio source's peaks while its cut band or an audio player is open (inner#1305 §4.4, #1580, inner#2060).
  *
  * Peaks are written after the audio registers, so a band opened on audio just made may find none; until it has them it
  * reads them again whenever the server announces them for this audio (`announceAudioPeaksReady`).

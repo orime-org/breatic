@@ -79,9 +79,10 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "minimax-h3-text-to-video": {},
   // WaveSpeed only: Kling 4.0 is added on WaveSpeed alone (inner#2037).
   "kling-v4.0-text-to-video": {},
-  // WaveSpeed only: Kling 4.0 Flash and MAGI-2 are added on WaveSpeed alone (inner#2082).
+  // WaveSpeed only: Kling 4.0 Flash and MAGI-2 are added on WaveSpeed alone (inner#2082), and MAGI-2.5 (inner#2512).
   "kling-v4.0-flash-text-to-video": {},
   "magi-2-text-to-video": {},
+  "magi-2.5-text-to-video": {},
   // Seedance 2.0 Fast and Seedance 2.5 Flash on OpenRouter as well (inner#2037).
   "seedance-2.0-fast-text-to-video": { openrouter: "bytedance/seedance-2.0-fast" },
   "seedance-2.5-flash-text-to-video": { openrouter: "bytedance/seedance-2.5-flash" },
@@ -98,6 +99,7 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "kling-v4.0-image-to-video": {},
   "kling-v4.0-flash-image-to-video": {},
   "magi-2-image-to-video": {},
+  "magi-2.5-image-to-video": {},
   "wan-2.2-animate-2": {},
   "dreamactor-v2": {},
   "minimax-h3-reference-to-video": {},
@@ -106,6 +108,7 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "kling-v4.0-reference-to-video": {},
   "kling-v4.0-flash-reference-to-video": {},
   "magi-2-reference-to-video": {},
+  "magi-2.5-reference-to-video": {},
   "flux-3-start-end-to-video": { openrouter: "black-forest-labs/flux-3-video" },
   "seedance-2.5-video-extend": {},
   "wan-3.0-video-edit": {},
@@ -142,7 +145,7 @@ const RESELLERS: Readonly<Record<string, { openrouter?: string }>> = {
   "rife-interpolation": {},
   "video-restorer": {},
   "flashvsr": {},
-  "flux-3-video-upscale": {},
+  "flux-3-video-upscale": { openrouter: "black-forest-labs/flux-video-upscale" },
   "p-video-replace": {},
   "seed-audio-1.5-video-dubbing": {},
 };
@@ -309,7 +312,9 @@ describe("the limits a reseller states beyond its schema", () => {
   const STATED: [string, string, Partial<EstimateInput>, Partial<EstimateInput>, string][] = [
     ["krea-v2-large-text-to-image", "wavespeed", { prompt: "x".repeat(5001) }, { prompt: "x".repeat(5000) }, "5000"],
     ["flux-3-video-upscale", "wavespeed", { params: { video: URL_A, upscale_factor: 1.4 }, durations: { video: [5] } }, { params: { video: URL_A, upscale_factor: 1.5 }, durations: { video: [5] } }, "1.5x to 5x"],
-    ["flux-3-video-upscale", "wavespeed", { prompt: "x".repeat(12001), params: { video: URL_A } }, { prompt: "x".repeat(12000), params: { video: URL_A } }, "12000"],
+    ["flux-3-video-upscale", "wavespeed", { prompt: "x".repeat(12001), params: { video: URL_A, creativity: 0 } }, { prompt: "x".repeat(12000), params: { video: URL_A, creativity: 0 } }, "12000"],
+    // inner#2504: a prompt adds detail only where the upstream reads it.
+    ["flux-3-video-upscale", "wavespeed", { prompt: "sharper leaves", params: { video: URL_A, creativity: 1 } }, { prompt: "sharper leaves", params: { video: URL_A, creativity: 0 } }, "ignores"],
     ["lyria-3-pro-music", "wavespeed", { prompt: "x".repeat(20001) }, { prompt: "x".repeat(20000) }, "20000"],
     ["magi-2-text-to-video", "wavespeed", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "15000"],
     // Muse Image 2 on OpenRouter (inner#2438): no size field, so only an edit of one image keeps its shape.
@@ -617,6 +622,22 @@ describe("the limits a reseller states beyond its schema", () => {
     ["magi-2-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds together"],
     ["magi-2-reference-to-video", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [1.9] } }, { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [2] } }, "2-30 seconds each"],
     ["magi-2-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [15, 15.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [15, 15] } }, "30 seconds together"],
+    ["magi-2.5-text-to-video", { prompt: "a fox", params: { duration: 31 } }, { prompt: "a fox", params: { duration: 30 } }, "from 4 to 30"],
+    ["magi-2.5-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "from 4 to 30"],
+    ["magi-2.5-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "from 4 to 30"],
+    ["magi-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 31 } }, { prompt: "a fox", params: { image: URL_A, duration: 30 } }, "from 4 to 30"],
+    ["magi-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 3 } }, { prompt: "a fox", params: { image: URL_A, duration: 4 } }, "from 4 to 30"],
+    ["magi-2.5-image-to-video", { prompt: "a fox", params: { image: URL_A, duration: 5.5 } }, { prompt: "a fox", params: { image: URL_A, duration: 5 } }, "from 4 to 30"],
+    ["magi-2.5-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 31 } }, { prompt: "a fox", params: { images: [URL_A], duration: 30 } }, "from 4 to 30"],
+    ["magi-2.5-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 3 } }, { prompt: "a fox", params: { images: [URL_A], duration: 4 } }, "from 4 to 30"],
+    ["magi-2.5-reference-to-video", { prompt: "a fox", params: { images: [URL_A], duration: 5.5 } }, { prompt: "a fox", params: { images: [URL_A], duration: 5 } }, "from 4 to 30"],
+    ["magi-2.5-reference-to-video", { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [1.9] } }, { prompt: "a fox", params: { videos: [URL_A] }, durations: { videos: [2] } }, "2-30 seconds each"],
+    ["magi-2.5-reference-to-video", { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15.1] } }, { prompt: "a fox", params: { videos: [URL_A, URL_A] }, durations: { videos: [15, 15] } }, "30 seconds together"],
+    ["magi-2.5-reference-to-video", { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [1.9] } }, { prompt: "a fox", params: { audios: [URL_A] }, durations: { audios: [2] } }, "2-30 seconds each"],
+    ["magi-2.5-reference-to-video", { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [15, 15.1] } }, { prompt: "a fox", params: { audios: [URL_A, URL_A] }, durations: { audios: [15, 15] } }, "30 seconds together"],
+    ["magi-2.5-text-to-video", { prompt: "x".repeat(15001) }, { prompt: "x".repeat(15000) }, "1-15000 characters"],
+    ["magi-2.5-image-to-video", { prompt: "x".repeat(15001), params: { image: URL_A } }, { prompt: "x".repeat(15000), params: { image: URL_A } }, "1-15000 characters"],
+    ["magi-2.5-reference-to-video", { prompt: "x".repeat(15001), params: { images: [URL_A] } }, { prompt: "x".repeat(15000), params: { images: [URL_A] } }, "1-15000 characters"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 16 } }, { prompt: "a fox", params: { duration: 15 } }, "(4-15s)"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 3 } }, { prompt: "a fox", params: { duration: 4 } }, "(4-15s)"],
     ["seedance-2.0-fast-text-to-video", { prompt: "a fox", params: { duration: 5.5 } }, { prompt: "a fox", params: { duration: 5 } }, "(4-15s)"],
@@ -789,8 +810,11 @@ describe("the limits a reseller states beyond its schema", () => {
     return said;
   };
 
-  /** A limit of a run with relaxed moderation on, which no reseller takes at all; relaxed-moderation.test.ts holds each. */
-  const ofTheSwitch = (when: string): boolean => when.startsWith("relaxed_moderation = true and ");
+  /**
+   * A limit of a run no reseller takes at all: one with relaxed moderation on, held in relaxed-moderation.test.ts, or
+   * MAGI-2 below 1080p, held in magi-2-tiers.test.ts.
+   */
+  const ofTheGateway = (when: string): boolean => when.startsWith("relaxed_moderation = true and ") || when.startsWith('resolution in ["540p", "720p"] and ');
 
   it("exercises every part of every vendor limit: for each top-level `or` operand, a VENDOR row's run is refused on the model's first upstream that takes its values with exactly its reason, and by that operand alone", async () => {
     const untested: string[] = [];
@@ -799,7 +823,7 @@ describe("the limits a reseller states beyond its schema", () => {
       const rules = provider.pricingRules(model);
       const rows = VENDOR.filter(([m]) => m === model).map(([, refusedRow]) => run(withDefaults(model, refusedRow)));
       for (const reject of rejects ?? []) {
-        if (ofTheSwitch(reject.when)) continue;
+        if (ofTheGateway(reject.when)) continue;
         for (const part of disjuncts(reject.when)) {
           // The operand alone, on a binding stripped of its own checks, tells which operand, and which of two limits sharing a reason, holds.
           const said = reject.limit === undefined ? { reason: reject.reason } : { reason: reject.reason, limit: reject.limit };
@@ -866,7 +890,7 @@ describe("the limits a reseller states beyond its schema", () => {
         Promise.all(runs.flatMap((input) => upstreams.map(async (upstream) => (await rejectedInput(rules, upstream, input)) === undefined)));
       const before = await verdicts(provider.pricingRules(model));
       for (const [i, reject] of rejects.entries()) {
-        if (ofTheSwitch(reject.when)) continue;
+        if (ofTheGateway(reject.when)) continue;
         for (const when of movedByOne(reject.when)) {
           const key = `${model}: ${when}`;
           const moved = { ...definition, rejects: rejects.map((r, j) => (j === i ? { ...r, when } : r)) };

@@ -15,8 +15,9 @@
  */
 
 import type { CanvasEdge } from '@web/data/yjs/canvas-space';
-import type { NodeType } from '@breatic/shared';
+import type { NodeType, PoseScene } from '@breatic/shared';
 import type { NodeRef, NodeView, TypedNodeView } from '@web/data/yjs/node-view';
+import { ordinalCompare } from '@web/lib/ordinal-compare';
 
 /** One derived reference rail row (view-model, not stored in Yjs). */
 export interface ReferenceRailItem {
@@ -50,21 +51,8 @@ export interface ReferenceRailItem {
    * backend-prompt chip substitution and the rail hover preview.
    */
   textContent?: string;
-}
-
-/**
- * Compares two edge ids by CODE UNIT (ordinal), not locale. The tiebreak must
- * be identical on every client, and `String.prototype.localeCompare` collates
- * in the runtime's default locale — under da/nb the 'aa' hex digraph sorts
- * after 'z', so a Danish client would order tied references differently than
- * an English one, defeating the cross-client determinism this exists for
- * (adversarial round-2).
- * @param a - First edge id.
- * @param b - Second edge id.
- * @returns Negative, zero, or positive per ordinal order.
- */
-function ordinalCompare(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
+  /** The figures of a pose image, for the words a prompt mentioning it opens with (inner#1827). */
+  pose?: PoseScene;
 }
 
 /**
@@ -162,6 +150,8 @@ export function deriveReferences(
         (a.createdAt ?? 0) - (b.createdAt ?? 0) || ordinalCompare(a.id, b.id),
     );
   const rail: ReferenceRailItem[] = [];
+  // A sound takes a picture to hear, not to draw, so nobody's pose matters to it.
+  const draws = byId.get(nodeId)?.type !== 'audio';
   for (const edge of incoming) {
     const source = byId.get(edge.source);
     if (!source) continue;
@@ -174,6 +164,7 @@ export function deriveReferences(
       mediaUrl: mediaUrlOf(source),
       textContent:
         source.type === 'text' ? (textById.get(source.id) ?? '') : undefined,
+      ...(draws && source.type === 'image' && source.data.pose !== undefined && { pose: source.data.pose }),
     });
   }
   return rail;

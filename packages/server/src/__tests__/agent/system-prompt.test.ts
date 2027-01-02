@@ -994,3 +994,22 @@ describe("the base prompt split from the General template (inner#2250 design 5.2
     expect(buildSystemPrompt().length).toBeLessThan(SYSTEM_PROMPT_BEFORE_ROLES.length - 2000);
   });
 });
+
+describe("the system prompt of a local Agent (inner#2487)", () => {
+  const local = (): string => buildSystemPrompt("local").replace(/\s+/g, " ");
+
+  it("tells it where it runs and that nothing waits for a press", () => {
+    expect(local()).toContain("You run on the user's own computer");
+    expect(local()).toContain("There is no card for the user to press");
+  });
+
+  it("lets it write programs, which the online prompt forbids", () => {
+    expect(local()).not.toContain("You do not write programs");
+    expect(buildSystemPrompt()).toContain("You do not write programs");
+  });
+
+  it("leaves no blank to fill in either", () => {
+    expect(buildSystemPrompt("local")).not.toMatch(/\{\{/);
+    expect(buildSystemPrompt()).not.toMatch(/\{\{/);
+  });
+});

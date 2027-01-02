@@ -179,8 +179,16 @@ const llmPriceSchema = z.strictObject({
   output_per_mtok: z.number().min(0),
 });
 
-/** One token price a call is charged at, in USD per million tokens. */
-export type LlmPrice = z.infer<typeof llmPriceSchema>;
+/**
+ * A direct price that rises above an input size: a call with more than `above_input_tokens` input tokens, the cached
+ * and the cache-written among them, pays `price` for every token.
+ */
+const tieredPriceSchema = llmPriceSchema.extend({
+  long_context: z.strictObject({ above_input_tokens: z.number().int().positive(), price: llmPriceSchema }).optional(),
+});
+
+/** The token price a call is charged at, in USD per million tokens. */
+export type LlmPrice = z.infer<typeof tieredPriceSchema>;
 
 /** A time of day in UTC, "HH:MM". */
 const utcTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
@@ -200,8 +208,8 @@ const offPeakSchema = z.strictObject({
   holidays: z.array(z.iso.date()).default([]),
 });
 
-/** One direct price, as a model's first price states it: in effect from the start, with any off-peak discount. */
-const directPriceSchema = llmPriceSchema.extend({ off_peak: offPeakSchema.optional() });
+/** One direct price, as a model's first price states it: in effect from the start, with any price above an input size and any off-peak discount. */
+const directPriceSchema = tieredPriceSchema.extend({ off_peak: offPeakSchema.optional() });
 
 /** Gemini's inline request limit by default: the video-understanding page's 20 MB, the stricter of its two docs. */
 const GEMINI_INLINE_MAX_BYTES = 20_000_000;

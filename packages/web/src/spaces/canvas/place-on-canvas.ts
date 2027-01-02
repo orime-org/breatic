@@ -9,10 +9,11 @@
  */
 
 import type { CanvasNodeFields } from '@breatic/shared';
-import { acquireDocProvider, hasDocUnsyncedEdits, releaseDocProvider, subscribeProjectSync } from '@web/data/yjs/collab-socket';
+import { acquireDocProvider, releaseDocProvider } from '@web/data/yjs/collab-socket';
 import { addNode, readNodePlacements, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { waitForFirstSync } from '@web/data/yjs/wait-for-first-sync';
+import { waitForReceipt } from '@web/data/yjs/wait-for-receipt';
 import type { ProjectSpace } from '@web/data/yjs/project-meta';
 import { readSpaceViewport } from '@web/lib/project-tabs-storage';
 import { stepPastOccupied } from '@web/spaces/canvas/node-clipboard';
@@ -84,32 +85,6 @@ export interface PlacedNode {
   receipt: () => Promise<'confirmed' | 'gone'>;
   /** End this placement's hold on the leave guard early. */
   settleBusy: () => void;
-}
-
-/**
- * Wait until collab confirmed every write to this document, or it is gone.
- * Like an open canvas, it waits as long as it takes; the leave guard holds meanwhile.
- * @param projectId - The project.
- * @param name - The document.
- * @param doc - The document this caller acquired.
- * @returns Confirmed or gone.
- */
-function waitForReceipt(projectId: string, name: string, doc: ReturnType<typeof getDoc>): Promise<'confirmed' | 'gone'> {
-  return new Promise((resolve) => {
-    /**
-     * Re-read on every change of the project's sync state.
-     * @returns Whether it settled.
-     */
-    const check = (): boolean => {
-      const state = hasDocUnsyncedEdits(name, doc);
-      if (state === 'pending') return false;
-      unsubscribe();
-      resolve(state);
-      return true;
-    };
-    const unsubscribe = subscribeProjectSync(projectId, () => { check(); });
-    check();
-  });
 }
 
 /**

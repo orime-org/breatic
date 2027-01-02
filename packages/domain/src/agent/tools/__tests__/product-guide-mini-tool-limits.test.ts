@@ -62,7 +62,8 @@ describe("video tool limits in the guide", () => {
 
   it("states how long a clip the creative upscale takes and how far it enlarges, from its model's catalog (inner#2496)", () => {
     const { video, upscale_factor: factor } = findCatalogEntry("flux-3-video-upscale")!.params;
-    expect(renderProductGuide()).toContain(`clip of up to ${video!.max_total_duration} seconds, ${video!.max_bytes! / 1024 ** 2} MB and ${video!.max_frame!.join(" by ")}`);
+    expect(renderProductGuide()).toContain(`clip of up to ${video!.max_total_duration} seconds, ${video!.max_bytes! / 1024 ** 2} MB and 2560 by 1440`);
+    expect(video!.max_pixels).toBe(2560 * 1440);
     expect(renderProductGuide()).toContain(`up to ${factor!.max} times while adding detail and up to ${factor!.bounds![0]!.max} times while faithful`);
     const most = (width: number, height: number): string => (Math.floor(Math.sqrt(factor!.max_result_pixels! / (width * height)) * 10) / 10).toString();
     expect(renderProductGuide()).toContain(`(${most(1280, 720)} times for 720p, ${most(1920, 1080)} for 1080p)`);

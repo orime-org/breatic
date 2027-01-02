@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { setLocale } from '@breatic/shared';
 
@@ -19,6 +19,7 @@ function setup(
     onZoomOut: vi.fn(),
     onZoomChange: vi.fn(),
     onFit: vi.fn(),
+    onTidyUp: vi.fn(),
     onToggleSnap: vi.fn(),
     onToggleMinimap: vi.fn(),
     onUndo: vi.fn(),
@@ -273,6 +274,19 @@ describe('ViewportToolbar', () => {
     expect(handlers.onFit).toHaveBeenCalledTimes(1);
     expect(handlers.onToggleSnap).toHaveBeenCalledTimes(1);
     expect(handlers.onToggleMinimap).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Tidy up beside Fit, dimmed until there is something to arrange (inner#1858)', async () => {
+    const off = setup();
+    const dimmed = screen.getByLabelText('Tidy up');
+    expect(dimmed).toBeDisabled();
+    expect(dimmed.previousElementSibling).toBe(screen.getByLabelText('Fit to viewport'));
+    cleanup();
+
+    const on = setup(1, { canTidyUp: true });
+    await userEvent.click(screen.getByLabelText('Tidy up'));
+    expect(on.onTidyUp).toHaveBeenCalledTimes(1);
+    expect(off.onTidyUp).not.toHaveBeenCalled();
   });
 
   it('undo / redo render disabled when canUndo / canRedo are false (default)', () => {

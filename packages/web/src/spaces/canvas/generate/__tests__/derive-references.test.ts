@@ -7,6 +7,7 @@ import type { NodeType } from '@breatic/shared';
 import type { CanvasEdge, CanvasNodeView } from '@web/data/yjs/canvas-space';
 import type { NodeViewOf } from '@web/data/yjs/node-view';
 import { deriveReferences } from '@web/spaces/canvas/generate/derive-references';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
 
 /** No body text for this case — the parameter is required so omitting it cannot be an accident. */
 const NO_TEXT: ReadonlyMap<string, string> = new Map();
@@ -40,6 +41,16 @@ function edge(
     ? { id, source, target }
     : { id, source, target, createdAt };
 }
+
+describe('the figures of a pose image (inner#1827)', () => {
+  it('come with its row where people are drawn, and stay out of a sound', () => {
+    const pose = freshScene();
+    const source = node('p', 'image', { name: 'Pose', handling: false, content: 'https://cdn/p.png', pose });
+    const posesOf = (target: 'image' | 'video' | 'audio'): unknown[] =>
+      deriveReferences('me', [source, node('me', target, { name: 'T', handling: false })], [edge('e', 'p', 'me')], NO_TEXT).map((r) => r.pose);
+    expect([posesOf('image'), posesOf('video'), posesOf('audio')]).toEqual([[pose], [pose], [undefined]]);
+  });
+});
 
 describe('deriveReferences — reference rail derived from incoming edges (connection = reference)', () => {
   it('derives one reference from a single incoming edge, with the source node live name + thumbnail', () => {

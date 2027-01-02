@@ -22,6 +22,9 @@ import {
   BLOCKED_DATA_PART,
   FAILED_DATA_PART,
   INTERRUPTED_DATA_PART,
+  LOCAL_ANSWER_DATA_PART,
+  LOCAL_ASK_DATA_PART,
+  LOCAL_FAILURE_REASONS,
   TRUNCATED_DATA_PART,
   USER_MESSAGE_DATA_PART,
   attachmentPart,
@@ -30,6 +33,7 @@ import {
   documentProposalSchema,
   FAILURE_LINES,
   isUserLine,
+  localAskSchema,
   LEGACY_FAILURE_LINES,
   NEVER_RAN,
   pageLinkKey,
@@ -39,10 +43,12 @@ import {
   stripDsml,
   TURNED_AWAY,
 } from '@breatic/shared';
-import type { ChatAttachedChip, DocumentProposal, ProposalPrice, SceneGenerationProposal } from '@breatic/shared';
+import type { ChatAttachedChip, DocumentProposal, LocalAnswer, ProposalPrice, SceneGenerationProposal } from '@breatic/shared';
 import type {
   ChatAsset,
   ChatFailureLine,
+  ChatLocalAsk,
+  ChatLocalStep,
   ChatMessage,
   ChatProposal,
   ChatQuestionnaire,
@@ -50,6 +56,7 @@ import type {
   ToolCall,
 } from '@web/pages/project/chat/types';
 import { readCallFailure } from '@web/data/api/call-failure';
+import { answeredLine, localStepLine } from '@web/pages/project/chat/local-steps';
 import { failurePlaceholder, PLACEHOLDER_MARK } from '@web/pages/project/chat/tool-failure-plugin';
 
 
@@ -296,14 +303,14 @@ function failureLineOf(part: { state: string; input?: unknown }, name: string): 
 }
 
 /**
- * Whether two failure lines read the same: the same step, what it was given,
+ * Whether two lines are the same failure: the same step, what it was given,
  * and the same cause.
  * @param a - One line.
  * @param b - The other.
  * @returns True when they read the same.
  */
-function sameLine(a: ChatFailureLine, b: ChatFailureLine): boolean {
-  return a.step.key === b.step.key && a.reason === b.reason && JSON.stringify(a.step.params) === JSON.stringify(b.step.params);
+function sameLine(a: ChatFailureLine | ChatLocalStep, b: ChatFailureLine | ChatLocalStep): boolean {
+  return 'step' in a && 'step' in b && a.step.key === b.step.key && a.reason === b.reason && JSON.stringify(a.step.params) === JSON.stringify(b.step.params);
 }
 
 /**
@@ -437,20 +444,21 @@ export function splitAtAnswer(message: UIMessage, { open = false }: { open?: boo
  * @param options.streaming - Its bubble is still receiving tokens.
  * @param options.failedJustNow - This failure is happening with the user
  *   waiting on it, rather than being read back out of the history.
+ * @param options.local - A local Agent wrote it, whose steps are drawn one line each (inner#2487).
  * @returns The same message in the panel's shape.
  */
 export function toChatMessage(
   message: UIMessage,
-  options: { streaming?: boolean; failedJustNow?: boolean } = {},
+  options: { streaming?: boolean; failedJustNow?: boolean; local?: boolean } = {},
 ): ChatMessage {
   let content = '';
-  // The prose with each failure line's place held (inner#1620). Failures
-  // since the last prose wait in `open`, so one the same tool recovered from
+  // The prose with each step line's place held (inner#1620). Lines since the
+  // last prose wait in `open`, so a failure the same tool recovered from
   // before the reply went on is dropped; ones placed inside an open code
   // fence wait in `deferred` until it closes.
   let body = '';
-  const failureLines: ChatFailureLine[] = [];
-  let open: Array<{ tool: string; line: ChatFailureLine }> = [];
+  const stepLines: Array<ChatFailureLine | ChatLocalStep> = [];
+  let open: Array<{ tool: string; line: ChatFailureLine | ChatLocalStep }> = [];
   const deferred: number[] = [];
   /**
    * Put the lines waiting on an open code fence once it has closed.
@@ -460,17 +468,17 @@ export function toChatMessage(
     if (!force && fenceOpen(body)) return;
     for (const index of deferred.splice(0)) body += `${body === '' ? '' : '\n\n'}${failurePlaceholder(index)}`;
   };
-  /** Place the failures since the last prose, the same line twice in a row once. */
+  /** Place the lines since the last prose, the same one twice in a row once. */
   const placeOpen = (): void => {
     for (const { line } of open) {
-      const last = failureLines.at(-1);
+      const last = stepLines.at(-1);
       const joined = deferred.length > 0 || body.endsWith(PLACEHOLDER_MARK);
       if (joined && last !== undefined && sameLine(last, line)) {
-        last.count += 1;
+        (last as ChatFailureLine).count += 1;
         continue;
       }
-      failureLines.push(line);
-      deferred.push(failureLines.length - 1);
+      stepLines.push(line);
+      deferred.push(stepLines.length - 1);
     }
     open = [];
     placeDeferred();
@@ -500,6 +508,9 @@ export function toChatMessage(
   const awaited = awaitedCalls(message.parts);
   let hasExpiredProposal = false;
   const attachments: ChatAttachedChip[] = [];
+  const local = options.local === true && message.role === 'assistant';
+  const asks = new Map<string, ChatLocalAsk>();
+  let localEnding: ChatMessage['localEnding'];
   // The server writes it onto the stored message; a message this user has
   // only just sent is not stored yet and carries none.
   const written = (message.metadata as { ts?: unknown } | undefined)?.ts;
@@ -555,6 +566,14 @@ export function toChatMessage(
           : {}),
       });
       const name = getToolName(part);
+      if (local) {
+        // One cut short never got as far as doing it.
+        const line = part.state === 'output-available' || part.state === 'output-error'
+          ? localStepLine(name, { input: part.input, output: part.output, failed: part.state === 'output-error' })
+          : null;
+        if (line !== null) open.push({ tool: part.toolCallId, line });
+        continue;
+      }
       if (status === 'success') open = open.filter((failure) => failure.tool !== name);
       const failureLine = failureLineOf(part, name);
       if (failureLine !== null) open.push({ tool: name, line: failureLine });
@@ -608,12 +627,29 @@ export function toChatMessage(
       // leaves this line saying "thinking" through the whole answer.
       thinkingNow = (part as { state?: unknown }).state === 'streaming';
     }
-    else if (part.type === INTERRUPTED_DATA_PART) interrupted = true;
+    else if (part.type === LOCAL_ASK_DATA_PART) {
+      const { id = '', data } = part as { id?: string; data?: unknown };
+      const ask = localAskSchema.safeParse(data);
+      if (ask.success) asks.set(id, { id, ...ask.data });
+    }
+    else if (part.type === LOCAL_ANSWER_DATA_PART) {
+      // A reply read back holds the answer with what was asked; one being written holds both frames.
+      const { askId, option, title = asks.get(askId)?.title } = (part as unknown as { data: LocalAnswer & { title?: string } }).data;
+      if (title !== undefined) open.push({ tool: askId, line: answeredLine(title, option) });
+      asks.delete(askId);
+    }
+    else if (part.type === INTERRUPTED_DATA_PART) {
+      interrupted = true;
+      if ((part as { data?: { reason?: unknown } | null }).data?.reason === 'client_gone') localEnding = { reason: 'client_gone' };
+    }
     else if (part.type === FAILED_DATA_PART) {
       failed = true;
       // A turn whose request could not be made to fit (inner#1567).
       if ((part as { data?: { reason?: unknown } | null }).data?.reason === 'too_long') tooLong = true;
       callFailure = readCallFailure((part as { data?: unknown }).data);
+      const { reason, said, program } = ((part as { data?: { reason?: unknown; said?: unknown; program?: unknown } | null }).data ?? {});
+      const known = LOCAL_FAILURE_REASONS.find((one) => one === reason);
+      if (known !== undefined) localEnding = { reason: known, ...(typeof said === 'string' ? { said } : {}), ...(typeof program === 'string' ? { program } : {}) };
     }
     else if (part.type === TRUNCATED_DATA_PART) truncated = true;
     else if (part.type === BLOCKED_DATA_PART) blocked = true;
@@ -658,7 +694,7 @@ export function toChatMessage(
     // messages it makes up itself, which none of these are.
     role: message.role === 'assistant' ? 'assistant' : 'user',
     content,
-    ...(failureLines.length > 0 ? { body, failureLines } : {}),
+    ...(stepLines.length > 0 ? { body, stepLines } : {}),
     ...(sentAt === undefined ? {} : { sentAt }),
     ...(takenIn ? { takenIn: true as const } : {}),
     ...(thinking !== '' ? { thinking } : {}),
@@ -678,6 +714,10 @@ export function toChatMessage(
     ...(sceneProposals.length > 0 ? { sceneProposals } : {}),
     ...(questionnaires.length > 0 ? { questionnaires } : {}),
     ...(hasExpiredProposal ? { hasExpiredProposal: true as const } : {}),
+    ...(local ? { local: true as const } : {}),
+    // Nobody is left to hear the answer once the run is over.
+    ...(options.streaming === true && asks.size > 0 ? { localAsks: [...asks.values()] } : {}),
+    ...(localEnding === undefined ? {} : { localEnding }),
     ...(attachments.length > 0 ? { attachments } : {}),
     ...(options.failedJustNow === true ? { failedJustNow: true as const } : {}),
     ...(options.streaming === true ? { streaming: true } : {}),

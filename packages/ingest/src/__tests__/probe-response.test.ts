@@ -111,6 +111,7 @@ describe("a meta part that parses to the wrong thing", () => {
       preview: null,
       peaks: null,
       agentPicture: null,
+      modelAudio: null,
       answered: false,
       upright: null,
     });
@@ -124,7 +125,7 @@ describe("an answer carrying a preview", () => {
 
     const read = await readProbeAnswer(buildProbeAnswer(report, { preview }));
 
-    expect(read).toEqual({ report, cover: null, coverMissed: false, preview, peaks: null, agentPicture: null, answered: true, upright: null });
+    expect(read).toEqual({ report, cover: null, coverMissed: false, preview, peaks: null, agentPicture: null, modelAudio: null, answered: true, upright: null });
   });
 });
 

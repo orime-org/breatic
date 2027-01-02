@@ -6,7 +6,7 @@ Rules for coding agents live only in `AGENTS.md` files: this one for the whole r
 
 ## Project overview
 
-breatic is the real-time collaborative AI workspace for creative teams: a TypeScript pnpm + turbo monorepo of 11 packages, with three Node services (`server`, `worker`, `collab`), the `web` front end, the `ingest` Cloudflare Worker and the `desktop` Electron client. The product nouns are Studio, Project and Space (a Space type is canvas, document, 3d, timeline or web_animation, shown as Motion); never invent a `Workspace` entity or name.
+breatic is the real-time collaborative AI workspace for creative teams: a TypeScript pnpm + turbo monorepo of 11 packages, with three Node services (`server`, `worker`, `collab`), the `web` front end, the `ingest` Cloudflare Worker and the `desktop` Electron client. The product nouns are Studio, Project and Space (a Space type is canvas, document, 3d, timeline or web_animation, shown as Motion); never invent a `Workspace` entity or name. An Agent is online (our servers run it) or local (a program on its user's computer runs it, through the desktop client); use no other name for either.
 
 - **breatic is a content-creation tool, not a design tool.** Benchmark it against content-creation products and describe it that way in copy, docs and the Agent's product guide.
 - **The person using the product is the user, never the reader, in identifiers, comments, docs, tests and text sent to the model.** breatic is a tool, and whoever works in it is its user. Check: does this word mean someone using breatic? Then `user`; screen readers, code that reads data and people reading documentation keep `reader`.
@@ -108,7 +108,7 @@ Upload and generation paths only insert objects, never delete them (dedup losers
 
 ### Cloudflare Worker environments
 **Breatic has two Worker environments: each worktree runs its own local development Worker, and the production Worker serves users; there is no shared development Worker.** A development stack points `INGEST_BASE_URL` at its own local Worker, so a merged Worker PR needs no development redeploy. Production deployments belong to the deploy Agent, and every handoff must explicitly name the production Worker as its target.
-**Transfer uploads are the other exception to registration: on the four routes that mount `acceptTransferBody` (`/canvas/paste`, `/canvas/node-history/snapshot`, `/chat/message`, `/documents/versions`), a JSON request body over `request_body_max_bytes` (`config/limits.yaml`) goes up through `POST /assets/transfer-ticket` under the `transfer/` prefix in our own `application/vnd.breatic.transfer` format, and the route is sent `{ "transfer": key }` instead; every other route answers such a body with 413.** The finish marks the grant complete with no `studio_assets` row and no storage usage, and each reference is read once. The deployment must keep the prefix off the public asset domain and give the bucket a one-day lifecycle rule for it ([self-host/LOCAL.md](self-host/LOCAL.md)).
+**Transfer uploads are the other exception to registration: on the five routes that mount `acceptTransferBody` (`/canvas/paste`, `/canvas/node-history/snapshot`, `/chat/message`, `/documents/versions`, `/local-agent/runs/:id/tools/:name`), a JSON request body over `request_body_max_bytes` (`config/limits.yaml`) goes up through `POST /assets/transfer-ticket` under the `transfer/` prefix in our own `application/vnd.breatic.transfer` format, and the route is sent `{ "transfer": key }` instead; every other route answers such a body with 413.** The finish marks the grant complete with no `studio_assets` row and no storage usage, and each reference is read once. The deployment must keep the prefix off the public asset domain and give the bucket a one-day lifecycle rule for it ([self-host/LOCAL.md](self-host/LOCAL.md)).
 
 ## Server production standards
 
@@ -171,7 +171,7 @@ Each is a rule above, enforced by lint where it can be: business logic in routes
 |---|---|
 | [packages/collab/AGENTS.md](packages/collab/AGENTS.md) | Hocuspocus collaboration service |
 | [packages/core/AGENTS.md](packages/core/AGENTS.md) | backend kernel: infrastructure, schema, migrations, auth, config |
-| [packages/desktop/AGENTS.md](packages/desktop/AGENTS.md) | Electron desktop client: brands, the shell around the web app, its end-to-end cases |
+| [packages/desktop/AGENTS.md](packages/desktop/AGENTS.md) | Electron desktop client: brands, the shell around the web app, the programs of local Agents, its end-to-end cases |
 | [packages/domain/AGENTS.md](packages/domain/AGENTS.md) | server and worker AIGC business: assets, credits, tasks, agent |
 | [packages/ingest/AGENTS.md](packages/ingest/AGENTS.md) | Cloudflare upload Worker and media containers |
 | [packages/integration-tests/AGENTS.md](packages/integration-tests/AGENTS.md) | cross-service integration tests |

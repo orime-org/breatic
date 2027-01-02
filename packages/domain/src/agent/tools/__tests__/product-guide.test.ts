@@ -13,9 +13,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { describe, it, expect, beforeAll } from "vitest";
-import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, loadLocales, runWithLocale } from "@breatic/core";
-import { INTERFACE_LOCALE_CODES, CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, initCore, loadLocales, runWithLocale } from "@breatic/core";
+import { INTERFACE_LOCALE_CODES, CHAT_MESSAGE_MAX_CHARS, GENERATION_TEMPLATES, POSE_MAX_FIGURES, SpaceTypeSchema, TEMPLATE_GOALS, TIMELINE_MAX_GAIN, canConnect, canGenerate, spaceContentReadable, t, templateGoalsFor } from "@breatic/shared";
 import { MINI_TOOLS } from "@breatic/shared/mini-tools";
 
 import { CANVAS_TOOLS, TOOL_MAP } from "@domain/agent/tools/index.js";
@@ -100,11 +100,13 @@ function messageCalls(): MessageCall[] {
   // it with; a sample built from another message is read in the language the guide is rendered in.
   const locals: Record<string, number | string> = {
     joinCap: getMiniToolsConfig().join_max_clips,
+    poseCap: POSE_MAX_FIGURES,
     draftDays: getNodeTaskConfig().draft_valid_days,
     sampleCanvas: "Board",
     sampleNode: "Hero",
     sampleFinal: "Kling 4.5 Preview",
     sampleAgent: "Scout",
+    sampleProgram: "Claude Code",
     sampleSource: "Sketch",
     sampleAddress: "name@example.com",
     sampleConflict: t("chat.proposal.conflict.changed", { name: "Hero" }),
@@ -174,6 +176,7 @@ describe("what the guide says", () => {
       "## The top bar",
       "## Spaces",
       "## The chat panel",
+      "## Local Agents",
       "## Making nodes",
       "## Filling a node",
       "## Node menus",
@@ -204,6 +207,13 @@ describe("what the guide says", () => {
 
   // Below Editor (a Commenter or a Viewer) the Space drawer's row menu holds View alone: SpaceDrawer renders Rename,
   // Lock and Delete only when the page hands it their handlers, which it does for an Editor and up (inner#2291 A12).
+  it("names every account the question-mark menu lists", () => {
+    const accounts = [...webSource("lib/official-home.ts").split("SOCIAL_ACCOUNTS")[1]?.matchAll(/name: '([^']+)'/g) ?? []].map((match) => match[1]);
+    expect(accounts).toHaveLength(5);
+    const menu = renderProductGuide().split("Next is a question-mark icon")[1]?.split("Last is a bell")[0] ?? "";
+    for (const account of accounts) expect(menu).toMatch(new RegExp(`\\b${account}\\b`));
+  });
+
   it("says a Commenter's or a Viewer's Space drawer menu has only View", () => {
     const quote = (id: string): string => `"${t(id)}"`;
     const drawer = section("Spaces").split(`opens ${quote("spaces.drawer.title")}`)[1]?.split(`opens ${quote("activity.header")}`)[0] ?? "";
@@ -1575,5 +1585,20 @@ describe("what the guide says about a reached plan limit (inner#1040)", () => {
 
   it("tells an invitation refused for the last seat from one refused for the person", () => {
     expect(passages()[1]?.[1]).toContain("If the last seat goes while the popover is open, pressing the button opens a dialog saying so, and those people stay ticked with nothing under their row");
+  });
+});
+
+describe("where a local Agent can be made, as the deployment stands", () => {
+  afterEach(() => initCore(process.env));
+
+  it("says the desktop app is coming while its download is not offered", () => {
+    expect(section("Local Agents")).toContain(t("localAgents.getClient.comingSoon"));
+    expect(section("Local Agents")).not.toContain(t("localAgents.getClient.action"));
+  });
+
+  it("says where to get the desktop app once it is", () => {
+    initCore({ ...process.env, DESKTOP_DOWNLOAD_URL: "https://example.com/download/" });
+    expect(section("Local Agents")).toContain(t("localAgents.getClient.action"));
+    expect(section("Local Agents")).not.toContain(t("localAgents.getClient.comingSoon"));
   });
 });

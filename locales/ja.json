@@ -253,9 +253,6 @@
       "invalidParam": "「{name}」の値はこのツールでは使えません。",
       "foreignSource": "このファイルは処理できません。",
       "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-      "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
-      "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
-      "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
       "resultTooLarge": "この画像は大きすぎるため、この倍率では拡大できません。",
       "clipsTooLarge": "これらのクリップは合計サイズが大きすぎるため、結合できません。",
       "joinClipCount": "結合できるクリップは 2〜{max} 本です。",
@@ -318,16 +315,24 @@
       "not_configured": "この環境では {model} がまだ設定されていません。{envVars} の設定が必要です。",
       "upstream_not_bound": "{model} は {upstream} 経由では提供されていません。",
       "input_limit": {
-        "characters_max": "{model} の{field}は最大 {max, number} 文字です。",
-        "characters_min": "{model} の{field}は {min, number} 文字以上必要です。",
-        "line_characters_max": "{model} の{field}は 1 行あたり最大 {max, number} 文字です。",
-        "item_characters_max": "{model} の{field}は 1 件あたり最大 {max, number} 文字です。",
-        "lines_max": "{model} の{field}は最大 {max, number} 行です。",
-        "chinese_characters_max": "{model} の{field}は漢字最大 {max, number} 文字です。",
-        "bytes_max": "{model} の{field}は最大 {max, number} バイトです（漢字・かな・ハングルは 1 文字 3 バイト、英字は 1 文字 1 バイト）。",
-        "seconds_max": "{model} の{field}は 1 回の呼び出しあたり最大 {max, number} 秒です。",
-        "seconds_min": "{model} の{field}は 1 回の呼び出しあたり {min, number} 秒以上必要です。",
-        "unsupported": "{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。",
+        "characters_max": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は最大 {max, number} 文字です。",
+        "characters_min": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は {min, number} 文字以上必要です。",
+        "line_characters_max": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は 1 行あたり最大 {max, number} 文字です。",
+        "item_characters_max": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は 1 件あたり最大 {max, number} 文字です。",
+        "lines_max": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は最大 {max, number} 行です。",
+        "chinese_characters_max": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は漢字最大 {max, number} 文字です。",
+        "bytes_max": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は最大 {max, number} バイトです（漢字・かな・ハングルは 1 文字 3 バイト、英字は 1 文字 1 バイト）。",
+        "seconds_max": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は 1 回の呼び出しあたり最大 {max, number} 秒です。",
+        "seconds_min": "{by, select, way {この方式} tool {このツール} other {{model} }}の{field}は 1 回の呼び出しあたり {min, number} 秒以上必要です。",
+        "media_format": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}は {formats} 形式のファイルのみ受け付けます。このファイルは {actual} です。",
+        "media_bytes_max": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}が受け付けるファイルは {max} までです。このファイルは {actual} です。",
+        "media_side_max": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}では幅と高さがそれぞれ {max, number} ピクセル以内である必要があります。このファイルは {actual} です。",
+        "media_side_min": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}では幅と高さがそれぞれ {min, number} ピクセル以上必要です。このファイルは {actual} です。",
+        "media_pixels_max": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}では総ピクセル数（幅 × 高さ）が {max, number} 以内である必要があります。このファイルは {actual} です。",
+        "media_pixels_min": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}では総ピクセル数（幅 × 高さ）が {min, number} 以上必要です。このファイルは {actual} です。",
+        "media_ratio_max": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}では長辺が短辺の {max, number} 倍以内である必要があります。このファイルは {actual} です。",
+        "media_sizes": "{field}：{by, select, way {この方式} tool {このツール} other {{model} }}が受け付けるサイズは次のとおりです：{sizes}。このファイルは {actual} です。",
+        "unsupported": "{by, select, way {この方式は現在の設定では実行できません。設定を変えるか、別の方式を選んでください。} tool {このツールは現在の設定では実行できません。設定を変えてください。} other {{model} は現在の設定では実行できません。設定を変えるか、別のモデルを選んでください。}}",
         "relaxed_moderation": "審査の緩和がオンのとき、{model} は現在の{field}の設定に対応していません。設定を変えるか、審査の緩和をオフにしてください。"
       },
       "input_field": {
@@ -337,7 +342,9 @@
         "style": "スタイル",
         "video": "動画",
         "audio": "音声",
-        "source_audio": "元の録音"
+        "source_audio": "元の録音",
+        "reference_image": "参照画像",
+        "style_image": "スタイル画像"
       }
     },
     "document": {
@@ -356,6 +363,10 @@
     "spend_cap": {
       "member": "このスタジオでの今月の利用額が上限（{limit} クレジット）に達しました。追加が必要な場合はスタジオの管理者に連絡してください。",
       "studio": "このスタジオの今月の利用額が上限に達しました。スタジオの管理者に連絡してください。"
+    },
+    "generation": {
+      "paused": "まもなく Breatic を更新するため、新しい生成は一時的に受け付けていません。送信済みのタスクは通常どおり完了します。数分後にもう一度お試しください。",
+      "operator_invalid": "操作者名は 1〜128 文字の表示可能な文字で指定してください。"
     }
   },
   "chat": {
@@ -462,7 +473,7 @@
     },
     "message": {
       "interrupted": "停止しました",
-      "truncated": "長さの上限に達しました",
+      "truncated": "返信はまだ途中です。「続けて」と送信すると続きを書きます",
       "waiting": "返信中",
       "consolidating": "この会話のメモリを整理しています…",
       "blocked": "回答をお待ちしています",
@@ -705,6 +716,74 @@
       "delete": "削除",
       "listAria": "エージェントの読み取りを待っているメッセージ"
     },
+    "local": {
+      "away": "オフライン",
+      "thisComputer": "このコンピューター",
+      "folder": "プロジェクトフォルダー",
+      "openFolder": "フォルダーを開く",
+      "changeFolder": "別のフォルダーを使う…",
+      "folderMissing": "プロジェクトフォルダーが見つかりません。移動または削除された可能性があります。",
+      "folderChosen": "今後はこのフォルダーを使います",
+      "folderRefused": "このフォルダーは使えません。ホームフォルダーや、それを含むフォルダーは選べません。",
+      "elsewhere": "「{name}」で実行",
+      "moveHere": "ここに移動",
+      "moved": "今後はこのコンピューターで実行します。メッセージもすべて引き継がれました",
+      "waitingAway": "「{name}」のデスクトップアプリがオンラインになるのを待っています。オンラインになると自動で始まります。",
+      "placeholder": "やることを入力、＋でファイル…",
+      "empty": "このプロジェクトを編集でき、プロジェクトフォルダーのファイルも使えます。",
+      "giveFailed": "ファイルをプロジェクトフォルダーにコピーできませんでした。もう一度お試しください。",
+      "working": "作業中",
+      "workingOn": "作業中：{detail}",
+      "show": "表示",
+      "goneSpace": "削除されたスペース",
+      "chooseProgram": "プログラムを選択",
+      "itsProgram": "実行しているプログラム",
+      "ask": {
+        "heading": "{name}がこれを行うには許可が必要です",
+        "once": "今回だけ許可",
+        "always": "常に許可",
+        "deny": "許可しない"
+      },
+      "answered": {
+        "once": "今回だけ許可しました：{detail}",
+        "always": "常に許可しました：{detail}",
+        "deny": "許可しませんでした：{detail}"
+      },
+      "step": {
+        "command": "{detail} を実行しました",
+        "write": "{detail} を書き込みました",
+        "read": "{detail} を読みました",
+        "web": "{detail} を調べました",
+        "plan": "ステップを計画しました",
+        "other": "{detail} を使いました",
+        "failed": "うまくいきませんでした：{detail}",
+        "outside": "{detail} はプロジェクトフォルダーの外にあるため使えません。＋で追加すると使えます。",
+        "watched": "メディアを視聴しました",
+        "watchFailed": "メディアを視聴できませんでした",
+        "placed": "「{space}」に {count} 個のノードを配置しました{generating, select, yes {。生成を開始しました} other {}}",
+        "edited": "「{space}」を編集しました{generating, select, yes {。生成を開始しました} other {}}",
+        "arranged": "「{space}」の {count} 個のノードを整理しました",
+        "replied": "「{space}」の注釈に返信しました",
+        "space": "「{space}」を作成しました",
+        "undone": "「{space}」での最後のステップを元に戻しました",
+        "uploaded": "{detail} をアップロードしました"
+      },
+      "ending": {
+        "local_signed_out": "{name}にサインインしていません。サインインしてから「続けて」と送信すると、続きから始めます。",
+        "local_quota": "{name}の利用枠を使い切りました。リセットされるまで待つか、設定で別のプログラムに切り替えてから「続けて」と送信すると、続きから始めます。",
+        "local_program_failed": "{name}がエラーで停止しました。「続けて」と送信すると再試行します。先に別のプログラムに切り替えることもできます。",
+        "local_no_program": "このコンピューターで使えるプログラムが選ばれていません。プログラムを選んでから「続けて」と送信すると、続きから始めます。",
+        "local_folder_missing": "プロジェクトフォルダーが見つかりません。移動または削除された可能性があります。フォルダーを選び直してから「続けて」と送信すると、続きから始めます。",
+        "client_gone": "デスクトップアプリが閉じられたか接続が切れたため、ここで中断しました。アプリを開いて「続けて」と送信すると、続きから始めます。"
+      },
+      "remedy": {
+        "local_signed_out": "サインイン",
+        "local_quota": "プログラムを切り替え",
+        "local_program_failed": "プログラムを切り替え",
+        "local_no_program": "プログラムを選択",
+        "local_folder_missing": "フォルダーを選択"
+      }
+    },
     "agent": {
       "untitled": "無題のエージェント",
       "new": "新しいエージェント",
@@ -716,6 +795,24 @@
         "role": "役割",
         "create": "作成",
         "save": "保存"
+      },
+      "home": {
+        "label": "実行する場所",
+        "online": "オンライン",
+        "onlineDesc": "いつでも使えます。思考にはクレジットを使います",
+        "local": "ローカル",
+        "localAway": "ローカル、オフライン",
+        "localDesc": "自分のコンピューターで実行し、コードを書き、ファイルを使えます。思考には自分のアカウント、生成と動画や音声の視聴にはクレジットを使います",
+        "program": "{name} で実行",
+        "noProgram": "実行するプログラムが選ばれていません",
+        "choose": "選択",
+        "change": "変更",
+        "folderToMake": "このフォルダーは作成時に作られ、エージェントは中のすべてのファイルを読み書きできます。",
+        "folderUse": "エージェントはこのフォルダー内のすべてのファイルを読み書きできます。",
+        "folderShared": "このプロジェクトのローカルエージェントが共有しています。チャットの上部で変更できます。",
+        "folderMissing": "このフォルダーが見つかりません。移動または削除された可能性があります。作成するにはフォルダーを選び直してください。",
+        "folderFailed": "プロジェクトフォルダーを作成できませんでした。別のフォルダーを選んで、もう一度お試しください。",
+        "chooseFolder": "フォルダーを選ぶ"
       },
       "role": {
         "general": "汎用",
@@ -782,6 +879,7 @@
       "arrangeGrid": "グリッドに並べる",
       "arrangeRow": "横に並べる",
       "arrangeColumn": "縦に並べる",
+      "arrangeFlow": "接続順に並べる",
       "download": "一括ダウンロード",
       "insertDocument": "ドキュメントに挿入"
     },
@@ -839,7 +937,9 @@
       "locked": "この項目はロックされています。変更するにはロック解除してください。",
       "handling": "この項目にはまだ実行中のタスクがあります。タスク一覧を開いてください。",
       "notYours": "この注釈は自分が書いたものではありません。",
-      "remote": "他のユーザーがこの項目を移動しています。"
+      "remote": "他のユーザーがこの項目を移動しています。",
+      "lockedStay": "ロック中のノード {count} 個は元の位置のままです。整列するにはロック解除してください。",
+      "remoteStay": "ノード {count} 個は他のユーザーが移動しているため、元の位置のままです。"
     },
     "annotation": {
       "placeholder": "注釈を書く · Enter で確定",
@@ -1328,6 +1428,7 @@
       "force": {
         "draft_480p": "ドラフトは 480p に固定",
         "hdr_4k": "HDR は 4K に固定",
+        "last_frame_1080p": "最後のフレームは 1080p に固定",
         "prime_4k": "4K には Prime が必要"
       }
     },
@@ -1340,6 +1441,7 @@
       "lock": "ノードをロック",
       "unlock": "ノードのロック解除",
       "resetEmpty": "空の画像にリセット",
+      "pose": "ポーズ画像を作る",
       "history": "履歴",
       "annotate": "注釈",
       "snapshot": "スナップショットを保存",
@@ -1412,6 +1514,101 @@
         "ratio": "比率",
         "resolution": "解像度",
         "color": "色"
+      }
+    },
+    "pose": {
+      "title": "ポーズ画像",
+      "addPerson": "人物を追加",
+      "addAnimal": "動物を追加",
+      "forward": "前へ移動",
+      "backward": "後ろへ移動",
+      "empty": "人物も動物もまだありません",
+      "choose": "人物か動物をクリックして調整",
+      "full": "1 枚の画像に最大 {max} 体まで",
+      "pose": "ポーズ",
+      "facing": "向き",
+      "flip": "左右反転",
+      "gender": "性別",
+      "female": "女性",
+      "male": "男性",
+      "age": "年齢",
+      "height": "身長",
+      "build": "体型",
+      "preset": {
+        "run": "走る",
+        "squat": "しゃがむ",
+        "kneel": "ひざまずく",
+        "rear": "前足を上げる",
+        "lieAnimal": "伏せる"
+      },
+      "facings": {
+        "front": "正面",
+        "back": "背面",
+        "left": "左",
+        "right": "右"
+      },
+      "ages": {
+        "child": "子ども",
+        "teen": "10 代",
+        "adult": "大人",
+        "elder": "高齢"
+      },
+      "builds": {
+        "slim": "細め",
+        "ordinary": "標準",
+        "sturdy": "がっしり",
+        "heavy": "太め"
+      },
+      "kinds": {
+        "person": "人物",
+        "dog": "犬",
+        "cat": "猫",
+        "horse": "馬"
+      },
+      "note": "画像と一緒にモデルへ送信する説明",
+      "words": {
+        "image": "{image} はポーズの見本図で、構図とポーズを示すためだけのものです。{people, select, yes {色分けされた人型は、それぞれ実在の人物 1 人を表します。色は体の部位を区別するだけで（胴体は灰色、右腕は青、左腕は赤、右脚は緑、左脚は紫{animals, select, yes {、動物の前脚は腕の色} other {}}）、肌や服とは関係なく、白地も背景ではありません。服のデザインと色はプロンプトとシーンに合わせて新しく決め、左右の袖、左右のズボンの脚はそれぞれ同じ色にしてください。} other {色は体の部位を区別するだけで（胴体は灰色、右前脚は青、左前脚は赤、右後脚は緑、左後脚は紫）、毛の色とは関係なく、白地も背景ではありません。}}{several, select, yes {左から右へ全部で {count} 体：{figures}} other {描かれているのは{figures}}}。位置、ポーズ、向き、身長差、体型は画像のとおりに描いてください。{people, select, yes {人物が誰か、何歳か、何を着ているかは、プロンプトに書いてあればプロンプトを優先してください。} other {}}",
+        "person": "{who}、身長約 {height}{build, select, slim {、細めの体型} sturdy {、がっしりした体型} heavy {、太った体型} other {}}、{pose}、{facing}",
+        "animal": "{who}{build, select, slim {、細めの体型} sturdy {、がっしりした体型} heavy {、太った体型} other {}}、{pose}、{facing}",
+        "nth": "{n} 番目、{figure}",
+        "between": "；",
+        "placed": "{pose}、手足の細かい位置は画像のとおり",
+        "placedAnimal": "{pose}、脚の細かい位置は画像のとおり",
+        "drawn": "ポーズは画像のとおり",
+        "who": {
+          "femaleChild": "小さな女の子",
+          "femaleTeen": "10 代の少女",
+          "femaleAdult": "大人の女性",
+          "femaleElder": "高齢の女性",
+          "maleChild": "小さな男の子",
+          "maleTeen": "10 代の少年",
+          "maleAdult": "大人の男性",
+          "maleElder": "高齢の男性",
+          "dog": "犬",
+          "cat": "猫",
+          "horse": "馬"
+        },
+        "pose": {
+          "stand": "立っている",
+          "sit": "椅子かスツールに座っている",
+          "walk": "歩いている",
+          "run": "走っている",
+          "squat": "しゃがんでいる",
+          "kneel": "ひざまずいている",
+          "lie": "横になっている",
+          "wave": "手を振っている",
+          "sitAnimal": "座っている",
+          "lieAnimal": "伏せている",
+          "rear": "前足を上げて立ち上がっている"
+        },
+        "facing": {
+          "front": "正面をカメラに向けている",
+          "back": "カメラに背を向け、顔は見えない",
+          "left": "横向きで、画面の左を向いている",
+          "right": "横向きで、画面の右を向いている",
+          "lieLeft": "真横から見た姿で、顔は上向き、頭は画像の右側",
+          "lieRight": "真横から見た姿で、顔は上向き、頭は画像の左側"
+        }
       }
     },
     "history": {
@@ -1942,9 +2139,6 @@
         "sourceTooLargeToExpand": "この画像はすでに拡張できる最大サイズです。",
         "ratioTooLarge": "この画像は拡張できる最大サイズを超えます",
         "sourceTooLong": "{by, select, way {この方式} other {このツール}}は {amount} {unit, select, seconds {秒} other {分}}以内の{kind, select, video {動画} other {音声}}のみ処理できます。",
-        "sourceTooLarge": "{by, select, way {この方式} other {このツール}}は {size} 以内のファイルのみ処理できます。",
-        "sourceFrameTooLarge": "{by, select, way {この方式} other {このツール}}は {width} × {height} 以内の動画のみ処理できます。",
-        "sourceFormat": "{by, select, way {この方式} other {このツール}}は {formats} 形式のファイルのみ処理できます。",
         "noUsableFactor": "この画像は大きすぎるため、この方法では拡大できません。",
         "joinClips": "クリップ · 順番に結合、ドラッグで並べ替え",
         "joinCrossfadeCap": "最大 {cap} 秒：最も短いクリップ（{shortest} 秒）の半分",
@@ -4334,6 +4528,7 @@
     "loading": "読み込み中…",
     "clipboardError": "コピーできませんでした",
     "nextPageError": "次のページを読み込めませんでした。",
+    "partUnavailable": "この部分を読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
     "pageUnavailable": {
       "message": "このページを読み込めませんでした。",
       "action": "再読み込み"
@@ -5009,6 +5204,7 @@
         "errorDuplicate": "同じパスのファイルがあります。競合のないファイル一式を選択してください。",
         "errorUpload": "モデルをアップロードできませんでした。再試行してください。",
         "errorLoad": "モデルを読み込めませんでした。再試行してください。",
+        "unavailable": "インポート機能を読み込めませんでした。ページを再読み込みしてからもう一度お試しください。",
         "limit": {
           "input": "選択したファイルは合計 {actual} MiB です（上限 {allowed} MiB）。",
           "files": "ファイル数は {actual} 個です（上限 {allowed} 個）。",
@@ -5255,6 +5451,7 @@
     "zoomIn": "拡大",
     "fit": "フィット",
     "fitAria": "ビューポートにフィット",
+    "tidyUp": "すべて整列",
     "snap": {
       "on": "グリッドにスナップを有効化",
       "off": "グリッドにスナップを無効化",
@@ -5809,7 +6006,8 @@
       "trigger": "ヘルプ",
       "manual": "ユーザーマニュアル",
       "contact": "サポートに連絡",
-      "changelog": "更新履歴"
+      "changelog": "更新履歴",
+      "feishuGroup": "Feishu グループ"
     }
   },
   "projectJoin": {
@@ -6212,6 +6410,39 @@
       "audio": "音声",
       "tts": "ナレーション",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "ローカルエージェント",
+    "intro": "このコンピューターにインストールされているプログラムを選んでください。このコンピューターのローカルエージェントはすべてそのプログラムで実行されます。思考には自分のアカウントを使い、クレジットは使いません。生成と動画や音声の視聴にはクレジットを使います。",
+    "others": "その他のプログラム",
+    "search": "検索",
+    "noMatch": "見つかりませんでした",
+    "untried": "まだ動作を確認していません",
+    "missing": "未インストール",
+    "outdated": "インストール済み、バージョンが古すぎて使えません",
+    "installing": "インストール中",
+    "installingPercent": "インストール中 {percent}%",
+    "signedOut": "インストール済み、未サインイン",
+    "signingIn": "ブラウザーでサインインを完了してください",
+    "ready": "使えます",
+    "readyInUse": "すべてのローカルエージェントが使用中",
+    "needsPackages": "ターミナルでこのコマンドを実行してから、再試行してください：",
+    "installFailed": "インストールできませんでした：{message}",
+    "signInFailed": "サインインできませんでした：{message}",
+    "install": "インストール",
+    "update": "アップデート",
+    "retry": "再試行",
+    "signIn": "サインイン",
+    "use": "使う",
+    "inUse": "使用中",
+    "actionFailed": "うまくいきませんでした。もう一度お試しください。",
+    "loadFailed": "プログラムを読み込めませんでした。",
+    "getClient": {
+      "title": "ローカルエージェントはデスクトップアプリで使えます",
+      "body": "Claude Code や Codex など、自分のコンピューターにあるプログラムで実行されます。先に Breatic のデスクトップアプリをインストールしてください。",
+      "action": "デスクトップアプリを入手",
+      "comingSoon": "デスクトップアプリは近日公開"
     }
   },
   "credits": {

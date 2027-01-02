@@ -182,3 +182,32 @@ describe('when it listens', () => {
     expect(switcher.recheckAccount).not.toHaveBeenCalled();
   });
 });
+
+describe('what the desktop client is told (inner#2487)', () => {
+  const signedIn = vi.fn();
+  beforeEach(() => {
+    signedIn.mockClear();
+    (window as { breaticDesktop?: unknown }).breaticDesktop = { localAgents: { signedIn } };
+  });
+  afterEach(() => {
+    delete (window as { breaticDesktop?: unknown }).breaticDesktop;
+  });
+
+  it('who is signed in, and that they left', () => {
+    act(() => useCurrentUserStore.getState().setBootstrapped(true));
+    render(<AccountWatcher />);
+    expect(signedIn.mock.calls).toEqual([['u-a']]);
+    act(() => useCurrentUserStore.getState().clear());
+    expect(signedIn.mock.lastCall).toEqual([null]);
+  });
+
+  it('nothing while nobody knows whether anyone is signed in', () => {
+    act(() => {
+      useCurrentUserStore.getState().clear();
+      useCurrentUserStore.getState().setBootstrapped(false);
+    });
+    render(<AccountWatcher />);
+    act(() => useCurrentUserStore.getState().failBoot());
+    expect(signedIn).not.toHaveBeenCalled();
+  });
+});

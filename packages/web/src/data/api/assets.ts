@@ -82,6 +82,7 @@ export const assetsApi = {
    * @param params.objectId - The 3D object a part picture is for.
    * @param params.part - That object's part.
    * @param params.startMap - The part's picture when the upload started, or null for none.
+   * @param params.pose - The figures a pose image was drawn from.
    * @param params.press - The mark this press's requests share; not sent.
    * @param params.generating - Whether a generation needs this file, as a mini-tool's own result always does; not sent.
    * @param signal - Cancellation belonging to this authorization request.
@@ -112,6 +113,7 @@ export const assetsApi = {
       ...(params.objectId !== undefined && { object_id: params.objectId }),
       ...(params.part !== undefined && { part: params.part }),
       ...(params.startMap !== undefined && { start_map: params.startMap }),
+      ...(params.pose !== undefined && { pose: params.pose }),
     }, { ...NO_CLIENT_TIMEOUT, press: params.press, generating: params.generating ?? params.source === 'mini_tool', ...(signal !== undefined && { signal }) });
   },
 

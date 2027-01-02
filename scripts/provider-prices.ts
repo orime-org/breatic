@@ -245,8 +245,13 @@ async function syncWaveSpeed(upstream: string, list: typeof bindings): Promise<v
   await Promise.all(Array.from({ length: PRICE_REQUESTS }, async () => {
     for (const { model, binding, params } of queue) {
       const promptWhen = catalogModels.get(model)!.prompt_when as CatalogGate | undefined;
-      const prompt = binding.prompt_field === undefined || (promptWhen !== undefined && !gateHolds(promptWhen, params)) ? "" : SAMPLE_PROMPT;
-      const read = await assess(provider.pricingRules(model), upstream, { params, prompt, durations: clipSeconds(params), placeholders: [], durationsMissing: [] });
+      const sample = binding.prompt_field === undefined || (promptWhen !== undefined && !gateHolds(promptWhen, params)) ? "" : SAMPLE_PROMPT;
+      const priceOf = (text: string): ReturnType<typeof assess> =>
+        assess(provider.pricingRules(model), upstream, { params, prompt: text, durations: clipSeconds(params), placeholders: [], durationsMissing: [] });
+      // A run WaveSpeed takes only without a prompt is priced without one.
+      const asked = await priceOf(sample);
+      const prompt = asked !== undefined && "refusals" in asked ? "" : sample;
+      const read = prompt === sample ? asked : await priceOf(prompt);
       if (read === undefined || "refusals" in read) continue;
       priced += 1;
       const inputs = buildBody(binding, { params, prompt });

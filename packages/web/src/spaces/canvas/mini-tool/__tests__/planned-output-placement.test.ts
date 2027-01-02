@@ -9,14 +9,14 @@ import { plannedOutputPlacementOf } from '../planned-output-placement';
 describe('F11 complete internal planned output placement', () => {
   it('keeps one output in the original column layout', () => {
     const descriptor = { modality: 'video', namePrefix: 'CUT' } as const;
-    expect(plannedOutputPlacementOf([descriptor], [], 'ORIGINAL')).toEqual([{ output: descriptor, name: 'CUT-ORIGINAL', x: 0, y: 0, width: EMPTY_NODE_SIZE.width, height: EMPTY_NODE_SIZE.height }]);
+    expect(plannedOutputPlacementOf([descriptor], [], 'ORIGINAL')).toEqual([{ output: descriptor, name: 'CUT-ORIGINAL', x: 0, y: 0, width: EMPTY_NODE_SIZE.width, height: 194 }]);
   });
 
   it('places every internal descriptor in supplied order without legacy outputsOf or an implicit Group', () => {
     // These are layout descriptors, not unapproved public recipes for another tool.
     const outputs = [{ modality: 'image', namePrefix: 'FRAME' }, { modality: 'video', namePrefix: 'CLIP' }, { modality: 'image', namePrefix: 'FRAME' }] as const;
     const placed = plannedOutputPlacementOf(outputs, [], 'ORIGINAL');
-    expect(placed.map(({ output, x, y, width, height }) => ({ output, x, y, width, height }))).toEqual(outputs.map((output, index) => ({ output, x: 0, y: index * NODE_STEP.y, width: EMPTY_NODE_SIZE.width, height: EMPTY_NODE_SIZE.height })));
+    expect(placed.map(({ output, x, y, width, height }) => ({ output, x, y, width, height }))).toEqual(outputs.map((output, index) => ({ output, x: 0, y: index * NODE_STEP.y, width: EMPTY_NODE_SIZE.width, height: 194 })));
     expect(placed).toHaveLength(3);
   });
 

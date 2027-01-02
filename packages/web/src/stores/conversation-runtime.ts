@@ -25,7 +25,8 @@ import { UploadFailedError, uploadMedia } from '@web/data/upload/media-upload';
 import { getRunning, runOnce, useRunning } from '@web/stores/task-actions-in-flight';
 import { ApiException } from '@web/data/api/types';
 import type { AgentDraft, AgentPatch, ChatConversationOnTheWire, ConversationOnTheWire, OpenChatResult } from '@web/data/api/chat';
-import type { AgentModelChoice, AgentProfile } from '@breatic/shared';
+import type { AgentModelChoice, AgentProfile, LocalComputer } from '@breatic/shared';
+import { localAgentApi } from '@web/data/api/local-agent';
 import {
   evictAllChatSessions,
   evictChatSession,
@@ -80,20 +81,24 @@ export interface ConversationRuntime {
    */
   agentModel: AgentModelChoice;
   /**
-   * Its avatar, role and colour as an Agent (inner#2250), held here for the
-   * same reason as the name: the header shows it whatever page of the list
-   * is in hand.
+   * Its avatar, role and colour as an Agent (inner#2250), and where it runs
+   * (inner#2487), held here for the same reason as the name: the panel shows
+   * them whatever page of the list is in hand.
    */
-  profile: AgentProfile;
+  profile: HeldProfile;
 }
+
+/** What is held of an Agent beside its conversation: who it is and where it runs. */
+export type HeldProfile = AgentProfile & Pick<ConversationOnTheWire, 'runsOn' | 'computerId' | 'computerName'>;
 
 /**
  * The Agent profile a row carries, and nothing else of it.
  * @param row - A conversation as the server sent it.
- * @returns Its avatar, role, colour and upload flag.
+ * @returns Its avatar, role, colour, upload flag and where it runs.
  */
-function profileOf(row: AgentProfile): AgentProfile {
-  return { avatar: row.avatar, role: row.role, avatarColor: row.avatarColor, uploadingAvatar: row.uploadingAvatar };
+function profileOf(row: HeldProfile): HeldProfile {
+  const { avatar, role, avatarColor, uploadingAvatar, runsOn, computerId, computerName } = row;
+  return { avatar, role, avatarColor, uploadingAvatar, runsOn, computerId, computerName };
 }
 
 /**
@@ -102,7 +107,7 @@ function profileOf(row: AgentProfile): AgentProfile {
  * @param b - The other.
  * @returns True when every field matches.
  */
-function sameProfile(a: AgentProfile, b: AgentProfile): boolean {
+function sameProfile(a: HeldProfile, b: HeldProfile): boolean {
   return JSON.stringify(a) === JSON.stringify(profileOf(b));
 }
 
@@ -1389,7 +1394,7 @@ async function loadMoreConversations(projectId: string): Promise<void> {
 function patchRow(
   projectId: string,
   conversationId: string,
-  change: Partial<Pick<ConversationOnTheWire, 'title'> & AgentProfile>,
+  change: Partial<Pick<ConversationOnTheWire, 'title'> & HeldProfile>,
 ): void {
   useStore.setState((s) => {
     const listed = s.listByProject[projectId];
@@ -1410,7 +1415,7 @@ function patchRow(
  * @param change - What changes.
  * @returns Only the avatar, role, colour and upload flag it carries.
  */
-function profileFields(change: Partial<Pick<ConversationOnTheWire, 'title'> & AgentProfile>): Partial<AgentProfile> {
+function profileFields(change: Partial<Pick<ConversationOnTheWire, 'title'> & HeldProfile>): Partial<HeldProfile> {
   const { title: _title, ...profile } = change;
   return profile;
 }
@@ -1433,6 +1438,25 @@ async function updateProfile(projectId: string, conversationId: string, patch: A
     if (!visit.signal.aborted) toast.error(mishapLine({ projectId, conversationId, ...readMishap(err) }));
     throw err;
   }
+}
+
+/**
+ * Move a local Agent to another computer (inner#2487).
+ * @param projectId - The project the conversation is in.
+ * @param conversationId - The conversation.
+ * @param computer - The computer.
+ * @returns Whether it is moved; when not, a toast has said why.
+ */
+async function moveToComputer(projectId: string, conversationId: string, computer: LocalComputer): Promise<boolean> {
+  const visit = currentVisit(projectId);
+  try {
+    await localAgentApi.moveTo(conversationId, computer);
+  } catch (err) {
+    if (!visit.signal.aborted) toast.error(mishapLine({ projectId, conversationId, ...readMishap(err) }));
+    return false;
+  }
+  if (!visit.signal.aborted) patchRow(projectId, conversationId, { computerId: computer.id, computerName: computer.name });
+  return !visit.signal.aborted;
 }
 
 /**
@@ -1863,6 +1887,7 @@ export const conversationRuntime = {
   startNew,
   loadMoreConversations,
   updateProfile,
+  moveToComputer,
   uploadAvatar,
   move,
   remove,

@@ -287,7 +287,7 @@ describe("agent config — the model a run is sent to", () => {
 // conversation with no pick of its own is answered by `default_model`, so the
 // default has to be one of the models the picker can show.
 describe("agent config — the models the user can pick", () => {
-  it("ships DeepSeek V4.1 Flash, MiniMax M4, Claude Sonnet 5.6 and Claude Opus 5.6 with DeepSeek as the default", async () => {
+  it("ships DeepSeek V4.1 Flash, MiniMax M4, Claude Sonnet 5.6, Claude Opus 5.6 and GPT 6.3 Astra with DeepSeek as the default", async () => {
     const { agentConfigSchemaForTests } = await import("@core/config/loader.js");
     const parsed = agentConfigSchemaForTests.parse({});
     expect(parsed.chat_models).toEqual([
@@ -295,6 +295,7 @@ describe("agent config — the models the user can pick", () => {
       { id: "minimax/minimax-m4", name: "MiniMax M4" },
       { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" },
       { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" },
+      { id: "openai/gpt-6.3-astra", name: "GPT 6.3 Astra" },
     ]);
     expect(parsed.default_model).toBe("deepseek/deepseek-v4.1-flash-1214");
   });
@@ -602,6 +603,21 @@ describe("parseConfig — desktop sign-in return", () => {
     const config = parseConfig(baseEnv({ DESKTOP_APP_SCHEME: value, DESKTOP_APP_NAME: value }));
     expect(config.DESKTOP_APP_SCHEME).toBe("ai.breatic.desktop");
     expect(config.DESKTOP_APP_NAME).toBe("Breatic");
+  });
+});
+
+describe("parseConfig — desktop app download", () => {
+  it("is not offered while the address is unset or blank", () => {
+    expect(parseConfig(baseEnv()).DESKTOP_DOWNLOAD_URL).toBeNull();
+    expect(parseConfig(baseEnv({ DESKTOP_DOWNLOAD_URL: "  " })).DESKTOP_DOWNLOAD_URL).toBeNull();
+  });
+
+  it("is offered at the address the deployment gives", () => {
+    expect(parseConfig(baseEnv({ DESKTOP_DOWNLOAD_URL: " https://example.com/download/ " })).DESKTOP_DOWNLOAD_URL).toBe("https://example.com/download/");
+  });
+
+  it.each(["example.com/download", "javascript:alert(1)", "ftp://example.com/app"])("refuses to start with what a page cannot link to: %s", (value) => {
+    expect(() => parseConfig(baseEnv({ DESKTOP_DOWNLOAD_URL: value }))).toThrow(/DESKTOP_DOWNLOAD_URL/);
   });
 });
 

@@ -544,6 +544,17 @@ describe("POST /canvas/paste", () => {
     expect((await history(a.projectId, node))[0]).toMatchObject({ media_width: 100, mime_type: "image/webp" });
   });
 
+  it("keeps a pose image's figures in the copy's history row (inner#1827)", async () => {
+    const a = await seedEditor();
+    const img = await asset(a.studioId, a.userId, { key: key("image") });
+    const node = crypto.randomUUID();
+    const pose = { v: 1, w: 1024, h: 1024, figures: [{ id: 1, kind: "dog", facing: "right", preset: "stand", build: 1, size: 1, x: 0.5, y: 0.5, bones: { body: [0, 1], neck: [0, 1], head: [0, 1], tail: [0, 1], rF1: [0, 1], rF2: [0, 1], lF1: [0, 1], lF2: [0, 1], rH1: [0, 1], rH2: [0, 1], lH1: [0, 1], lH2: [0, 1] } }] };
+    const res = await paste(a.cookie, a.projectId, { urls: [img.url], history: [{ node_id: node, kind: "media", content: img.url, pose }] });
+    expect(res.status).toBe(200);
+    const rows = await sql`SELECT metadata FROM node_history WHERE node_id = ${node}`;
+    expect(rows[0]!.metadata).toEqual({ pose });
+  });
+
   it("answers 404 to someone with no role and 403 to a viewer, writing nothing", async () => {
     const a = await seedEditor();
     const b = await seedEditor();

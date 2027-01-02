@@ -28,7 +28,7 @@ vi.mock("ai", async (importOriginal) => ({
 import crypto from "node:crypto";
 import postgres from "postgres";
 import type { Hono } from "hono";
-import { env, getNodeTaskConfig, getTimelineConfig } from "@breatic/core";
+import { env, generationAdmissionRepo, getNodeTaskConfig, getTimelineConfig } from "@breatic/core";
 import { timelineExecutionRepo } from "@breatic/domain";
 import { extractPromptText, readSignedPayload, t, timelineSpaceDocName, webAnimationSpaceDocName } from "@breatic/shared";
 import { WebAnimationRowViewSchema, decodePreviewToken } from "@breatic/shared/space-content";
@@ -625,5 +625,58 @@ describe("timeline_execution_grants", () => {
     ]);
     await grant(row.id, fx.projectId);
     await expect(grant(row.id, fx.projectId)).rejects.toMatchObject({ code: "23505" });
+  });
+});
+
+describe("POST /timeline/executions while new generation is paused (inner#2522)", () => {
+  /**
+   * How many executions a Project holds.
+   * @param projectId - The Project.
+   * @returns The count.
+   */
+  async function executionsOf(projectId: string): Promise<number> {
+    const [{ count } = { count: -1 }] = await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM timeline_executions WHERE project_id = ${projectId}`;
+    return count;
+  }
+
+  it("refuses a new action with 503 generation_paused and writes no execution, grant or hold", async () => {
+    const fx = await seedProject();
+    await generationAdmissionRepo.pause("timeline-new");
+    try {
+      const res = await accept(fx.editor.cookie, createBody(fx));
+      expect(res.status, await res.clone().text()).toBe(503);
+      expect(((await res.json()) as { error: Record<string, unknown> }).error).toEqual({ code: 503, message: t("server.generation.paused"), reason: "generation_paused" });
+      expect(res.headers.get("Retry-After")).toMatch(/^[1-9]\d*$/);
+      expect(await executionsOf(fx.projectId)).toBe(0);
+      expect(await holdsOf(fx.studioId)).toEqual([]);
+    } finally {
+      await generationAdmissionRepo.resume("timeline-new");
+    }
+  });
+
+  it("answers an action accepted before the pause with its original row", async () => {
+    const fx = await seedProject();
+    const body = createBody(fx);
+    const first = await accept(fx.editor.cookie, body);
+    expect(first.status).toBe(201);
+    const original = ((await first.json()) as { data: unknown }).data;
+    await generationAdmissionRepo.pause("timeline-replay");
+    try {
+      const again = await accept(fx.editor.cookie, body);
+      expect(again.status, await again.clone().text()).toBe(200);
+      expect(((await again.json()) as { data: unknown }).data).toEqual(original);
+      expect(await executionsOf(fx.projectId)).toBe(1);
+    } finally {
+      await generationAdmissionRepo.resume("timeline-replay");
+    }
+  });
+
+  it("accepts a new action again after the resume", async () => {
+    const fx = await seedProject();
+    await generationAdmissionRepo.pause("timeline-resume");
+    await generationAdmissionRepo.resume("timeline-resume");
+    const res = await accept(fx.editor.cookie, createBody(fx));
+    expect(res.status, await res.clone().text()).toBe(201);
+    expect(await executionsOf(fx.projectId)).toBe(1);
   });
 });

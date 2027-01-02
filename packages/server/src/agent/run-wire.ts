@@ -45,7 +45,7 @@ export function frame(chunk: UIMessageChunk): string {
 }
 
 /** The beat: transient, so the SDK hands it to `onData` and keeps nothing. */
-const BEAT = frame({ type: "data-heartbeat", transient: true, data: {} });
+export const BEAT = frame({ type: "data-heartbeat", transient: true, data: {} });
 
 /**
  * The run's frames, as one stream of SSE text.

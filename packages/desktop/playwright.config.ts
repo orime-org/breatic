@@ -6,8 +6,9 @@ import { defineConfig } from "playwright/test";
 /**
  * End-to-end runs of the built client against a running breatic server.
  * Locally that is a running `pnpm dev` at BREATIC_E2E_SERVER (http://localhost:8100 when unset). In CI,
- * as the web consent suite does, the server starts from its build and the web
- * app from a build served by `vite preview`, whose proxy sends `/api` to it.
+ * as the web consent suite does, the server and collab start from their builds
+ * and the web app from a build served by `vite preview`, whose proxy sends
+ * `/api` and `/ws` to them.
  */
 export default defineConfig({
   testDir: "e2e",
@@ -21,6 +22,12 @@ export default defineConfig({
           command: "node packages/server/dist/index.js",
           cwd: "../..",
           url: `http://localhost:${process.env.SERVER_HEALTH_PORT ?? "3001"}/healthz`,
+          timeout: 120_000,
+        },
+        {
+          command: "node packages/collab/dist/index.js",
+          cwd: "../..",
+          url: `http://localhost:${process.env.COLLAB_HEALTH_PORT ?? "1235"}/healthz`,
           timeout: 120_000,
         },
         {

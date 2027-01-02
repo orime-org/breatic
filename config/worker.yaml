@@ -159,7 +159,8 @@ completion_pull:
 # A completion message nobody acknowledged is deleted after this (7 days); one
 # deleted from the shared outbox is logged as an error.
 completion_retention_ms: 604800000
-# An Agent read request's result is kept this long after it ends.
+# A read request's result is kept this long after it ends: an Agent's, or the
+# worker's for the copy of a file a model does not take.
 request_retention_ms: 3600000
 
 # ── Deadline sweep (#1580) ───────────────────────

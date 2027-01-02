@@ -272,7 +272,7 @@ describe("chatConversationsQuerySchema, paging by position in the user's order",
 
 describe("chatAgentStatusAnswerSchema", () => {
   it("carries the three groups of conversation ids and the turns paused at a read", () => {
-    const answer = { running_ids: [projectId], awaiting_ids: [otherId], unread_ids: [], awaiting_read_ids: [otherId] };
+    const answer = { running_ids: [projectId], awaiting_ids: [otherId], unread_ids: [], awaiting_read_ids: [otherId], offline_ids: [otherId] };
     expect(chatAgentStatusAnswerSchema.parse(answer)).toEqual(answer);
   });
 

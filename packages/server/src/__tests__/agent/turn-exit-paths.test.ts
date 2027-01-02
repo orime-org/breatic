@@ -369,8 +369,9 @@ describe("a turn the ceiling cut off", () => {
     ]);
 
     const hit = vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "agent_call_hit_output_limit");
-    expect(hit).toHaveLength(1);
-    expect(hit[0]?.[0]).toMatchObject({
+    // The turn goes on by itself three times, and each call it makes is cut again.
+    expect(hit).toHaveLength(4);
+    for (const [line] of hit) expect(line).toMatchObject({
       userId: "u1",
       conversationId: "c1",
       upstream: TEST_UPSTREAM,
@@ -649,20 +650,22 @@ describe("decimal shortfall consumption", () => {
   it("M20 keeps a zero decimal shortfall silent", async () => {
     const { logger } = await import("@breatic/core");
     vi.mocked(logger.error).mockClear();
+    vi.mocked(logger.warn).mockClear();
     chargeOnce.mockResolvedValueOnce({ billed: true, charged: "7.000000", shortfall: "0.000000", studioId: "s", lotIds: [] });
     await runTurn(saidAndSpent("settled", 100));
     expect(chargeOnce).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => message === "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required")).toEqual([]);
+    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => String(message).startsWith("CREDIT_SHORTFALL_AFTER_COMPLETION"))).toEqual([]);
+    expect(vi.mocked(logger.warn).mock.calls.filter(([, message]) => String(message).startsWith("CREDIT_SHORTFALL_AFTER_COMPLETION"))).toEqual([]);
   });
 
-  it("M20 preserves a one-micro-credit shortfall in the application log", async () => {
+  it("M20 preserves a one-micro-credit shortfall as a warning, which the error monitor is not sent", async () => {
     const { logger } = await import("@breatic/core");
-    vi.mocked(logger.error).mockClear();
+    vi.mocked(logger.warn).mockClear();
     chargeOnce.mockResolvedValueOnce({ billed: true, charged: "6.999999", shortfall: "0.000001", studioId: "s", lotIds: [] });
     await runTurn(saidAndSpent("settled", 100));
     expect(chargeOnce).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => message === "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required")).toEqual([
-      [expect.objectContaining({ userId: "u1", conversationId: "c1", studioId: "s", charged: "6.999999", shortfall: "0.000001" }), "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required"],
+    expect(vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt")).toEqual([
+      [expect.objectContaining({ userId: "u1", conversationId: "c1", studioId: "s", charged: "6.999999", shortfall: "0.000001" }), "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt"],
     ]);
   });
 });

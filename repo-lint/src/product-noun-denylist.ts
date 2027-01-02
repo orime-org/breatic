@@ -22,7 +22,7 @@ export const GLOSSARY_SYNONYMS: ReadonlyMap<string, ReadonlyMap<string, string>>
  * of its words is not kept on its own (Pro is also a membership tier, which is
  * translated).
  */
-export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "your-slug", "my-studio", "Global Privacy Control", "E = mc^2", "[Verse]"];
+export const KEPT_ENGLISH_PHRASES: readonly string[] = ["Nano Banana Pro", "your-slug", "my-studio", "Global Privacy Control", "E = mc^2", "[Verse]", "Claude Code"];
 
 /**
  * Read a list of words.
@@ -47,7 +47,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     hospital hotel idea indie instrumental interior jade jazz khz kung lena leo lin local logos look lookbook looks low macro magenta manga manual
     material metal mia min motion motor mozzarella musical natural neutral nordlys normal opening original panel pastel personal piano plan poly pop
     pose poses premium pro prompt real rectangular render retro reverb riff robot roles selfie sepia shen stop storyboard storyboards suspense synth
-    tempo textura total ultra unboxing vertical visible visual vlog web webcam xia zoom époque
+    tempo terminal textura total ultra unboxing vertical visible visual vlog web webcam xia zoom époque
   `),
   "pt-BR": words(`
     animal anime art aura auto ava avatar base belle byok bytes café canvas casual cel cents chat chef china cinema city clones compressor cookies
@@ -56,7 +56,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     hospital hotel impasto indie insight instrumental interface interior item jade jazz keyframe khz kung kyoto layout lena leo lin link links local
     login logline logos look lookbook looks loop macro manual material menu metal mia min motion motor musical natural neon nordlys normal nouveau
     offline online original pad pads panorama pastel pedestal performance pet piano pixels podcast pop pose poses premium prompt real refine remix
-    render reverb revise riff selfie shading shen site spam spray status stop storyboard storyboards suspense synth template templates tempo textura
+    render reverb revise riff selfie shading shen site spam spray status stop storyboard storyboards suspense synth template templates tempo terminal textura
     tilt timecodes total tour trailer trailers ultra unboxing upgrade upload uploads use vertical visual vlog vocal volume web webcam widescreen xia
     zoom époque
   `),
@@ -73,7 +73,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     outro panel panels partner passage pause per person pink podcasts point poly pop pose position poster pro problem promo promoter prompt prompts
     region remix rendering rest retro rigging sci screenshot seed selfie sepia server set shading shanghai shen shot shots showroom silhouette
     situation sketch slot snapshot snapshots social sofa song songs spam sport spot stand standard start starter status stereo still stop storyboard
-    storyboards studio studios stunt support system tab tabs take takes team tempera tempo text time timecodes timeline timing tracking trailer
+    storyboards studio studios stunt support system tab tabs take takes team tempera tempo terminal text time timecodes timeline timing tracking trailer
     transparent unboxing upgrade upload uploads url version video videos vignette vlog voiceover warm was web webcam will wind xia zoom époque
   `),
   fr: words(`
@@ -93,7 +93,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     rectangle relief remix renaissance reportage riff robe robot rotation route sans saturation sauce scrimshaw section sections segment segments
     selfie service services session shanghai shen showroom signature silence silhouette silhouettes simple site situation six skis source sources
     spectacle sport stabilisation standard storyboard storyboards structure studio studios style styles suggestion support surface surfaces suspense
-    suspension synth table tech tempera template templates temple tempo tension texture textures timeline tokyo total train transcription
+    suspension synth table tech tempera template templates temple tempo tension terminal texture textures timeline tokyo total train transcription
     transformation transition transitions transmission transparent tube type types ultra unique version versions vertical vibrance violence violet
     visible vlog volume web webcam xia zone zoom époque
   `),
@@ -101,7 +101,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
     airbrush anime arcade art aura ava avatar belle bin bit bowling cel city cover cyberpunk deco diorama dojo dolly donghua drama drone emoji
     festival film foley folk gesso gimbal gongbi her house impasto indie khz kung kyoto lena lens leo limit lin logo lookbook low manga mat mesh metal
     mia mini minimal model modern modernist moodboard motion motor mozzarella neon nordlys normal not nouveau pad pan panel panorama pastel plan
-    platform podcast poly pop poster premium pro remix render retro reverb riff robot roman sans scrimshaw selfie serif set shen spot stereo stop
+    platform podcast poly pop poster premium pro program remix render retro reverb riff robot roman sans scrimshaw selfie serif set shen spot stereo stop
     storyboard synth tempera tempo tilt tokyo ultra video vlog web webcam xia zoom époque
   `),
 };
@@ -114,7 +114,7 @@ export const KEPT_SAME_WORDS: Readonly<Record<string, ReadonlySet<string>>> = {
  * single letter.
  */
 export const KEPT_ENGLISH_WORDS: ReadonlySet<string> = new Set([
-  "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "EBU", "ATSC", "OpenAI", "HappyWan", "Suno", "Prime", "Finder", "Windows", "Word", "Markdown", "LaTeX",
+  "breatic", "Breatic", "Google", "OpenRouter", "Spotify", "YouTube", "Feishu", "EBU", "ATSC", "OpenAI", "HappyWan", "Suno", "Codex", "Prime", "Finder", "Windows", "Word", "Markdown", "LaTeX",
   "AI", "API", "SSO", "HDR", "SDR", "PBR", "UV", "MV", "DV", "VR", "POV", "BGM", "TV", "OK", "SNS", "EC", "SF", "OP", "DEV",
   "PNG", "JPEG", "JPG", "WebP", "GIF", "SVG", "MP3", "WAV", "MOV", "WebM", "GLB", "GLTF", "glTF", "OBJ", "ZIP", "zip", "PDF", "CSV", "JSON", "HTML", "URL", "TXT", "docx", "bin",
   "KB", "MB", "GB", "KiB", "MiB", "GiB", "px", "ms", "fps", "dB", "dBTP", "LUFS",

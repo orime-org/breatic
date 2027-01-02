@@ -15,6 +15,8 @@
 
 **The agent chat panel is per-user and never bound to Yjs; only a GenerativeNode's prompt is collaborative.** Chat history belongs to one user.
 
+**Nobody sees `pages/agent-host/`, the page a local Agent works a Project through: a toast or dialog there reaches no one, so what goes wrong is thrown as a `ToolRefusal`, whose message its program reads.** It writes Spaces with the same functions as the user's own page.
+
 ## Production standards
 **Scene object commands use `planSceneCommand` and `applySceneCommand` in `data/yjs/scene-document.ts`; each object record stores plain current values, edits overwrite fields and deletes remove the record.** Writing anywhere else bypasses the format version, lock and permission checks. The record format and personal-history origin are described in [docs/ARCHITECTURE.md#scene-document-format-and-commands](../../docs/ARCHITECTURE.md#scene-document-format-and-commands).
 

@@ -30,6 +30,9 @@ vi.mock('@web/data/api/text-tools', async (importOriginal) => ({
 import { assetsApi } from '@web/data/api/assets';
 import { canvasApi } from '@web/data/api/canvas';
 import { ApiException } from '@web/data/api/types';
+import { clearAllDocSizes } from '@web/data/yjs/doc-size';
+import { docName } from '@web/data/yjs/manager';
+import { enterSize, outcomeOf } from '@web/data/yjs/__tests__/helpers/size-v2-harness';
 import { StreamRefusedError } from '@web/data/stream/sse';
 import { spendCapMessage } from '@web/lib/spend-cap-message';
 import { toast } from '@web/lib/toast';
@@ -66,6 +69,14 @@ vi.mock('@web/data/yjs/space-connection', async (importOriginal) => {
       return connection.granted ? { ...real, writeAccess: 'granted' as const } : real;
     },
   };
+});
+
+/** The Space the shared document is of; the harness registers none of its own. */
+const home = vi.hoisted(() => ({ name: null as string | null }));
+
+vi.mock('@web/data/yjs/manager', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@web/data/yjs/manager')>();
+  return { ...actual, docNameOf: (...args: Parameters<typeof actual.docNameOf>) => home.name ?? actual.docNameOf(...args) };
 });
 
 /** An eight-column table, a header and two rows. */
@@ -1285,6 +1296,62 @@ describe('pressing replace and insert (A6)', () => {
 
     await waitFor(() => {
       expect((editor.document as Array<{ content: Array<{ text?: string }> }>).map((b) => b.content.map((c) => c.text ?? '').join(''))).toEqual(['hello world', 'Hi']);
+    });
+  });
+});
+
+describe('pressing replace and insert in a Space that takes no add (inner#2487)', () => {
+  let warning: MockInstance<typeof toast.warning>;
+
+  beforeEach(() => {
+    connection.granted = true;
+    home.name = docName.documentSpace('p1', 'd1');
+    warning = vi.spyOn(toast, 'warning').mockImplementation(() => '');
+  });
+  afterEach(() => {
+    connection.granted = false;
+    home.name = null;
+    clearAllDocSizes();
+    warning.mockRestore();
+  });
+
+  it.each((['F', 'O', 'Z'] as const).flatMap((code) => (['insert', 'replace'] as const).map((how) => ({ code, how }))))('[$code] $how keeps the dialog, the answer and the body, and tells once', async ({ code, how }) => {
+    const { call } = await polishing();
+    await streams(call, ['Hi there.'], true);
+    await waitFor(() => {
+      expect(screen.getByTestId(`doc-ai-${how}`)).toBeInTheDocument();
+    });
+    const before = sharedBodyMarkup();
+    enterSize(home.name!, code);
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId(`doc-ai-${how}`));
+    });
+
+    expect(screen.getByTestId('doc-ai-dialog')).toBeInTheDocument();
+    expect(previewText()).toContain('Hi there.');
+    expect(sharedBodyMarkup()).toBe(before);
+    const want = outcomeOf('add', code);
+    expect(warning.mock.calls.map(([said]) => said)).toEqual(want.written || want.toast === null ? [] : [want.toast]);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('writes the kept answer once there is room again', async () => {
+    const { editor, call } = await polishing();
+    await streams(call, ['Hi'], true);
+    await waitFor(() => {
+      expect(screen.getByTestId('doc-ai-replace')).toBeInTheDocument();
+    });
+    enterSize(home.name!, 'F');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('doc-ai-replace'));
+    });
+    enterSize(home.name!, 'N');
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('doc-ai-replace'));
+    });
+    await waitFor(() => {
+      expect(editor.prosemirrorState.doc.textContent).toBe('Hi world');
     });
   });
 });

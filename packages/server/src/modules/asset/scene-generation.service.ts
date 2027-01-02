@@ -15,7 +15,7 @@
  * logs.
  */
 
-import { AccountAccessError, currentConsent, defaultJobOpts, getNodeTaskConfig, logger, ValidationError } from "@breatic/core";
+import { AccountAccessError, currentConsent, defaultJobOpts, GenerationPausedError, getNodeTaskConfig, logger, ValidationError } from "@breatic/core";
 import {
   estimateTaskCredits,
   planSceneGeneration,
@@ -269,7 +269,7 @@ export async function startSceneGeneration(
       if (opened !== undefined) await sceneTaskService.settleById(opened, { outcome: "failed", errorMessage: "internal" });
     });
     logLines(failureLines("scene_generation_run_settle_failed", unsettled), { taskId, projectId });
-    logger.error({ err, taskId, projectId, spaceId, model: plan.entry.name }, "scene_generation_run_failed");
+    if (!(err instanceof GenerationPausedError)) logger.error({ err, taskId, projectId, spaceId, model: plan.entry.name }, "scene_generation_run_failed");
     // An open row is the answer: it holds the cause and the list shows it.
     if (opened === undefined) throw err;
     await publishSpaceTasksQuietly(projectId, spaceId);

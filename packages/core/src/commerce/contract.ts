@@ -22,10 +22,10 @@ import {
   SIGNUP_REFERRAL_SOURCES,
   SUBSCRIBABLE_MEMBERSHIP_TIERS,
   type AnalyticsEventName,
+  storableText,
 } from "@breatic/shared";
 import { ADS_CONVERSIONS } from "@core/ads/ads-types.js";
 import { STRIPE_SUBSCRIPTION_STATUSES } from "@core/auth/subscription-state.js";
-import { storableText } from "@core/util/storable-text.js";
 
 /**
  * The `error.reason` of a 503 the billing service answers when it is up but

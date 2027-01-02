@@ -26,12 +26,15 @@ export * as creditLotInvalidationService from "@domain/credit/creditLotInvalidat
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
 export { activityOf, CHARGE_DESCRIPTIONS, taskChargeDescription, textToolChargeDescription } from "@domain/credit/charge-activity.js";
 export { modelDisplayName } from "@domain/credit/model-display-name.js";
+export { shortfallLine, type ShortfallLine } from "@domain/credit/shortfall-line.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
 export * as runHoldService from "@domain/credit/run-hold.service.js";
 export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";
 export { sumCreditsByOperationKeys } from "@domain/credit/agentUsage.repo.js";
 export * as webAnimationSourceRepo from "@domain/timeline/web-animation-source.repo.js";
 export * as timelineExecutionRepo from "@domain/timeline/timeline-execution.repo.js";
+export * as generationAdmissionControl from "@domain/admission/generation-admission-control.js";
+export type { GenerationAdmissionCounts, GenerationAdmissionStatus, ResumeWithReads } from "@domain/admission/generation-admission-control.js";
 export * as webAnimationGrantRepo from "@domain/timeline/web-animation-grants.repo.js";
 export type { TimelineExecutionEvent, TimelineExecutionTransition } from "@domain/timeline/timeline-execution.repo.js";
 export {
@@ -225,7 +228,11 @@ export {
   REQUEST_SPACE_CONTENT,
   PROPOSE_CANVAS_ACTION,
   LIST_GENERATION_MODELS,
+  GET_CANVAS_CAPABILITIES,
   GET_GENERATION_TEMPLATE,
+  GET_MODEL_USAGE,
+  GET_PRODUCT_GUIDE,
+  GET_SKILL,
   PROPOSE_DOCUMENT_EDIT,
   PROPOSE_SCENE_GENERATION,
   SAVE_IMAGE,
@@ -233,7 +240,6 @@ export {
   RECORD_TOOL_NAMES,
   MEMORY_TOOL_NAMES,
 } from "@domain/agent/tools/index.js";
-export { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
 export { STOPPED_BY_USER } from "@domain/agent/tools/failure.js";
 export { SaveRefused, type SavedMaterial, type SaveToStorage } from "@domain/agent/tools/save-image.js";
 export { makeWebTools, publisherOf } from "@domain/agent/tools/web-tools.js";
@@ -297,6 +303,7 @@ export {
   type AgentRequestProjection,
   type ProjectedAgentRequest,
 } from "@domain/agent/project-agent-request.js";
+export { cutText, messageText } from "@domain/agent/tools/conversation-text.js";
 export { instructionsText } from "@domain/agent/instructions.js";
 export { finalizeTurn } from "@domain/agent/turn-finalizer.js";
 export type { TurnSteps, TurnStepFailure } from "@domain/agent/turn-finalizer.js";
@@ -307,6 +314,7 @@ export type { Instructions } from "@domain/agent/instructions.js";
 export * as modelCatalog from "@domain/model-catalog/model-catalog.js";
 export { estimateModelCredits, estimateTaskCredits, inputRefusalFor, llmServability, sendsUntakenPrompt, servability, violatesSourceRequirementForModel, violatesReferenceCountForModel, violatesTextLengthForModel, MIN_TASK_CREDIT_COST, getFullModelConfig, type Servability } from "@domain/model-catalog/model-catalog.js";
 export type { ReferenceCountViolation } from "@domain/model-catalog/reference-count.js";
+export { sourceFactsOf } from "@domain/model-catalog/source-facts.js";
 export type { FullModalityConfig, FullModelEntry, FullParamSpec } from "@domain/model-catalog/model-catalog.js";
 // Which upstream a model runs on in this deployment. One rule, two callers:
 // the worker sends the generation, the voice endpoint lists voices in that

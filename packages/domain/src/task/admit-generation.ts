@@ -6,7 +6,7 @@
  * access lock: a single run, a mini-tool and a 3D generation are admitted through here.
  */
 
-import { accountActivityRepo, withActorAdmission } from "@breatic/core";
+import { accountActivityRepo, generationAdmissionRepo, withActorAdmission } from "@breatic/core";
 import type { GenerationSource, TaskEntity } from "@breatic/shared";
 import * as taskService from "@domain/task/task.service.js";
 import type { TaskKeyRows } from "@domain/provider/run-keys.js";
@@ -36,6 +36,7 @@ type AdmitArgs = [
 export async function admitGeneration(...args: AdmitArgs): Promise<TaskEntity> {
   const [userId, projectId, spaceId, taskType, mode, params, model, source, id, keys, accessVersion = 0] = args;
   return withActorAdmission(userId, async (tx, identity) => {
+    await generationAdmissionRepo.assertOpen(tx);
     const task = await taskService.create(userId, projectId, spaceId, taskType, mode, params, model, source, id, tx, keys, identity.accessVersion);
     await accountActivityRepo.recordActivity({ userId, projectId: projectId ?? null, kind: "generation_started" }, tx);
     return task;

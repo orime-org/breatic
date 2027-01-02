@@ -12,10 +12,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadLocales } from "@breatic/core";
 import { GENERATION_NODE_MODES, isGenerationNodeType, outputCountsFor, paramsForMode, setLocale, storyboardSpec, wireParams, type ProposalAnswer, type ReadCanvas, type ReadGeneration } from "@breatic/shared";
 
-import { restoreProcessEnv, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
+import { restoreProcessEnv, useEnvWithKeys, useFullCatalog } from "@domain/model-catalog/__tests__/catalog-env.js";
 import { proposalModelEntry } from "@domain/agent/tools/proposal-dialogue.js";
 import { modelsForMode } from "@domain/model-catalog/mode-catalog.js";
 import { listVoices } from "@domain/model-catalog/voice-catalog.js";
+import { provider } from "@domain/provider/instance.js";
 import { inputSchema } from "../proposal-input.js";
 
 vi.mock("@domain/asset/material-facts.js", () => ({ materialFacts: vi.fn(async () => new Map()) }));
@@ -174,4 +175,89 @@ it.each(["seedance-2.5-text-to-video", "kling-v4.5-preview-text-to-video"])("tak
   canvas.nodes[0]!.draftOff = true;
   expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p" } })).toBeUndefined();
   expect(await refusalOf(canvas, one.type, { params: { resolution: "1080p", draft: true } })).toContain("draft_480p");
+});
+
+// inner#2512: MAGI-2 ends on a last frame at 1080p alone.
+it("refuses a lower MAGI-2 resolution in the mode that ends on a frame, naming what holds it", async () => {
+  const model = "magi-2-image-to-video";
+  expect(await refusalOf(await canvasOf({ type: "video", mode: "i2v", model }), "video", { params: { resolution: "540p" } })).not.toContain("last_frame_1080p");
+  const said = await refusalOf(await canvasOf({ type: "video", mode: "first_last", model }), "video", { params: { resolution: "540p" } });
+  expect(said).toContain("last_frame_1080p");
+  expect(said).toContain('"end_image" is filled');
+});
+
+// inner#2512: the mode holds the run at 1080p before its last frame is picked, as the panel shows it.
+describe("a MAGI-2 node holding 540p in the mode that ends on a frame, with none picked", () => {
+  const model = "magi-2-image-to-video";
+  const on = async (mode: string, prompt: string): Promise<ProposalAnswer> => {
+    const canvas = await canvasOf({ type: "video", mode, model }, { params: { ...(await paramsRead(model, mode)), resolution: "540p" } });
+    const execute = makeProposeCanvasAction().execute as unknown as (input: unknown, options: unknown) => Promise<ProposalAnswer>;
+    const sent = { space_id: "c1", nodes: [{ role: "generate", type: "video", existing: "n-1", prompt: [{ text: prompt }] }], edges: [], rationale: "r" };
+    return execute(inputSchema.parse(sent), { toolCallId: "t", messages: [], context: { studioId: "s1", readCanvases: [canvas] } });
+  };
+
+  it("takes the 15,000 characters 1080p takes, where one frame alone keeps it at 540p's 8,000", async () => {
+    const long = "A quiet street at night. ".repeat(380);
+    expect(await on("first_last", long)).toMatchObject({ placed: true });
+    expect(await on("i2v", long)).toMatchObject({ placed: false, reason: expect.stringContaining("8000 characters") });
+  });
+
+  it("is priced at 1080p, where one frame alone is priced at 540p", async () => {
+    const asked = vi.spyOn(provider(), "estimate").mockImplementation((_model, input) =>
+      Promise.resolve({ usd: input.params?.resolution === "1080p" ? 0.3 : 0.1, bound: "exact", upstream: "orime" }));
+    try {
+      const credits = async (mode: string): Promise<number | undefined> => {
+        const answer = await on(mode, "A quiet street at night.");
+        return answer.placed ? answer.prices?.[0]?.estimate?.credits : undefined;
+      };
+      expect(await credits("first_last")).toBe(30);
+      expect(await credits("i2v")).toBe(10);
+    } finally {
+      asked.mockRestore();
+    }
+  });
+});
+
+// inner#2512: a proposal is judged and priced with the relaxed moderation its node runs with, which no read names.
+describe("a node that runs with relaxed moderation", () => {
+  const long = "A quiet street at night. ".repeat(380);
+  const on = async (model: string, mode: string, relaxed: boolean, fields: Record<string, unknown>, held: Record<string, string> = {}): Promise<ProposalAnswer> => {
+    const { relaxed_moderation: _switch, ...own } = await paramsRead(model, mode);
+    const canvas = await canvasOf({ type: "video", mode, model }, { params: { ...own, ...held } });
+    if (relaxed) canvas.nodes[0]!.relaxed = true;
+    const execute = makeProposeCanvasAction().execute as unknown as (input: unknown, options: unknown) => Promise<ProposalAnswer>;
+    const sent = { space_id: "c1", nodes: [{ role: "generate", type: "video", existing: "n-1", ...fields }], edges: [], rationale: "r" };
+    return execute(inputSchema.parse(sent), { toolCallId: "t", messages: [], context: { studioId: "s1", readCanvases: [canvas] } });
+  };
+  beforeAll(() => { useEnvWithKeys(["ORIME_API_KEY"]); });
+  afterAll(() => { useFullCatalog(); });
+
+  it.each([
+    ["magi-2-text-to-video", "t2v"],
+    ["magi-2-image-to-video", "i2v"],
+    ["magi-2-image-to-video", "first_last"],
+    ["magi-2-reference-to-video", "ref"],
+  ])("takes at most 8,000 characters on %s in %s, where the same words pass without it", async (model, mode) => {
+    const fields = { prompt: [{ text: long }] };
+    expect(await on(model, mode, false, fields)).toMatchObject({ placed: true });
+    const refused = await on(model, mode, true, fields);
+    expect(refused).toMatchObject({ placed: false, reason: expect.stringContaining("8000 characters") });
+    expect(refused).toMatchObject({ reason: expect.stringContaining("relaxed moderation") });
+  });
+
+  it("takes no 4K on Kling, where the same resolution passes without it", async () => {
+    const fields = { params: { resolution: "4k" } };
+    expect(await on("kling-v4.0-text-to-video", "t2v", false, fields)).toMatchObject({ placed: true });
+    expect(await on("kling-v4.0-text-to-video", "t2v", true, fields)).toMatchObject({ placed: false, reason: expect.stringContaining("relaxed moderation") });
+  });
+
+  it("leaves the switch out of what the proposal changes", async () => {
+    const answer = await on("magi-2-text-to-video", "t2v", true, { params: { duration: 6 } });
+    expect(answer).toMatchObject({ placed: true });
+    expect(JSON.stringify(answer)).not.toContain("relaxed_moderation");
+  });
+
+  it("is judged without it on another model, whose run does not carry the switch", async () => {
+    expect(await on("magi-2-text-to-video", "t2v", true, { model: "magi-2.5-text-to-video", params: {}, prompt: [{ text: long }] })).toMatchObject({ placed: true });
+  });
 });

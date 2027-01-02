@@ -3,7 +3,7 @@
 
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 
-import { readDocFacts, subscribeDocProvider } from '@web/data/yjs/collab-socket';
+import { readDocConnection, readDocFacts, subscribeDocProvider, type WriteAccess } from '@web/data/yjs/collab-socket';
 
 /**
  * Wait until an acquired document's content has arrived once, for a write made
@@ -39,6 +39,36 @@ export function waitForFirstSync(name: string, provider: HocuspocusProvider, tim
     };
     const timer = timeoutMs === undefined ? undefined : setTimeout(() => done(false), timeoutMs);
     provider.on('synced', onSynced);
+    const unsubscribe = subscribeDocProvider(name, check);
+    check();
+  });
+}
+
+/**
+ * Wait until collab has said whether an acquired document may be written: a
+ * connection that is coming back has not said yet.
+ * @param name - The document, held by the caller.
+ * @param timeoutMs - How long to wait.
+ * @returns What it said, or `unknown` when the time ran out.
+ * @throws {never} Never.
+ */
+export function waitForWriteAccess(name: string, timeoutMs: number): Promise<WriteAccess> {
+  return new Promise((resolve) => {
+    /**
+     * Settle on what is known now.
+     * @param access - It.
+     */
+    const done = (access: WriteAccess): void => {
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(access);
+    };
+    /** Re-read what is known of the connection. */
+    const check = (): void => {
+      const access = readDocConnection(name)?.writeAccess ?? 'unknown';
+      if (access !== 'unknown') done(access);
+    };
+    const timer = setTimeout(() => done('unknown'), timeoutMs);
     const unsubscribe = subscribeDocProvider(name, check);
     check();
   });

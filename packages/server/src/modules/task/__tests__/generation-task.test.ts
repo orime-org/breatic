@@ -40,6 +40,7 @@ vi.mock("@breatic/core", async () => {
   const actual = await vi.importActual<typeof coreModule>("@breatic/core");
   return {
     AppError: actual.AppError,
+    generationAdmissionRepo: { assertOpen: async () => {}, assertOpenNow: async () => {} },
     withActorAdmission: async <T>(userId: string, callback: (tx: unknown, identity: { userId: string; accessVersion: number }) => Promise<T>, accessVersion = 0): Promise<T> => callback({}, { userId, accessVersion }),
     logger: { error: loggerError, warn: vi.fn(), info: vi.fn() },
   };

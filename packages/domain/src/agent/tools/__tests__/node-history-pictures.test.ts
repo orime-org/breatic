@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { NodeHistoryEntity } from "@breatic/shared";
+import { toolFailureOf, type NodeHistoryEntity } from "@breatic/shared";
 import { makeReadNodeHistoryTool } from "@domain/agent/tools/record-tools.js";
 import type { ProjectRecords } from "@domain/agent/tools/project-records.js";
 
@@ -131,7 +131,19 @@ describe("read_node_history picture preparation", () => {
 
   it("throws preparation infrastructure failure instead of returning a normal result", async () => {
     preparePictures.mockRejectedValueOnce(new Error("ingest unavailable"));
-    await expect(run(true, records([version()]))).rejects.toThrow();
+    const thrown = await run(true, records([version()])).catch((err: unknown) => err);
+    expect(thrown).toMatchObject({ message: "ingest unavailable" });
+    expect(toolFailureOf(thrown)).toBeUndefined();
     expect(preparePictures).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends as stopped when the turn stops while the pictures are prepared", async () => {
+    const turn = new AbortController();
+    preparePictures.mockImplementationOnce(async () => {
+      turn.abort();
+      throw turn.signal.reason;
+    });
+    const thrown = await run(true, records([version()]), turn.signal).catch((err: unknown) => err);
+    expect(toolFailureOf(thrown)?.kind).toBe("user_aborted");
   });
 });

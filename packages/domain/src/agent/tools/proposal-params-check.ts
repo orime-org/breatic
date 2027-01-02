@@ -4,7 +4,7 @@
 /**
  * Whether the values a proposal sets on a generation are ones the panel offers.
  */
-import { checkParamCombination, extractPromptText, PANEL_EDITOR_PARAM, type ProposalNode } from "@breatic/shared";
+import { asFilled, checkParamCombination, extractPromptText, PANEL_EDITOR_PARAM, type ProposalNode } from "@breatic/shared";
 
 import type { ProposalVerdict } from "@domain/agent/tools/proposal-input.js";
 import { fixOn, forcedWords, gateWords, refuse, type NodeLabel, type Refusal } from "@domain/agent/tools/proposal-refusals.js";
@@ -143,7 +143,7 @@ export function checkParams(chosen: ModelInfo, node: ProposalNode, at: NodeLabel
  * @throws {never} Never.
  */
 export function checkForced(chosen: ModelInfo, node: ProposalNode, sent?: ReadonlySet<string>): ProposalVerdict {
-  const said = checkParamCombination({ params: chosen.params, forces: chosen.forces }, node.params ?? {}).flatMap((violation) =>
+  const said = checkParamCombination({ params: chosen.params, forces: chosen.forces }, { ...node.params, ...asFilled(chosen.needs) }).flatMap((violation) =>
     violation.rule === "forced" && (sent === undefined || sent.has(violation.param)) ? [forcedWords(violation)] : []);
   return said.length > 0 ? refuse("param-forced", said.join(" ")) : { ok: true };
 }

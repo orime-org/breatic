@@ -13,24 +13,25 @@ import { softDeleteConversation } from "@server/modules/conversation/conversatio
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
 import * as projectService from "@server/modules/project/project.service.js";
 import * as userRepo from "@server/modules/auth/user.repo.js";
-import { agentAvatarColorAbove, answersMismatch, readQuestionnaire, spaceRequestInputSchema, t, wordsForTitle } from "@breatic/shared";
+import { agentAvatarColorAbove, answersMismatch, canvasesRead, documentsRead, readQuestionnaire, spaceRequestInputSchema, spacesForModel, t, wordsForTitle } from "@breatic/shared";
 import { spaceAnswerMismatch } from "@server/modules/conversation/space-answer-mismatch.js";
 import { db, NotFoundError, ForbiddenError, getAgentConfig, RequestShapeError, type DbTx } from "@breatic/core";
-import { ASK_USER, REQUEST_SPACE_CONTENT, type ReadDocument } from "@breatic/domain";
+import { ASK_USER, REQUEST_SPACE_CONTENT } from "@breatic/domain";
 import type {
   AgentModelChoice,
   AgentRole,
   AgentRoleTemplateKey,
+  AgentRunsOn,
   AskUserAnswer,
   ChatConversation,
   ChatAgentStatusAnswer,
   ConversationEntity,
+  LocalComputer,
   MessageData,
-  SharedSpace,
   SpaceRequestAnswer,
-  SpaceRequestInput,
 } from "@breatic/shared";
-import { askResultForModel, cardOutputOf, spacesForModel, type SpaceRequestResult } from "@server/agent/ask-result.js";
+import { askResultForModel, cardOutputOf, type SpaceRequestResult } from "@server/agent/ask-result.js";
+import * as localRuns from "@server/agent/local-run-store.js";
 import { chatQueue } from "@server/modules/chat-queue/chat-queue.service.js";
 import { awaitingReadConversationIds, runningConversationIds } from "@server/modules/conversation/running-turns.service.js";
 
@@ -57,18 +58,17 @@ async function validateOwnership(
  *
  * Shared entry point for REST route handlers that need to reject cross-tenant
  * reads (e.g. conversation attachment listings) before doing any work.
- * Discards the returned entity so call sites read as an assertion rather than
- * a fetch.
  * @param conversationId - Conversation UUID from untrusted client input
  * @param userId - Authenticated user UUID from the session
+ * @returns The conversation
  * @throws {NotFoundError} if conversation does not exist
  * @throws {ForbiddenError} if the user does not own the conversation
  */
 export async function assertAccess(
   conversationId: string,
   userId: string,
-): Promise<void> {
-  await validateOwnership(conversationId, userId);
+): Promise<ConversationEntity> {
+  return validateOwnership(conversationId, userId);
 }
 
 /**
@@ -255,6 +255,9 @@ export interface AgentProfileChoice {
   title?: string | undefined;
   avatarEmoji?: string | undefined;
   role?: AgentRole | undefined;
+  /** Where it runs, online when absent; a local one names its computer (inner#2487). */
+  runsOn?: AgentRunsOn | undefined;
+  computer?: LocalComputer | undefined;
 }
 
 /**
@@ -285,10 +288,13 @@ async function createOnTop(
   tx: DbTx,
   fields: AgentProfileChoice & { userId: string; projectId: string; agentModel: string },
 ): Promise<ConversationEntity> {
+  const { computer, ...rest } = fields;
   const [top] = await conversationRepo.lockOrder(tx, fields.userId, fields.projectId);
   return conversationRepo.createConversation(
     {
-      ...fields,
+      ...rest,
+      computerId: computer?.id,
+      computerName: computer?.name,
       // Without a role from the dialog, a copy of the General template.
       role: fields.role ?? copiedRole("general"),
       sortOrder: top === undefined ? 0 : top.sortOrder - 1,
@@ -426,10 +432,11 @@ export async function move(conversationId: string, userId: string, projectId: st
  * group at most, in that order of precedence. A turn paused at a read of
  * Spaces waits for the user to be on a page that reads them, so it is in the
  * waiting group; it is also listed apart, for that page to answer
- * (inner#2258).
+ * (inner#2258). A local Agent whose program asks something waits too, and one
+ * whose computer is not connected is listed apart (inner#2487).
  * @param userId - The signed-in user; only their own conversations are read
  * @param projectId - The project
- * @returns The three groups, and the turns paused at a read
+ * @returns The three groups, the turns paused at a read, and the local Agents whose computer is away
  * @throws {Error} When Redis or the database cannot be read
  */
 export async function agentStatuses(userId: string, projectId: string): Promise<ChatAgentStatusAnswer> {
@@ -439,13 +446,20 @@ export async function agentStatuses(userId: string, projectId: string): Promise<
     awaitingReadConversationIds(scope),
     conversationRepo.readMarks(userId, projectId),
   ]);
-  const runningSet = new Set(running);
-  const awaiting = await chatQueue().awaitingAmong(marks.map((m) => m.id).filter((id) => !runningSet.has(id)));
+  const local = marks.filter((m) => m.computerId !== null);
+  const [asking, online] = await Promise.all([
+    localRuns.askingAmong(local.map((m) => m.id).filter((id) => running.includes(id))),
+    localRuns.onlineAmong(userId, [...new Set(local.map((m) => m.computerId!))]),
+  ]);
+  const runningSet = new Set(running.filter((id) => !asking.has(id)));
+  const awaiting = await chatQueue().awaitingAmong(marks.map((m) => m.id).filter((id) => !runningSet.has(id) && !asking.has(id)));
+  for (const id of asking) awaiting.add(id);
   return {
-    running_ids: running,
+    running_ids: [...runningSet],
     awaiting_ids: [...awaiting],
     unread_ids: marks.filter((m) => m.unread && !runningSet.has(m.id) && !awaiting.has(m.id)).map((m) => m.id),
     awaiting_read_ids: readPaused,
+    offline_ids: local.filter((m) => !online.has(m.computerId!)).map((m) => m.id),
   };
 }
 
@@ -675,28 +689,6 @@ export async function answerAsk(
 }
 
 /**
- * The documents a read showed, as a document proposal is checked against
- * them: each read document with its blocks, numbered from the range's start,
- * and how many blocks the whole document has when the page said so.
- * @param spaces - The Spaces as the page read them.
- * @param asked - The request they answer.
- * @returns The documents.
- */
-function readDocumentsInAnswer(spaces: readonly SharedSpace[], asked: SpaceRequestInput): ReadDocument[] {
-  return spaces.flatMap((space): ReadDocument[] => {
-    if (space.state !== "read" || space.kind !== "document" || space.blocks === undefined) return [];
-    const from = asked.spaces.find((one) => one.id === space.id)?.blocks?.from ?? 1;
-    return [{
-      spaceId: space.id,
-      spaceName: space.name,
-      blocks: space.blocks,
-      ...(from > 1 ? { first: from } : {}),
-      ...(space.blocks_total === undefined ? {} : { blocksTotal: space.blocks_total }),
-    }];
-  });
-}
-
-/**
  * Take the page's answer to the request to read Spaces the agent is waiting
  * on (inner#1552), once.
  *
@@ -725,8 +717,8 @@ export async function answerSpaceRequest(
     return {
       output: cardOutputOf(result),
       forModel: askResultForModel(answer.toolCallId, { spaces: spacesForModel(answer.spaces) }, REQUEST_SPACE_CONTENT),
-      readDocuments: readDocumentsInAnswer(answer.spaces, asked.data),
-      readCanvases: answer.spaces.flatMap((space) => (space.state === "read" && space.canvas !== undefined ? [space.canvas] : [])),
+      readDocuments: documentsRead(answer.spaces, asked.data),
+      readCanvases: canvasesRead(answer.spaces),
     };
   }, actor);
 }
@@ -841,6 +833,16 @@ export async function modelForMessage(
     await conversationRepo.setAgentModel(conversation.id, model.id, { ifStill: { agentModel: conversation.agentModel } });
   }
   return model.id;
+}
+
+/**
+ * How a call no longer waited on was settled, so a replayed answer to it is told as the first later answer is.
+ * @param conversationId - The conversation.
+ * @param toolCallId - The call.
+ * @returns Its status and output, or null when it still waits or no reply holds it.
+ */
+export async function settledCall(conversationId: string, toolCallId: string): Promise<{ status: string; output: unknown } | null> {
+  return messageRepo.settledCall(conversationId, toolCallId);
 }
 
 /**

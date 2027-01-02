@@ -99,14 +99,16 @@ export const GroupNode = React.memo(function GroupNode({
           : undefined
       }
       className={cn(
-        // Fill the ReactFlow wrapper (sized to the derived rect) so the tint
-        // + border cover the whole group, not just the min box. The border
+        // Fill the ReactFlow wrapper, which has the Group's stored size, and
+        // declare no minimum: drawn larger than stored, a small Group would
+        // cover what stands beside it. The border
         // reuses the node shell's treatment (NodeShell): node radius + the
         // same 3-state colours, kept dashed to read as a container — the group
         // does not invent its own border line / radius. ReactFlow's built-in
         // `.react-flow__node-group` border / background / padding is suppressed
-        // in index.css so only this renders.
-        'relative size-full min-h-[80px] min-w-[160px] rounded-sm border border-dashed transition-colors',
+        // in index.css so only this renders. The wrapper sets the width, so
+        // the line stays one screen pixel on a canvas zoomed out.
+        'relative size-full rounded-sm border-[length:var(--group-line,1px)] border-dashed transition-colors',
         selected
           ? 'border-status-selected'
           : borderToken
@@ -114,17 +116,6 @@ export const GroupNode = React.memo(function GroupNode({
             : 'border-border hover:border-foreground-disabled',
       )}
     >
-      {/* A locked group shows a lock badge so the frozen structure reads at a
-          glance (the group-lock menu toggles it). */}
-      {data.locked ? (
-        <div
-          aria-hidden='true'
-          data-testid='group-lock-indicator'
-          className='absolute inset-e-1 top-1 rounded-full bg-muted p-0.5 text-muted-foreground'
-        >
-          <Lock className='h-3 w-3' />
-        </div>
-      ) : null}
       {/* Name floats above the corner the interface starts from, counter-scaled
           by zoom so it stays a constant screen size — mirrors the node name
           header. */}
@@ -156,18 +147,19 @@ export const GroupNode = React.memo(function GroupNode({
             />
           ) : (
             <div
-              data-testid='group-name'
-              dir='auto'
-              onDoubleClick={startEdit}
               // Selected groups deepen/brighten their name (same rule as node
               // names, canvas-nodes design §5.1) so the active group reads at a
-              // glance when its dashed border is zoom-thinned.
+              // glance beside the others.
               className={cn(
-                'block max-w-[180px] truncate text-xs',
+                'flex max-w-[180px] items-center gap-1.5 text-xs',
                 selected ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
-              {displayName}
+              <div data-testid='group-name' dir='auto' onDoubleClick={startEdit} className='min-w-0 truncate'>
+                {displayName}
+              </div>
+              {/* Beside the name, as on a node: members drawn over the frame would cover it there. */}
+              {data.locked ? <Lock className='h-3 w-3 shrink-0' data-testid='group-lock-indicator' aria-hidden='true' /> : null}
             </div>
           )}
         </DirectionRegion>

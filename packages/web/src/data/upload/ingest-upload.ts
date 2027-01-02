@@ -13,7 +13,7 @@
  * with, which only the browser asks for.
  */
 
-import type { TierLimitReached } from '@breatic/shared';
+import type { PoseScene, TierLimitReached } from '@breatic/shared';
 
 /**
  * What the ticket endpoint hands back when bytes have to move: an upload our
@@ -88,6 +88,8 @@ export type UploadContext = UploadTargetParams & {
   objectId?: string;
   part?: string;
   startMap?: string | null;
+  /** The figures a pose image was drawn from, with its node (inner#1827). */
+  pose?: PoseScene;
   /** The mark the uploads of one press share (`thisPress`), when it was taken before this one started; it stays in the page. */
   press?: string;
   /** Made by a press that generates rather than uploads, for the words of a full storage; it stays in the page. */
@@ -102,6 +104,9 @@ export interface MiniToolUploadTag {
   source: 'mini_tool';
   toolName: string;
 }
+
+/** What a file made in the browser for a node carries on its ticket, kept with the file for Retry: its tool, or its figures (inner#1827). */
+export type NodeUploadTag = MiniToolUploadTag | { pose: PoseScene };
 
 /** A ticket request: where the upload lands, and the file it is for. */
 export type UploadTicketRequest = UploadContext & {

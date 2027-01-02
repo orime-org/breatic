@@ -19,12 +19,13 @@
 import { tool, type Tool } from "ai";
 import { z } from "zod";
 
-import { getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, getSceneConfig } from "@breatic/core";
+import { env, getAgentConfig, getMiniToolsConfig, getNodeTaskConfig, getSceneConfig } from "@breatic/core";
 import {
   AGENT_INSTRUCTIONS_MAX_CHARS,
   AGENT_ROLE_PROMPT_MAX_CHARS,
   CHAT_MESSAGE_MAX_CHARS,
   MAX_SPACES_PER_PROJECT,
+  POSE_MAX_FIGURES,
   SCENE_LOOK_MAX_PARTS,
   SCENE_POSE_MAX_KEYS,
   TIMELINE_MAX_GAIN,
@@ -62,6 +63,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["The top bar", "the project name, members, sharing, credits, the bell and the account menu"],
       ["Spaces", "space tabs, the spaces list, making, renaming, closing and deleting a space"],
       ["The chat panel", "this chat: sending, attaching, mentions, past conversations, how a reply shows"],
+      ["Local Agents", "Agents that Claude Code, Codex and other programs run on the user's own computer: making one, choosing the program, its folder and what it may touch"],
       ["When something is wrong", "a banner, notice or error on screen, and what to do about it"],
     ],
   },
@@ -72,8 +74,9 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Filling a node", "putting text, pictures, video or sound into a node"],
       ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, looking around a VR image and saving views of it, and annotating a picture, video or sound and mentioning members there"],
       ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
+      ["Pose images", "posing people and animals into a picture that pictures and videos then follow"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
-      ["Moving around the canvas", "panning, zooming, selecting, copying and pasting"],
+      ["Moving around the canvas", "panning, zooming, tidying up the whole canvas, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
       ["Inside the generation panel", "the panel's mode, model, prompt and settings for each media"],
       ["Source slots", "filling a model's source slots on screen"],
@@ -470,6 +473,8 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
 export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
+  const poseCap = POSE_MAX_FIGURES;
+  const sampleProgram = "Claude Code";
   // The transition type that is no transition, as its menu names it (inner#2384).
   const cut = quoted(t("canvas.miniTool.videoUI.transitionCut"));
   // The lip-sync tool's duration modes as its pill names them, in its order (inner#2384).
@@ -593,10 +598,12 @@ export function renderProductGuide(): string {
       `${quoted(t("membership.action.upgrade"))} with it, which opens their membership over the page, or ` +
       `${quoted(t("membership.contactSales"))} on an enterprise agreement; anyone else is told ` +
       `${quoted(t("membership.limit.remedyAskAdmin"))} Next is a question-mark icon ` +
-      `with three entries: ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
+      `whose menu has ${quoted(t("chrome.help.manual"))}, which opens the user manual on the official website ` +
       `in a new tab; ${quoted(t("chrome.help.changelog"))}, which opens the localized product update history in a new tab; ` +
       `and ${quoted(t("chrome.help.contact"))}, which shows the support email address and starts an ` +
-      "email to it; the Studio page has the same icon beside its bell. Last is a " +
+      "email to it; under a line, Discord, X, YouTube, Instagram and GitHub each open our account there in a new " +
+      `tab, and ${quoted(t("chrome.help.feishuGroup"))} opens a new tab whose page starts Feishu to join our group. ` +
+      "The Studio page has the same icon beside its bell. Last is a " +
       `bell, with a red dot while anything in it is unread, which opens ${quoted(t("notifications.title"))}. ` +
       "An item someone is waiting on, such as an invitation or a transfer, shows how long is left and " +
       `${quoted(t("notifications.openDecision"))}, which leaves this page for a page where it is answered; it ` +
@@ -735,7 +742,7 @@ export function renderProductGuide(): string {
       `A small mark at the bottom ${end} of an avatar says what that Agent is doing, whether on this page or in ` +
       "another tab or on another device: a spinning green circle while it works " +
       `(${quoted(t("chat.agent.status.running"))} on hover), an orange dot while it waits for the user to ` +
-      `answer a questionnaire or a Space request (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
+      `answer a questionnaire, a Space request or a local Agent's question (${quoted(t("chat.agent.status.awaiting"))}), and a blue dot ` +
       `when it finished while the user was in another Agent (${quoted(t("chat.agent.status.unread"))}), which ` +
       `goes once the user opens that Agent. At the top of the chat, ${start} to ${end}: the Agent's small avatar; its ` +
       "name, which double-clicking renames; its role as a small tag naming the template the role was copied " +
@@ -944,6 +951,62 @@ export function renderProductGuide(): string {
       "the one above when it was the last, and deleting the only one starts a fresh Agent. More avatars load as " +
       `the column is scrolled to its end; if they cannot be loaded, a short message says ${quoted(t("chat.history.moreFailed"))}`,
     "",
+    "## Local Agents",
+    `The dialog that makes an Agent asks ${quoted(t("chat.agent.home.label"))}: ${quoted(t("chat.agent.home.online"))} ` +
+      `(${quoted(t("chat.agent.home.onlineDesc"))}) or ${quoted(t("chat.agent.home.local"))} ` +
+      `(${quoted(t("chat.agent.home.localDesc"))}). A local Agent has the same roles, chat history and ways to work in ` +
+      "the project's spaces as an online one. It is run by a program on the user's own computer, such as Claude Code or " +
+      "Codex, so it also writes code and uses files there. Its thinking runs on the user's account with that program and " +
+      "takes no credits; what it generates, and the videos and sounds it watches or listens to, take credits as usual. A " +
+      "local Agent can only be made in the desktop app" +
+      (env.DESKTOP_DOWNLOAD_URL === null
+        ? ", which cannot be downloaded yet: in a browser the choice is greyed out and says " +
+          `${quoted(t("localAgents.getClient.comingSoon"))}, and so does the button under ` +
+          `${quoted(t("localAgents.getClient.title"))} in the ${quoted(t("localAgents.heading"))} settings. `
+        : `; in a browser the choice shows ${quoted(t("localAgents.getClient.title"))} with ` +
+          `${quoted(t("localAgents.getClient.action"))}, which opens its download page. `) +
+      "In the desktop app " +
+      `${quoted(t("chat.agent.home.local"))} is already picked once a program is chosen on this computer. There the ` +
+      `dialog also names the ${quoted(t("chat.local.folder"))} on this computer, where the project's local Agents work: a ` +
+      "new folder made along with the Agent, or one of the user's own picked there with " +
+      `${quoted(t("chat.agent.home.chooseFolder"))}. Once the project has a local Agent on the computer, the dialog only ` +
+      "names the folder, since they all share it. When it was moved or deleted, it has to be picked again before an Agent " +
+      "can be made. A local Agent's avatar carries a small laptop.",
+    "One program runs every local Agent on a computer. It is chosen under " +
+      `${quoted(t("localAgents.heading"))}, which opens from the menu under the user's own avatar on the Studio page, ` +
+      `with ${quoted(t("chat.agent.home.choose"))} or ${quoted(t("chat.agent.home.change"))} in the dialog that makes an ` +
+      "Agent, beside the name of the program in use, or by clicking the program's name in a local Agent's message box. Each program there has a line saying how it stands and one button: " +
+      `${quoted(t("localAgents.install"))} when it is not on the computer, ${quoted(t("localAgents.update"))} when its version is too old ` +
+      `to use, ${quoted(t("localAgents.signIn"))} when nobody is signed in to it (it finishes in the browser), ${quoted(t("localAgents.use"))} when it is ready, and ` +
+      `${quoted(t("localAgents.retry"))} after a failure or once a command it shows has been run in a terminal. The one in ` +
+      `use is marked ${quoted(t("localAgents.inUse"))}. More programs are under ${quoted(t("localAgents.others"))} ` +
+      `(${quoted(t("localAgents.untried"))}), with a search box. Changing the program keeps ` +
+      "every Agent's messages.",
+    "The line at the top of a local Agent's chat names the computer it runs on, " +
+      `${quoted(t("chat.local.thisComputer"))} when it is the one in use, and says ` +
+      `${quoted(t("chat.local.away"))} while the desktop app is not running there. On that computer the line ends with the ` +
+      "project's folder: click it to see where it is, and for " +
+      `${quoted(t("chat.local.openFolder"))} and ${quoted(t("chat.local.changeFolder"))}. The Agent reads and writes ` +
+      "freely inside that folder. Files outside it are out of its reach until the user gives them: the plus sign of the " +
+      "message box copies them into the folder. Some programs ask instead, for a file outside the folder or a command: a card above the message box says " +
+      `${quoted(t("chat.local.ask.heading", { name: sampleProgram }))} (or another program), with ${quoted(t("chat.local.ask.once"))}, ` +
+      `${quoted(t("chat.local.ask.always"))} where the program supports it, and ${quoted(t("chat.local.ask.deny"))}. The ` +
+      "message box shows the program's name where an online Agent has its model picker, on the Agent's own computer; click " +
+      `it to change the program. With none chosen there it reads ${quoted(t("chat.local.chooseProgram"))}.`,
+    "While it works, its reply lists each step it takes, such as a command it ran, a file it wrote or nodes it placed; a " +
+      `step that changed a space has ${quoted(t("chat.local.show"))}, which goes to it. What it places and edits appears ` +
+      "in the space at once, without a card to accept. Undo in the user's own page does not take it back: ask the Agent to " +
+      "undo its last step. A message sent while its computer is away waits there, can be taken back, and starts by itself " +
+      "when the desktop app comes online. When it stops on its own, a card says why, such as nobody being signed in to the program, its " +
+      "allowance being used up, the folder missing or no program being chosen, and, where one press mends it, the button for it: " +
+      `${quoted(t("chat.local.remedy.local_signed_out"))}, ${quoted(t("chat.local.remedy.local_quota"))} or ` +
+      `${quoted(t("chat.local.remedy.local_folder_missing"))}. After such a stop nothing starts by itself: the Agent goes on, with ` +
+      "the messages that wait, once the user sends it another message. When it stopped because the desktop app quit or lost its " +
+      "network, the messages that wait start by themselves once the app is back; what it was doing is not taken up again until the user asks.",
+    "A local Agent stays with the computer it was made on. Its messages can be read anywhere, and in the desktop app on " +
+      `another computer ${quoted(t("chat.local.moveHere"))} above the message box moves it there with all of its messages; ` +
+      "the files in the old computer's folder stay where they are.",
+    "",
     "## Making nodes",
     "- Right-click an empty spot on the canvas (inside a group's box you get the group's menu instead) and pick " +
       `${typeLabel("text")}, ${typeLabel("image")}, ${typeLabel("audio")} or ${typeLabel("video")}; the node ` +
@@ -1083,6 +1146,7 @@ export function renderProductGuide(): string {
       `height ${quoted(t("canvas.emptyImage.height"))}) and ${quoted(t("canvas.emptyImage.sections.color"))} ` +
       "with a set of swatches and a custom colour; the round button with an upward arrow replaces the picture " +
       "with a blank one of that size and colour, and the X or Esc closes the panel without a change.",
+    `- On a picture node, ${quoted(t("canvas.nodeMenu.pose"))}: a panel under the node to pose people and animals in, described in the Pose images section.`,
     `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once ` +
       `(the pictures one run of ${quoted(t("canvas.miniTool.image.layers.label"))} or ${quoted(t("canvas.miniTool.image.series.label"))} ` +
       "made are one entry, which shows the first; it is the one the node holds, whichever picture shows, for as long " +
@@ -1225,8 +1289,8 @@ export function renderProductGuide(): string {
       "its lock, its running tasks or its failure message. It comes out selected with the keyboard on it, so the arrow keys move it; " +
       "when it lands out of view the canvas slides over to it, keeping the zoom.",
     `- ${quoted(t("canvas.contextMenu.rename"))} and ${quoted(t("canvas.nodeMenu.lock"))} or ` +
-      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock at its top-right ` +
-      "corner, and a locked note shows one at the bottom right of its bubble; a locked node " +
+      `${quoted(t("canvas.nodeMenu.unlock"))}. A locked node or group shows a small padlock after its ` +
+      "name, and a locked note shows one at the bottom right of its bubble; a locked node " +
       `has no ${quoted(t("canvas.contextMenu.rename"))} row; moving, deleting, filling or generating into it ` +
       `shows ${quoted(t("canvas.gate.locked"))} Its generation panel still opens.`,
     `- ${quoted(t("canvas.contextMenu.addToAgent"))}, then ${quoted(t("canvas.contextMenu.deleteNode"))} ` +
@@ -1281,6 +1345,36 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.record.missingTitle"))} (none is connected; once one is, it opens by itself) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +
       `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first, which ${quoted(t("applicationError.reload"))} there does.`,
     "",
+    "## Pose images",
+    `Right-click a picture node, empty or not, and choose ${quoted(t("canvas.nodeMenu.pose"))}: a panel headed ${quoted(t("canvas.pose.title"))} opens under the ` +
+      "node, where people and animals are posed and drawn into a picture for later pictures and videos to follow. It takes no credits.",
+    "- The white picture is where they stand. Drag a body to move it, or press one to choose it: round handles then show at a person's head, neck, hands, " +
+      "elbows, knees and feet, or at an animal's head, shoulders, tail, legs and feet, and dragging one bends that part without changing its length. The square at the frame's " +
+      `top-right corner makes the whole figure larger or smaller. Under the picture are ratio buttons and the width ${quoted(t("canvas.emptyImage.width"))} ` +
+      `and height ${quoted(t("canvas.emptyImage.height"))} in pixels.`,
+    `- ${quoted(t("canvas.pose.addPerson"))} and ${quoted(t("canvas.pose.addAnimal"))} (${quoted(t("canvas.pose.kinds.dog"))}, ${quoted(t("canvas.pose.kinds.cat"))} or ${quoted(t("canvas.pose.kinds.horse"))}) ` +
+      `put one more in. The list under them holds everyone, the one in front on top, each called by its kind and a number, such as ${quoted(t("canvas.pose.kinds.person"))} and 1; ` +
+      `it says ${quoted(t("canvas.pose.empty"))} when there is nobody. A row's buttons name themselves on hover: ${quoted(t("canvas.pose.forward"))}, ${quoted(t("canvas.pose.backward"))}, ` +
+      `${quoted(t("spaces.threeD.duplicate"))} and ${quoted(t("spaces.threeD.delete"))}. Past the most one picture holds, adding says ${quoted(t("canvas.pose.full", { max: poseCap }))}.`,
+    `- Below the list are the settings of the chosen one, or ${quoted(t("canvas.pose.choose"))} while none of them is chosen. ${quoted(t("canvas.pose.pose"))} has ready poses to start ` +
+      `from: ${quoted(t("spaces.threeD.pose.stand"))}, ${quoted(t("spaces.threeD.pose.sit"))}, ${quoted(t("spaces.threeD.pose.walk"))}, ${quoted(t("canvas.pose.preset.run"))}, ` +
+      `${quoted(t("canvas.pose.preset.squat"))}, ${quoted(t("canvas.pose.preset.kneel"))}, ${quoted(t("spaces.threeD.pose.lie"))} and ${quoted(t("spaces.threeD.pose.wave"))} for a person; a dog or a cat has ` +
+      `the first four and ${quoted(t("canvas.pose.preset.lieAnimal"))}, and a horse has the same with ${quoted(t("canvas.pose.preset.rear"))} in place of sitting. ` +
+      `${quoted(t("canvas.pose.facing"))} is ${quoted(t("canvas.pose.facings.front"))}, ${quoted(t("canvas.pose.facings.back"))}, ${quoted(t("canvas.pose.facings.left"))} or ${quoted(t("canvas.pose.facings.right"))}, ` +
+      `and the button beside it, ${quoted(t("canvas.pose.flip"))} on hover, mirrors the pose. A person also has ${quoted(t("canvas.pose.gender"))} (${quoted(t("canvas.pose.female"))} or ` +
+      `${quoted(t("canvas.pose.male"))}), ${quoted(t("canvas.pose.age"))} (${quoted(t("canvas.pose.ages.child"))}, ${quoted(t("canvas.pose.ages.teen"))}, ${quoted(t("canvas.pose.ages.adult"))} or ` +
+      `${quoted(t("canvas.pose.ages.elder"))}) and a ${quoted(t("canvas.pose.height"))} slider; everyone has a ${quoted(t("canvas.pose.build"))} slider, from ${quoted(t("canvas.pose.builds.slim"))} ` +
+      `through ${quoted(t("canvas.pose.builds.ordinary"))} and ${quoted(t("canvas.pose.builds.sturdy"))} to ${quoted(t("canvas.pose.builds.heavy"))}. Fingers and faces are not posed here: ` +
+      "say them in the prompt.",
+    "- While the panel is open, undo and redo act on the poses only, whether by the keys, the two arrows at the panel's top or the two on the canvas. " +
+      "Delete takes the chosen one out and Cmd+D or Ctrl+D copies it; neither touches the node.",
+    `- The round button with an upward arrow draws the picture into this node, whose old picture stays in its ${quoted(t("canvas.nodeMenu.history"))}; a locked node ` +
+      "refuses it and the panel stays open with the poses. The X or Esc closes the panel without a change. Opened again on a pose image, the panel has everyone " +
+      "as they were; on any other picture it starts with one person standing.",
+    "- To use it, connect it into a picture or video node and mention it with @ in the prompt. The colours only tell the parts of a body apart, so what the " +
+      "picture means is written out in words, sent ahead of the prompt by itself; hovering the mention or its chip shows the picture with those words " +
+      `under it, headed ${quoted(t("canvas.pose.note"))}. They go only with a mention: picked into a slot such as a first frame, a pose image is sent as a plain picture.`,
+    "",
     "## Notes",
     `${quoted(t("menu.item.comment"))} (a speech bubble) in the ${start} menu leaves a note on the canvas: press it, ` +
       "and the button turns solid and the pointer turns into a speech bubble; click a spot and a small box in " +
@@ -1322,7 +1416,8 @@ export function renderProductGuide(): string {
       `${quoted(t("viewportToolbar.undo"))} and ${quoted(t("viewportToolbar.redo"))} (curved arrows); ` +
       `${quoted(t("viewportToolbar.zoomOut"))} (a minus), the zoom percentage and ` +
       `${quoted(t("viewportToolbar.zoomIn"))} (a plus); ${quoted(t("viewportToolbar.fit"))} (four corner ` +
-      "brackets), which frames every node; " +
+      `brackets), which frames every node; ${quoted(t("viewportToolbar.tidyUp"))} (two boxes joined by a line), ` +
+      "which arranges the whole canvas; " +
       `${quoted(t("viewportToolbar.snap.label"))} (a grid, off at first) and ` +
       `${quoted(t("viewportToolbar.minimap.label"))} (on at first), each a solid square while on. Clicking the ` +
       `percentage (hovering it shows ${quoted(t("viewportToolbar.zoomReset"))}) lists 10%, 25%, 50%, 100%, 150%, ` +
@@ -1330,6 +1425,14 @@ export function renderProductGuide(): string {
       `to 800 and press Enter. The minimap can be dragged to move the view and scrolled to zoom. The ${start} menu ` +
       "and this bar slide out of sight while nodes are being picked for a panel. Each space reopens where you " +
       "left it; one never opened before frames all its nodes.",
+    `${quoted(t("viewportToolbar.tidyUp"))} lays the whole canvas out along its connections: each set of ` +
+      "connected nodes from left to right, upstream first, one set under another in the order they stood, and " +
+      "nodes with no connection in rows below them. A group moves as one with its members in place, a note standing on " +
+      "a node goes along with it, and other notes stay. Locked nodes and nodes someone else is dragging stay where " +
+      `they are and nothing is laid over them, and a notice counts them: ${quoted(t("canvas.gate.lockedStay", { count: 1 }))} or ` +
+      `${quoted(t("canvas.gate.remoteStay", { count: 1 }))} The view then frames everything, one Cmd/Ctrl+Z takes it all back, ` +
+      "and pressing it again on a tidy canvas moves nothing. It is dimmed for people who can only view and while " +
+      "the canvas has fewer than two unlocked nodes or groups to arrange.",
     "Drag a node, a group or a note to move it; with snap to grid on, a dragged node lands on the grid. " +
       "Right after clicking a node or dragging a box over several, the arrow keys move what is selected a " +
       "little at a time and further with Shift (with snap to grid on, one grid dot at a time, or four with " +
@@ -1611,7 +1714,8 @@ export function renderProductGuide(): string {
       "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. On HappyWan, " +
       `picking 4K turns Prime on and holds it there (${quoted(t("canvas.generatePanel.force.prime_4k"))}), and picking HDR under ` +
       `${quoted(t("canvas.generatePanel.param.dynamic_range"))}, right under the resolution, holds the resolution at 4K (${quoted(t("canvas.generatePanel.force.hdr_4k"))}), ` +
-      "so Prime is on as well; a held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
+      `so Prime is on as well; on MAGI-2, a mode with an end frame holds the resolution at 1080p (${quoted(t("canvas.generatePanel.force.last_frame_1080p"))}). ` +
+      "A held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
       `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
       "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
       "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +
@@ -2154,8 +2258,11 @@ export function renderProductGuide(): string {
       `and ${quoted(t("canvas.toolbar.insertDocument"))}; people who can only view see no bar. ` +
       `${quoted(t("canvas.toolbar.arrange"))} lays the selection out as ${quoted(t("canvas.toolbar.arrangeGrid"))}, ` +
       `${quoted(t("canvas.toolbar.arrangeRow"))} or ${quoted(t("canvas.toolbar.arrangeColumn"))}, in reading order ` +
-      "(rows from the top, left to right) from the selection's top-left corner; a single selected group lays out " +
-      "its members inside itself and then fits itself to them. Locked nodes, the members of a locked group and " +
+      "(rows from the top, left to right) from the selection's top-left corner, or " +
+      `${quoted(t("canvas.toolbar.arrangeFlow"))}, left to right along the connections between them as ` +
+      `${quoted(t("viewportToolbar.tidyUp"))} does for the whole canvas; a single selected group lays out ` +
+      "its members inside itself and then fits itself to them. A sticky note standing on a node that moves goes along " +
+      "with it. Locked nodes, the members of a locked group and " +
       "nodes someone else is dragging stay where they are, and one Cmd/Ctrl+Z takes the whole arrangement back. " +
       `${quoted(t("canvas.toolbar.download"))} saves the images, videos and audio that show content and the words ` +
       "of text nodes as .txt files, a group bringing its members: one file is saved as itself, several go into a " +

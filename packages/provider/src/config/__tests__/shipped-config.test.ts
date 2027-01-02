@@ -36,9 +36,10 @@ describe("the shipped provider configuration", () => {
       if (upstreams.length === 0) return [];
       // Only our gateway runs with looser moderation (inner#2376) or makes a Seedance 2.5 draft (inner#2410); the panel
       // shows each switch only where the gateway serves the model, so a draft (true) needs no direct upstream, while an
-      // ordinary run (false) still does.
+      // ordinary run (false) still does. Only our gateway makes MAGI-2 below 1080p (inner#2512): elsewhere the run is
+      // refused before it starts.
       return Object.entries(model.params as Record<string, { values?: unknown[] }>).filter(([param]) => param !== "relaxed_moderation").flatMap(([param, spec]) =>
-        (spec.values ?? []).filter((value) => !(param === "draft" && value === true)).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
+        (spec.values ?? []).filter((value) => !(param === "draft" && value === true) && !(model.name.startsWith("magi-2-") && ["540p", "720p"].includes(String(value)))).filter((value) => !(upstreams as UpstreamPricing[]).some((u) => {
           const limit = u.limits?.[param];
           const voices = u.voices?.[param];
           return (limit === undefined || (limit as unknown[]).includes(value)) && (voices === undefined || voices.includes(String(value)));
@@ -116,8 +117,8 @@ describe("the shipped provider configuration", () => {
   it("prices every model a full deployment reaches directly: the agent's", () => {
     const keys = Object.fromEntries(Object.values(shipped().upstreams).map((u) => [u.key_env, "k"]));
     const provider = createProvider({ config: shipped(), keyOf: (name) => keys[name], llmMaxRetries: 0, cleanText: (t) => t });
-    const agent = yaml<{ default_model: string; consolidation_model: string }>("agent.yaml");
-    expect(() => provider.llm.assertModelsPriced([agent.default_model, agent.consolidation_model])).not.toThrow();
+    const agent = yaml<{ chat_models: { id: string }[]; consolidation_model: string }>("agent.yaml");
+    expect(() => provider.llm.assertModelsPriced([...agent.chat_models.map((m) => m.id), agent.consolidation_model])).not.toThrow();
   });
 
   it("states OpenRouter's unit price beside each direct price, for cheapest calls to rank both", () => {
@@ -137,7 +138,7 @@ describe("the shipped provider configuration", () => {
         at: "after",
         for_param: "rig_skeleton",
         optional: true,
-        pricing: { kind: "formula", base_price: 300000, formula: "", discount_rate: 100 },
+        pricing: { kind: "formula", base_price: 250000, formula: "", discount_rate: 100 },
       }]);
     });
 
@@ -173,7 +174,7 @@ describe("the shipped provider configuration", () => {
       const on = await at({ rig_skeleton: true });
       expect(absent).toBeDefined();
       expect(off).toBeCloseTo(absent!, 9);
-      expect(on! - absent!).toBeCloseTo(0.3, 9);
+      expect(on! - absent!).toBeCloseTo(0.25, 9);
     });
   });
 

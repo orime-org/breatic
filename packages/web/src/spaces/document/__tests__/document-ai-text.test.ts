@@ -764,6 +764,23 @@ describe('the answer as blocks (§5.3)', () => {
     expect(blocks(h)[0]!.type).toBe(kind);
   });
 
+  it.each([
+    ['a heading of its own ahead of them', '# Title\n\nMore words'],
+    ['words of its last paragraph joining them', 'More\n\nand '],
+  ])('keeps the words after the range once, whichever way the history goes, where somebody else types in them after an answer with %s', async (_name, text) => {
+    const h = await open('Keep this. Swap that. Leave the tail.\n\nNext.');
+    capture(h, rangeOf(h, 'Swap that. '));
+    expect(replaceAiAnswer(h, read(h, text), WRITABLE).outcome).toBe('written');
+    const body = h.undoManager.scope[0] as Y.XmlFragment;
+    const tail = [...body.createTreeWalker((node) => node instanceof Y.XmlText)].find((node) => (node as Y.XmlText).toString().includes('tail.')) as Y.XmlText;
+    body.doc!.transact(() => { tail.insert(tail.toString().indexOf('tail.'), 'long '); }, 'peer');
+    const left = flat(h).map(textOf);
+    for (const go of ['undo', 'redo', 'undo'] as const) {
+      h.undoManager[go]();
+      expect(flat(h).map(textOf)).toEqual(left);
+    }
+  });
+
   it('writes a paragraph answer for whole blocks starting with a code block as a paragraph', async () => {
     const h = await open('```js\nconst a = 1;\n```\n\nNext.');
     capture(h, { from: rangeOf(h, 'const').from, to: rangeOf(h, 'Next.').to });

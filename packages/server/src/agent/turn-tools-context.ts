@@ -27,14 +27,13 @@ import {
   UNDERSTAND_MEDIA,
   WEB_FETCH,
   usageContextFor,
-  type ReadDocument,
   type AgentMemory,
   type CompletionWaits,
   type ProjectRecords,
   type ReadPages,
   type SaveToStorage,
 } from "@breatic/domain";
-import type { ReadCanvas } from "@breatic/shared";
+import type { ReadCanvas, ReadDocument } from "@breatic/shared";
 
 type UsageRecorder = Parameters<typeof usageContextFor>[1];
 

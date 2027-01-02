@@ -196,7 +196,10 @@ test.describe('panels', () => {
     await page.keyboard.press('Escape');
 
     // Longer than the ten minutes the strip decodes.
+    const seededReads = served.peaksReads;
     const long = await seedAudio({ duration: 4000, size: 98_304 });
+    // The node's own player reads the peaks beside its audio first (inner#2060).
+    await expect.poll(() => served.peaksReads - seededReads).toBeGreaterThanOrEqual(1);
     const reads = served.peaksReads;
     const decodes = served.decodes;
     await openTool(page, long, 'audio.cut');
@@ -228,9 +231,12 @@ test.describe('panels', () => {
 
   test('cut turns a plain strip into the waveform once the peaks of a just-made source are written', async () => {
     const long = await seedAudio({ duration: 3600, size: 144_000_000 });
+    // The node's own player reads the peaks beside its audio first (inner#2060).
+    await expect.poll(() => served.peaksReads).toBeGreaterThanOrEqual(1);
+    const reads = served.peaksReads;
     await openTool(page, long, 'audio.cut');
     await expect(page.getByTestId('video-playback-strip')).toBeVisible();
-    await expect.poll(() => served.peaksReads).toBeGreaterThan(0);
+    await expect.poll(() => served.peaksReads - reads).toBeGreaterThanOrEqual(1);
     await expect(page.getByTestId('mini-tool-waveform')).toHaveCount(0);
 
     // No timer reads the peaks again (#1580): the strip waits for the server to say they were written.
@@ -251,6 +257,37 @@ test.describe('panels', () => {
     );
     await expect(page.getByTestId('mini-tool-waveform')).toHaveAttribute('data-from', 'peaks', { timeout: 15_000 });
     expect(served.decodes).toBe(0);
+  });
+
+  test('the audio node draws its peaks, and the fixed shape turns into them once they are announced', async () => {
+    const id = await seedAudio();
+    const bars = (nodeId: string): Promise<string[]> =>
+      nodeOf(nodeId).getByTestId('waveform-bar').evaluateAll((els) => els.map((el) => (el as HTMLElement).style.height));
+    await expect.poll(() => served.peaksReads).toBeGreaterThanOrEqual(1);
+    const fixed = await bars(id);
+    // One 3px bar per 4px of the player's width, so the node draws more than 48.
+    expect(fixed.length).toBeGreaterThan(48);
+
+    // Written while the node is on screen, and announced as the Project page announces an `asset-peaks:ready` message.
+    served.peaks = JSON.stringify({ version: 1, peaks: [10, 200, 90] });
+    const ready = await liveModuleUrl(page, AUDIO_PEAKS_READY);
+    await page.evaluate(
+      async ([at, url]: [string, string]) => {
+        const module = (await import(/* @vite-ignore */ at)) as { announceAudioPeaksReady: (audioUrl: string) => void };
+        module.announceAudioPeaksReady(url);
+      },
+      [ready, SERVED] as [string, string],
+    );
+    // Three peaks over the node's bars: runs at 10/200, 200/200 and 90/200 of the height, in that order.
+    const runs = (heights: string[]): string[] => heights.filter((h, i) => h !== heights[i - 1]);
+    await expect.poll(async () => runs(await bars(id)), { timeout: 15_000 }).toEqual(['5%', '100%', '45%']);
+    const drawn = await bars(id);
+    expect(drawn).toHaveLength(fixed.length);
+    expect(fixed).not.toEqual(drawn);
+
+    // A node placed once the peaks are there draws them at once.
+    const other = await seedAudio();
+    await expect.poll(() => bars(other), { timeout: 15_000 }).toEqual(drawn);
   });
 
   // wavesurfer.js lifts its waveform with a z-index inside its shadow root;

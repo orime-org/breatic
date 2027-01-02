@@ -1,0 +1,732 @@
+// Copyright (c) 2026 Orime, Inc.
+// SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
+
+/**
+ * What a local Agent's tools do to the Spaces (inner#2487, acceptance 7):
+ * a checked proposal is on the canvas or in the document by the time the
+ * program is answered, a refused one leaves nothing, and an Agent takes back
+ * its own last step and nobody else's.
+ */
+
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+import { documentBodyFragment, newId, readRecordOf, t, type CanvasProposal, type DocumentProposal } from '@breatic/shared';
+
+vi.mock('@web/data/yjs/collab-socket', async (importOriginal) => {
+  const actual = (await import('@web/data/yjs/__tests__/helpers/fake-collab')).withFakeCollab(await importOriginal<typeof import('@web/data/yjs/collab-socket')>());
+  const { getDoc } = await import('@web/data/yjs/manager');
+  return { ...actual, readDocConnection: (name: string) => ({ document: getDoc(name), provider: null, writeAccess: 'granted', hasEverSynced: true }) };
+});
+vi.mock('@web/data/upload/media-upload', async (importOriginal) => ({ ...(await importOriginal<object>()), uploadMedia: vi.fn() }));
+vi.mock('@web/pages/project/chat/space-request-read', async (importOriginal) => ({ ...(await importOriginal<object>()), readRequestedSpaces: vi.fn() }));
+vi.mock('@web/data/yjs/space-rpc-client', async (importOriginal) => ({ ...(await importOriginal<object>()), sendSpaceRpc: vi.fn() }));
+
+import { byokApi, type KeyPlan } from '@web/data/api/byok';
+import { canvasApi } from '@web/data/api/canvas';
+import { modelsApi } from '@web/data/api';
+import { uploadMedia } from '@web/data/upload/media-upload';
+import { waitForUploadEnding } from '@web/data/upload/upload-status';
+import { fakeCollab } from '@web/data/yjs/__tests__/helpers/fake-collab';
+import * as canvasSpace from '@web/data/yjs/canvas-space';
+import { destroyDoc, docName, getDoc, _resetForTests } from '@web/data/yjs/manager';
+import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
+import { keyPlanKey } from '@web/features/byok/byok-query';
+import { asAgentStep } from '@web/pages/agent-host/agent-steps';
+import { callAgentTool, PAGE_LENT_TOOLS, type PageToolDeps } from '@web/pages/agent-host/page-tools';
+import { ToolRefusal, type SpaceHold } from '@web/pages/agent-host/space-hold';
+import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
+import { snapshotOfPick } from '@web/spaces/canvas/attach-nodes';
+import { pickReaders } from '@web/spaces/canvas/pick-for-agent';
+import { nodeFieldsOf } from '@web/spaces/canvas/canvas-node-fields';
+import { createEmptyNode } from '@web/spaces/canvas/node-factory';
+import { buildDocumentEditor } from '@web/spaces/document/build-document-editor';
+import * as documentMedia from '@web/spaces/document/document-external-media';
+import * as documentEditors from '@web/spaces/document/document-editor-cache';
+import { peekDocumentEditor, _resetDocumentEditorCacheForTests } from '@web/spaces/document/document-editor-cache';
+import { resetRunOnceForTests } from '@web/stores/task-actions-in-flight';
+
+const PID = 'p1';
+const CANVAS = '11111111-1111-4111-8111-111111111111';
+const DOCUMENT = '22222222-2222-4222-8222-222222222222';
+const CATALOG = {
+  image: [{
+    name: 'painter', display_name: 'Painter', modality: 'image', mode: ['t2i'], description: '', guide: '', tier: 'optional',
+    generation_time: 10, takes_prompt: true, params: {}, availability: { upstreams: [{ upstream: 'x', weight: 1, configured: true, envVar: 'X' }] },
+  }],
+  video: [], audio: [], tts: [], three_d: [], total: 1, credit_multiplier: 1,
+};
+
+type Node = CanvasProposal['nodes'][number];
+
+const callTool = vi.fn();
+const fillFileInput = vi.fn();
+const saved = vi.fn(async () => undefined);
+const hold: SpaceHold = {
+  open: async (name) => ({ name, doc: getDoc(name), provider: fakeCollab.providerFor(name) as never }),
+  saved,
+  release: () => undefined,
+};
+
+/** An Agent that has done nothing yet. */
+function agent(): PageToolDeps {
+  return {
+    conversationId: newId(), runId: 'r1', userId: 'u-9', projectId: PID, hold, url: 'ws://collab', limits: { spaceReadMaxChars: 100_000, spaceReadTimeoutMs: 1000 },
+    queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+    api: { callTool }, host: { fillFileInput },
+  };
+}
+
+/** Call a tool as the program does. */
+function call(deps: PageToolDeps, name: string, input: unknown, signal = new AbortController().signal): ReturnType<typeof callAgentTool> {
+  return callAgentTool(deps, name, input, signal);
+}
+
+/** What the server prices a proposal at. */
+const PRICES = [{ index: 0, estimate: { credits: 3, bound: 'exact' } }];
+
+/** Have the server pass a canvas proposal, and call the tool. */
+function propose(deps: PageToolDeps, nodes: Node[], generate = false, signal?: AbortSignal): ReturnType<typeof callAgentTool> {
+  const existing = nodes.some((node) => node.existing !== undefined);
+  callTool.mockResolvedValueOnce({
+    output: 'It is on the canvas.',
+    proposal: { placed: true, nodes, edges: [], rationale: 'why', prices: PRICES, ...(existing ? { spaceId: CANVAS, spaceName: 'Board' } : {}) },
+  });
+  return call(deps, 'propose_canvas_action', { space_id: CANVAS, generate, nodes, edges: [], rationale: 'why' }, signal);
+}
+
+/** Have the server pass a document proposal, and call the tool. */
+function insert(deps: PageToolDeps, body: string, signal?: AbortSignal): ReturnType<typeof callAgentTool> {
+  const proposal: DocumentProposal = {
+    proposalId: newId(), spaceId: DOCUMENT, spaceName: 'Script', kind: 'insert', blockId: null, body, title: 'Scene', heading: '', original: '', blockType: null, lossy: false,
+  };
+  callTool.mockResolvedValueOnce({ output: 'It is in the document.', proposal: { placed: true, ...proposal } });
+  return call(deps, 'propose_document_edit', { space_id: DOCUMENT }, signal);
+}
+
+const added = { role: 'generate', type: 'image', name: 'Sky', mode: 't2i', model: 'painter', takesPrompt: true, params: {}, prompt: [{ text: 'a sky' }] } as Node;
+
+/** The canvas's nodes now: id, name, position and group. */
+function nodesNow(): { id: string; name: unknown; position: unknown; parentId: unknown }[] {
+  return canvasSpace.readCanvasGraph(PID, CANVAS).nodes.map((node) => ({ id: node.id, name: (node.data as { name?: string }).name, position: node.position, parentId: node.parentId }));
+}
+
+/** A node's record as reading the canvas now would keep it. */
+function readNow(id: string): NonNullable<Node['before']> {
+  const readers = pickReaders(CATALOG as never, getDoc(docName.canvasSpace(PID, CANVAS)), () => undefined);
+  const [entry] = snapshotOfPick(canvasSpace.readCanvasGraph(PID, CANVAS), [id], readers)!.nodes;
+  return readRecordOf(nodeFieldsOf(entry!));
+}
+
+/** Put a node on the canvas, as a collaborator would. */
+function seed(over: Record<string, unknown> = {}, data: Record<string, unknown> = {}, type = 'image'): string {
+  const node = createEmptyNode('image', { x: 0, y: 0 }, 'u-1');
+  canvasSpace.addNode(PID, CANVAS, { ...node, type, ...over, data: { name: 'Hero', content: 'https://cdn/hero.png', ...data } } as never);
+  canvasSpace.getCanvasUndoManager(getDoc(docName.canvasSpace(PID, CANVAS)), docName.canvasSpace(PID, CANVAS)).clear();
+  return node.id;
+}
+
+beforeEach(() => {
+  const spaces = getDoc(docName.projectMeta(PID)).getMap<Y.Map<unknown>>('spaces');
+  for (const [id, type, name] of [[CANVAS, 'canvas', 'Board'], [DOCUMENT, 'document', 'Script']] as const) {
+    spaces.set(id, new Y.Map(Object.entries({ id, type, name })));
+  }
+  fakeCollab.caller.userId = 'u-9';
+  vi.spyOn(modelsApi, 'list').mockResolvedValue(CATALOG as never);
+  vi.spyOn(byokApi, 'keyPlan').mockResolvedValue({ payer: 'self', payerUserId: 'u-9', llm: { usesAccountKey: false }, relaxedModeration: false, inMainlandChina: false, models: {}, upstreamNames: {} } as never);
+  vi.spyOn(canvasApi, 'createRun').mockResolvedValue({ steps: [] });
+});
+
+afterEach(() => {
+  _resetDocumentEditorCacheForTests();
+  canvasSpace._resetCanvasUndoCacheForTests();
+  _resetForTests();
+  resetRunOnceForTests();
+  fakeCollab.reset();
+  vi.restoreAllMocks();
+  callTool.mockReset();
+  document.body.innerHTML = '';
+});
+
+describe('a canvas proposal', () => {
+  it('is on the canvas and saved when the program is answered, with the ids of its nodes, and generates nothing unasked', async () => {
+    const answer = await propose(agent(), [added]);
+    const [node] = nodesNow();
+    expect(node?.name).toBe('Sky');
+    expect(answer).toEqual({ text: expect.stringContaining(node!.id) as string, shown: { landed: { spaceId: CANVAS, nodeIds: [node!.id], placed: 1 } } });
+    expect(saved).toHaveBeenCalled();
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
+  it('generates what it places when asked to, and shows what that costs', async () => {
+    const answer = await propose(agent(), [added], true);
+    expect(answer.shown).toMatchObject({ landed: { generating: PRICES } });
+    const [node] = nodesNow();
+    expect(vi.mocked(canvasApi.createRun).mock.calls[0]?.[0]).toMatchObject({ project_id: PID, space_id: CANVAS, steps: [{ node_id: node!.id }] });
+  });
+
+  it('puts nothing there once the call is given up', async () => {
+    const control = new AbortController();
+    vi.mocked(modelsApi.list).mockImplementation(async () => {
+      control.abort();
+      return CATALOG as never;
+    });
+    await expect(propose(agent(), [added], true, control.signal)).rejects.toThrow();
+    expect(nodesNow()).toEqual([]);
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
+  it('keeps what is there and generates nothing when it is given up after placing', async () => {
+    const control = new AbortController();
+    saved.mockImplementationOnce(async () => { control.abort(); });
+    await expect(propose(agent(), [added], true, control.signal)).rejects.toThrow();
+    expect(nodesNow()).toHaveLength(1);
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
+  it('stays on the canvas and says why when it cannot generate', async () => {
+    const answer = await propose(agent(), [{ ...added, model: 'gone' } as Node], true);
+    expect(nodesNow()).toHaveLength(1);
+    expect(answer.text).toContain(t('canvas.generatePanel.modelUnavailable'));
+    expect(answer.shown).not.toHaveProperty('landed.generating');
+    expect(canvasApi.createRun).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when a node it changes is no longer as read, and names it', async () => {
+    const hero = seed({}, { name: 'Renamed' });
+    const before = { ...readNow(hero), name: 'Hero' };
+    const answer = await propose(agent(), [{ existing: hero, role: 'source', type: 'image', name: 'Hero night', before } as Node]);
+    expect(answer).toEqual({ text: expect.stringContaining(hero) as string, error: true });
+    expect(nodesNow()[0]?.name).toBe('Renamed');
+  });
+
+  it('is refused for a Space that is not a canvas, naming the canvases there are', async () => {
+    callTool.mockResolvedValueOnce({ output: 'It is on the canvas.', proposal: { placed: true, nodes: [added], edges: [], rationale: 'why' } });
+    const answer = await call(agent(), 'propose_canvas_action', { space_id: DOCUMENT, generate: false, nodes: [added] });
+    expect(answer).toEqual({ text: expect.stringContaining(CANVAS) as string, error: true });
+  });
+
+  it('hands back what the server refuses, untouched', async () => {
+    callTool.mockResolvedValueOnce({ output: 'That was refused.' });
+    expect(await call(agent(), 'propose_canvas_action', { space_id: CANVAS })).toEqual({ text: 'That was refused.' });
+    callTool.mockResolvedValueOnce({ error: 'No credits left.' });
+    expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'No credits left.', error: true });
+    callTool.mockResolvedValueOnce({ error: 'No answer came.', credits: 2 });
+    expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'No answer came.', error: true, credits: 2 });
+  });
+});
+
+describe('a document proposal', () => {
+  it('is in the document when the program is answered, and the Agent can take it back', async () => {
+    const deps = agent();
+    const answer = await insert(deps, 'A new scene.');
+    const editor = peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor;
+    /** The words of the body. */
+    const words = (): string => editor.prosemirrorState.doc.textContent;
+    expect(answer).toEqual({ text: 'It is in the document.', shown: { landed: { spaceId: DOCUMENT } } });
+    expect(words()).toContain('A new scene.');
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).not.toContain('A new scene.');
+  });
+
+  it('is not written once the call is given up', async () => {
+    const control = new AbortController();
+    const deps = agent();
+    deps.hold = { ...hold, open: async (name) => {
+      if (name === docName.documentSpace(PID, DOCUMENT)) control.abort();
+      return hold.open(name);
+    } };
+    await expect(insert(deps, 'A new scene.', control.signal)).rejects.toThrow();
+    expect(peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent).not.toContain('A new scene.');
+  });
+
+  it('is not written when the call is given up while it is being made ready', async () => {
+    const control = new AbortController();
+    const prepare = vi.spyOn(documentMedia, 'ourMediaPrefixReady').mockImplementationOnce(async () => {
+      control.abort();
+      return null;
+    });
+    await insert(agent(), 'A new scene.', control.signal).catch(() => undefined);
+    expect(prepare).toHaveBeenCalled();
+    expect(peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent).not.toContain('A new scene.');
+  });
+
+  it('is written through one editor however often the Agent writes', async () => {
+    const deps = agent();
+    const built = vi.spyOn(documentEditors, 'getDocumentEditor');
+    await insert(deps, 'One.');
+    await insert(deps, 'Two.');
+    expect(built).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('reading Spaces', () => {
+  // A node read without the plan reads as relaxed where its payer may not have it, and the check then refuses what runs (inner#2512).
+  it('reads a Space on the key plan as it is now, and reads it still when the plan cannot be had', async () => {
+    const deps = agent();
+    const plans: unknown[] = [];
+    vi.mocked(readRequestedSpaces).mockImplementation(async ({ queryClient }) => {
+      plans.push(queryClient.getQueryData<KeyPlan>(keyPlanKey(PID))?.relaxedModeration);
+      return [];
+    });
+    const read = (one: PageToolDeps): ReturnType<typeof callAgentTool> => call(one, 'request_space_content', { spaces: [{ id: CANVAS }] });
+    await read(deps);
+    vi.mocked(byokApi.keyPlan).mockResolvedValueOnce({ relaxedModeration: true, models: {} } as never);
+    await read(deps);
+    vi.mocked(byokApi.keyPlan).mockRejectedValueOnce(new Error('offline'));
+    await expect(read(agent())).resolves.not.toMatchObject({ error: true });
+    expect(plans).toEqual([false, true, undefined]);
+  });
+
+  it('gives the program the content alone, and sends what was read with the proposals on it until they change it', async () => {
+    const deps = agent();
+    const hero = seed();
+    const canvas = { spaceId: CANVAS, spaceName: 'Board', nodes: [{ id: hero, type: 'image', name: 'Hero', locked: false, partial: false, cut: [] }], edges: [] };
+    const blocks = [{ id: 'b1', type: 'paragraph', text: 'A line.', heading: '', lossy: false }];
+    vi.mocked(readRequestedSpaces).mockResolvedValue([
+      { id: CANVAS, name: 'Board', kind: 'canvas', state: 'read', content: 'nodes', total_chars: 5, detail: 'full', canvas },
+      { id: DOCUMENT, name: 'Script', kind: 'document', state: 'read', content: 'A line.', total_chars: 7, blocks_total: 1, blocks },
+    ] as never);
+    const read = await call(deps, 'request_space_content', { spaces: [{ id: CANVAS }, { id: DOCUMENT }] });
+    expect(read.text).toContain('A line.');
+    expect(read.text).not.toContain('"blocks":');
+    expect(read.shown).toEqual({ spaces: [{ id: CANVAS, name: 'Board', kind: 'canvas', state: 'read' }, { id: DOCUMENT, name: 'Script', kind: 'document', state: 'read' }] });
+
+    const change = { existing: hero, role: 'source', type: 'image', name: 'Hero night', before: readNow(hero) } as Node;
+    expect(await propose(deps, [change])).toMatchObject({ shown: { landed: { spaceId: CANVAS } } });
+    expect(callTool.mock.lastCall?.[2]).toMatchObject({ read_canvases: [canvas], read_documents: [] });
+    await propose(deps, [change]);
+    expect(callTool.mock.lastCall?.[2]).toMatchObject({ read_canvases: [{ ...canvas, nodes: [] }] });
+    await insert(deps, 'More.');
+    expect(callTool.mock.lastCall?.[2]).toMatchObject({ read_canvases: [], read_documents: [{ spaceId: DOCUMENT, blocks, blocksTotal: 1 }] });
+  });
+});
+
+describe('move_or_rename_nodes', () => {
+  it('moves and renames as one step the Agent can take back', async () => {
+    const deps = agent();
+    const id = seed();
+    await call(deps, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id, position: { x: 300, y: 40 }, name: 'Lead' }] });
+    expect(nodesNow()).toEqual([{ id, name: 'Lead', position: { x: 300, y: 40 }, parentId: undefined }]);
+    await call(deps, 'undo_last_step', {});
+    expect(nodesNow()).toEqual([{ id, name: 'Hero', position: { x: 0, y: 0 }, parentId: undefined }]);
+  });
+
+  it('changes nothing when one of the nodes is locked or gone, and says which', async () => {
+    const [free, locked] = [seed(), seed({}, { locked: true })];
+    const answer = await call(agent(), 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: free, name: 'A' }, { id: locked, name: 'B' }, { id: 'nobody', name: 'C' }] });
+    expect(answer).toEqual({ text: `Nothing was changed: ${locked} is locked; nobody is not on the canvas.`, error: true });
+    expect(nodesNow().map((node) => node.name)).toEqual(['Hero', 'Hero']);
+  });
+});
+
+describe('undo_last_step', () => {
+  it('takes back the Agent\'s own step alone, whatever another Agent changed on the same canvas since', async () => {
+    const [one, other] = [agent(), agent()];
+    await propose(one, [added]);
+    await propose(other, [{ ...added, name: 'Sea' } as Node]);
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.name)).toEqual(['Sea']);
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it('takes back the Agent\'s own words in a document another Agent wrote in since', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(one, 'One.');
+    await insert(other, 'Two.');
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).toBe('Two.');
+  });
+
+  it('never takes a step for that of an Agent whose write was going on meanwhile', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'First.');
+    await insert(other, 'Second.');
+    let answer: (() => void) | undefined;
+    // As an annotation waits for collab.
+    const comment = asAgentStep(one.conversationId, await hold.open(docName.documentSpace(PID, DOCUMENT)), () => new Promise<void>((resolve) => { answer = resolve; }));
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    answer!();
+    await comment;
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+    expect(words()).toBe('First.');
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).toBe('');
+  });
+
+  it('takes back two steps when it is called twice at once', async () => {
+    const deps = agent();
+    await propose(deps, [added]);
+    await propose(deps, [{ ...added, name: 'Sea' } as Node]);
+    const answers = await Promise.all([call(deps, 'undo_last_step', {}), call(deps, 'undo_last_step', {})]);
+    expect(answers.map((answer) => answer.error)).toEqual([undefined, undefined]);
+    expect(nodesNow()).toEqual([]);
+  });
+
+  /** The words of the document's body. */
+  const words = (): string => peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.prosemirrorState.doc.textContent;
+
+  it('takes back the step before one that the Space turned away', async () => {
+    const deps = agent();
+    await insert(deps, 'A new scene.');
+    // The Space is rebuilt from what collab holds, as after a refused write.
+    saved.mockImplementationOnce(async () => {
+      destroyDoc(docName.canvasSpace(PID, CANVAS));
+      throw new ToolRefusal('no room');
+    });
+    expect(await propose(deps, [added])).toEqual({ text: 'no room', error: true });
+    expect((await call(deps, 'undo_last_step', {})).shown).toEqual({ landed: { spaceId: DOCUMENT } });
+    expect(words()).not.toContain('A new scene.');
+  });
+
+  it('never takes back an older step in place of one whose history is gone', async () => {
+    const deps = agent();
+    await insert(deps, 'A new scene.');
+    await propose(deps, [added]);
+    destroyDoc(docName.canvasSpace(PID, CANVAS));
+    for (let i = 0; i < 2; i++) expect(await call(deps, 'undo_last_step', {})).toEqual({ text: expect.stringContaining(CANVAS) as string, error: true });
+    expect(words()).toContain('A new scene.');
+  });
+
+  it('takes back that step alone: of one whose content the user removed since nothing is left, and what lies before it stays', async () => {
+    const [one, other] = [agent(), agent()];
+    await propose(other, [{ ...added, name: 'Sea' } as Node]);
+    await propose(one, [added]);
+    // As a collaborator's change arrives, outside the history.
+    const doc = getDoc(docName.canvasSpace(PID, CANVAS));
+    const nodes = doc.getMap<Y.Map<unknown>>('nodesMap');
+    doc.transact(() => { nodes.delete(nodesNow().find((node) => node.name === 'Sky')!.id); }, 'remote');
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing changed') as string, error: true });
+    expect(nodesNow().map((node) => node.name)).toEqual(['Sea']);
+    expect(await call(one, 'undo_last_step', {})).toEqual({ text: expect.stringContaining('nothing of yours') as string, error: true });
+    expect((await call(other, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  /** Join a document as a collaborator, whose changes arrive as they are made. */
+  function joinAs(name: string): Y.Doc {
+    const doc = getDoc(name);
+    const peer = new Y.Doc();
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(doc));
+    doc.on('update', (update, origin) => { if (origin !== 'peer') Y.applyUpdate(peer, update, 'main'); });
+    peer.on('update', (update, origin) => { if (origin !== 'main') Y.applyUpdate(doc, update, 'peer'); });
+    return peer;
+  }
+
+  /** A field of a node's data, as the collaborator has it. */
+  const dataOf = (peer: Y.Doc, id: string): Y.Map<unknown> => peer.getMap<Y.Map<Y.Map<unknown>>>('nodesMap').get(id)!.get('data')!;
+
+  /** Name a node, as an Agent. */
+  const rename = (deps: PageToolDeps, id: string, name: string): ReturnType<typeof callAgentTool> => call(deps, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id, name }] });
+
+  /** The document's first block. */
+  const firstBlock = (): { id: string; type: string } => peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.document[0]!;
+
+  /** Have the server pass a rewrite of the document's first block, and call the tool. */
+  async function rewrite(deps: PageToolDeps, body: string): Promise<void> {
+    const block = firstBlock() as { id: string; type: string; content?: { text: string }[] };
+    callTool.mockResolvedValueOnce({ output: 'It is in the document.', proposal: { placed: true, proposalId: newId(), spaceId: DOCUMENT, spaceName: 'Script', kind: 'rewrite', blockId: block.id, body, title: 'Scene', heading: '', original: block.content!.map((run) => run.text).join(''), blockType: block.type, lossy: false } });
+    expect((await call(deps, 'propose_document_edit', { space_id: DOCUMENT })).error).toBeUndefined();
+  }
+
+  /** Where the refusal of a step somebody has changed since names what they changed. */
+  const changedSince = (id: string): unknown => ({ text: expect.stringMatching(new RegExp(`${id}.*nothing changed`)) as string, error: true });
+
+  it.each(['## Alpha words.', '- Alpha words.', 'Alpha words.'])('leaves a block rewritten as "%s" once somebody wrote in it, and says so', async (body) => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Zero words.\n\nTail.');
+    await rewrite(one, body);
+    await insert(other, 'Elsewhere.');
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(words()).toBe('Zero words.Tail.Elsewhere.');
+
+    await rewrite(one, body);
+    const peer = joinAs(docName.documentSpace(PID, DOCUMENT));
+    const texts = [...documentBodyFragment(peer).createTreeWalker((node) => node instanceof Y.XmlText)] as unknown as Y.XmlText[];
+    texts.find((text) => text.toString().includes('Alpha'))!.insert(5, ' USER');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(firstBlock().id));
+    expect(words()).toBe('Alpha USER words.Tail.Elsewhere.');
+    expect(documentBodyFragment(peer).toString()).toBe(documentBodyFragment(getDoc(docName.documentSpace(PID, DOCUMENT))).toString());
+  });
+
+  it('leaves blocks it wrote once somebody moved one of them', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Tail.');
+    await insert(one, 'Zero words.\n\nMore words.');
+    const { editor } = peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!;
+    const { id } = editor.document.at(-1)! as { id: string };
+    const peer = joinAs(docName.documentSpace(PID, DOCUMENT));
+    // As a collaborator's editor moves a block: deleted, and written anew where it goes.
+    const group = documentBodyFragment(peer).get(0) as Y.XmlElement;
+    const last = group.length - 1;
+    peer.transact(() => {
+      const again = (group.get(last) as Y.XmlElement).clone();
+      group.delete(last, 1);
+      group.insert(0, [again]);
+    });
+    expect(words()).toBe('More words.Tail.Zero words.');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(words()).toBe('More words.Tail.Zero words.');
+  });
+
+  it('leaves a block it wrote once somebody wrote in it', async () => {
+    const deps = agent();
+    await insert(deps, 'Zero words.');
+    const texts = [...documentBodyFragment(joinAs(docName.documentSpace(PID, DOCUMENT))).createTreeWalker((node) => node instanceof Y.XmlText)] as unknown as Y.XmlText[];
+    texts.find((text) => text.toString().includes('Zero'))!.insert(4, ' USER');
+    expect((await call(deps, 'undo_last_step', {})).error).toBe(true);
+    expect(words()).toBe('Zero USER words.');
+  });
+
+  it('never writes an older value over what somebody set in between', async () => {
+    const [one, other] = [agent(), agent()];
+    const id = seed();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await rename(one, id, 'A1');
+    dataOf(peer, id).set('name', 'USER');
+    await rename(one, id, 'A2');
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.name).toBe('USER');
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(id));
+    expect(nodesNow()[0]!.name).toBe('USER');
+
+    await rename(one, id, 'A3');
+    await rename(other, id, 'B1');
+    expect((await call(one, 'undo_last_step', {})).error).toBe(true);
+    expect(nodesNow()[0]!.name).toBe('B1');
+    // A field somebody emptied is changed as well.
+    await rename(one, id, 'A4');
+    dataOf(peer, id).delete('name');
+    expect((await call(one, 'undo_last_step', {})).error).toBe(true);
+    expect(nodesNow()[0]!.name).toBeUndefined();
+  });
+
+  it('takes back a change whatever somebody changed elsewhere on the same node', async () => {
+    const deps = agent();
+    const id = seed();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await rename(deps, id, 'A1');
+    dataOf(peer, id).set('content', 'https://cdn/new.png');
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()[0]!.name).toBe('Hero');
+    expect(dataOf(peer, id).get('content')).toBe('https://cdn/new.png');
+  });
+
+  it('takes back a node it placed that was generated on or moved since, and leaves one somebody worked on', async () => {
+    const deps = agent();
+    const peer = joinAs(docName.canvasSpace(PID, CANVAS));
+    await propose(deps, [added]);
+    const made = nodesNow()[0]!.id;
+    dataOf(peer, made).set('content', 'https://cdn/r.png');
+    dataOf(peer, made).set('taskCounts', { done: 1 });
+    peer.getMap<Y.Map<unknown>>('nodesMap').get(made)!.set('position', { x: 9, y: 9 });
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+
+    await propose(deps, [added]);
+    const again = nodesNow()[0]!.id;
+    dataOf(peer, again).set('name', 'My sky');
+    expect(await call(deps, 'undo_last_step', {})).toEqual(changedSince(again));
+    expect(nodesNow().map((node) => node.name)).toEqual(['My sky']);
+  });
+
+  /** An editor a collaborator has open on the document. */
+  function editorAs(peer: Y.Doc): ReturnType<typeof buildDocumentEditor> {
+    const editor = buildDocumentEditor({ fragment: documentBodyFragment(peer) });
+    editor.mount(document.body.appendChild(document.createElement('div')));
+    return editor;
+  }
+
+  /** A block of a collaborator's, by how its words begin. */
+  const blockOf = (editor: ReturnType<typeof buildDocumentEditor>, start: string): string =>
+    (editor.document as unknown as { id: string; content?: { text: string }[] }[]).find((block) => block.content?.[0]?.text.startsWith(start))!.id;
+
+  /** Each block now: its type and words, with those nested in it. */
+  const blocks = (): string[] => {
+    type Block = { type: string; content?: { text: string }[]; children: Block[] };
+    const read = ({ type, content, children }: Block): string => `${type}: ${(content ?? []).map((run) => run.text).join('')}${children.length === 0 ? '' : ` [${children.map(read).join(', ')}]`}`;
+    return (peekDocumentEditor(docName.documentSpace(PID, DOCUMENT))!.editor.document as unknown as Block[]).map(read);
+  };
+
+  it('takes back each of the rewrites it made of one block, one after another', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Zero words.\n\nTail.');
+    const states = [blocks()];
+    for (const body of ['## Alpha words.', '- Beta words.', 'Beta more words.']) {
+      await rewrite(one, body);
+      states.push(blocks());
+    }
+    for (const state of states.slice(0, -1).reverse()) {
+      expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+      expect(blocks()).toEqual(state);
+    }
+  });
+
+  it('takes back what somebody only commented on', async () => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'Tail.');
+    await insert(one, 'Agent words.');
+    const { prosemirrorView: view } = editorAs(joinAs(docName.documentSpace(PID, DOCUMENT)));
+    view!.state.doc.descendants((node, pos) => {
+      if (node.text === 'Agent words.') view!.dispatch(view!.state.tr.addMark(pos, pos + 5, view!.state.schema.marks['comment']!.create({ threadId: 't1', orphan: false })));
+    });
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(blocks()).toEqual(['paragraph: Tail.']);
+  });
+
+  it.each<[string,(editor: ReturnType<typeof buildDocumentEditor>) => void]>([
+    ['moved its block', (editor) => { editor.setTextCursorPosition(blockOf(editor, 'Agent')); editor.moveBlocksUp(); }],
+    ['moved a block past its block', (editor) => { editor.setTextCursorPosition(blockOf(editor, 'User')); editor.moveBlocksDown(); }],
+    ['nested a block in its block', (editor) => {
+      editor.insertBlocks([{ type: 'paragraph', content: 'Theirs.' }] as never, blockOf(editor, 'Agent'), 'after');
+      editor.setTextCursorPosition(blockOf(editor, 'Theirs'));
+      editor.nestBlock();
+    }],
+    ['made words of its block bold', (editor) => {
+      const view = editor.prosemirrorView!;
+      view.state.doc.descendants((node, pos) => { if (node.text === 'Agent words.') view.dispatch(view.state.tr.addMark(pos, pos + 5, view.state.schema.marks['bold']!.create())); });
+    }],
+  ])('leaves all of it, or takes back only its own, once somebody %s', async (_what, change) => {
+    const [one, other] = [agent(), agent()];
+    await insert(other, 'User closing words.');
+    await insert(one, 'Agent words.');
+    change(editorAs(joinAs(docName.documentSpace(PID, DOCUMENT))));
+    const left = blocks();
+    const refused = (await call(one, 'undo_last_step', {})).error;
+    expect(blocks()).toEqual(refused ? left : left.filter((block) => block !== 'paragraph: Agent words.'));
+    expect(blocks().join()).toContain('User closing words.');
+  });
+
+  it('takes back a group it made after somebody moved a node of it, and leaves one that holds a node of somebody else', async () => {
+    const [one, other] = [agent(), agent()];
+    const theirs = seed({ position: { x: 3000, y: 3000 } });
+    const pair = [added, { ...added, name: 'Two' } as Node];
+    const named = (name: string): { id: string; position: { x: number; y: number } } => nodesNow().find((node) => node.name === name) as never;
+    await propose(one, pair);
+    expect((await call(other, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: named('Two').id, position: { x: 100, y: 200 } }] })).error).toBeUndefined();
+    expect((await call(one, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow().map((node) => node.id)).toEqual([theirs]);
+
+    await propose(one, pair);
+    const group = nodesNow().find((node) => node.id !== theirs && node.parentId === undefined)!;
+    const { x, y } = group.position as { x: number; y: number };
+    expect((await call(other, 'move_or_rename_nodes', { space_id: CANVAS, nodes: [{ id: theirs, position: { x: x + 24, y: y + 100 } }] })).error).toBeUndefined();
+    expect(nodesNow().find((node) => node.id === theirs)!.parentId).toBe(group.id);
+    const left = nodesNow();
+    expect(await call(one, 'undo_last_step', {})).toEqual(changedSince(group.id));
+    expect(nodesNow()).toEqual(left);
+  });
+
+  it('changes nothing once the user stopped the run', async () => {
+    const deps = agent();
+    await propose(deps, [added]);
+    const control = new AbortController();
+    const opening: PageToolDeps = { ...deps, hold: { ...hold, open: async (name) => { control.abort(); return hold.open(name); } } };
+    await call(opening, 'undo_last_step', {}, control.signal).catch(() => undefined);
+    expect(nodesNow()).toHaveLength(1);
+    expect((await call(deps, 'undo_last_step', {})).error).toBeUndefined();
+    expect(nodesNow()).toEqual([]);
+  });
+
+  it('keeps a step whose undoing the Space turned away', async () => {
+    const deps = agent();
+    await insert(deps, 'A new scene.');
+    await propose(deps, [added]);
+    saved.mockImplementationOnce(async () => {
+      destroyDoc(docName.canvasSpace(PID, CANVAS));
+      throw new ToolRefusal('no room');
+    });
+    for (let i = 0; i < 2; i++) expect((await call(deps, 'undo_last_step', {})).error).toBe(true);
+    expect(words()).toContain('A new scene.');
+  });
+});
+
+describe('the other tools of the page', () => {
+  it('uploads a file of the folder and answers its address', async () => {
+    vi.mocked(uploadMedia).mockResolvedValue({ fileUrl: 'https://cdn/x.png' } as never);
+    const file = new File(['x'], 'x.png', { type: 'image/png' });
+    fillFileInput.mockImplementationOnce(async (_run: string, _path: string, id: string) => {
+      Object.defineProperty(document.getElementById(id), 'files', { value: [file] });
+      return true;
+    });
+    expect(JSON.parse((await call(agent(), 'upload_file', { path: 'out/x.png' })).text)).toEqual({ url: 'https://cdn/x.png', name: 'x.png' });
+    expect(vi.mocked(uploadMedia).mock.calls[0]?.slice(0, 2)).toEqual([file, { projectId: PID, derived: true }]);
+    fillFileInput.mockResolvedValueOnce(false);
+    expect((await call(agent(), 'upload_file', { path: '../secret' })).error).toBe(true);
+    expect(document.querySelector('input')).toBeNull();
+  });
+
+  it('hears on the Project document that its upload ended, and only while it uploads', async () => {
+    const heard = new Set<(data: { payload: string }) => void>();
+    const provider = { on: (_event: string, listen: never) => heard.add(listen), off: (_event: string, listen: never) => heard.delete(listen) };
+    const opened: string[] = [];
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => {
+      opened.push(name);
+      return { name, doc: getDoc(name), provider: provider as never };
+    } } };
+    vi.mocked(uploadMedia).mockImplementationOnce(async () => {
+      const ending = waitForUploadEnding('uploads/k.png');
+      for (const listen of heard) listen({ payload: JSON.stringify({ t: 'upload:ended', key: 'uploads/k.png', status: { key: 'uploads/k.png', state: 'completed', result: { fileUrl: 'https://cdn/k.png' } } }) });
+      return (await ending as unknown as { result: never }).result;
+    });
+    fillFileInput.mockImplementationOnce(async (_run: string, _path: string, id: string) => {
+      Object.defineProperty(document.getElementById(id), 'files', { value: [new File(['x'], 'k.png')] });
+      return true;
+    });
+    expect((await call(deps, 'upload_file', { path: 'k.png' })).text).toContain('https://cdn/k.png');
+    expect(opened).toEqual([docName.projectMeta(PID)]);
+    expect(heard.size).toBe(0);
+  });
+
+  it('replies to a sticky note', async () => {
+    const note = seed({}, { content: 'Fix the sky' }, 'annotation');
+    await call(agent(), 'reply_to_annotation', { space_id: CANVAS, node_id: note, text: 'Done' });
+    expect(fakeCollab.requests.at(-1)).toMatchObject({ type: 'annotation:sticky:reply', payload: { nodeId: note, body: 'Done' } });
+  });
+
+  it('makes a Space and answers its id', async () => {
+    vi.mocked(sendSpaceRpc).mockResolvedValue({ id: 'x', ok: true, result: { spaceId: 's9', type: 'canvas', name: 'Shots' } });
+    const answer = await call(agent(), 'create_space', { type: 'canvas', name: 'Shots' });
+    expect(answer).toEqual({ text: JSON.stringify({ space_id: 's9', type: 'canvas', name: 'Shots' }), shown: { landed: { spaceId: 's9' } } });
+  });
+
+  it('says what is wrong with arguments that do not fit, and describes each tool by its schema', async () => {
+    expect(await call(agent(), 'create_space', { type: '3d', name: 'x' })).toEqual({ text: expect.stringContaining('do not fit') as string, error: true });
+    expect(PAGE_LENT_TOOLS.map((tool) => [tool.name, (tool.inputSchema as { type?: string }).type])).toEqual(
+      ['request_space_content', 'upload_file', 'move_or_rename_nodes', 'reply_to_annotation', 'create_space', 'undo_last_step'].map((name) => [name, 'object']));
+  });
+});
+
+describe('a tool of the server', () => {
+  it('watches one batch at a time for a run, and says to wait for it', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    callTool.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    const first = call(agent(), 'understand_media', {});
+    const refused = await call(agent(), 'understand_media', {});
+    expect(refused).toEqual({ text: expect.stringMatching(/wait/i) as string, error: true });
+    expect(callTool).toHaveBeenCalledTimes(1);
+    // Another Agent's run watches beside it.
+    callTool.mockResolvedValueOnce({ output: 'A dog.' });
+    expect(await call({ ...agent(), runId: 'r2' }, 'understand_media', {})).toEqual({ text: 'A dog.' });
+    answer({ output: 'A cat.', credits: 2 });
+    expect(await first).toEqual({ text: 'A cat.', credits: 2 });
+    callTool.mockResolvedValueOnce({ output: 'A bird.' });
+    expect(await call(agent(), 'understand_media', {})).toEqual({ text: 'A bird.' });
+  });
+
+  it('hears how an upload ended while it works on a Space, since what it read may go up as one', async () => {
+    const heard = new Set<unknown>();
+    const provider = { on: (_event: string, listen: unknown) => heard.add(listen), off: (_event: string, listen: unknown) => heard.delete(listen) };
+    const deps: PageToolDeps = { ...agent(), hold: { ...hold, open: async (name) => ({ name, doc: getDoc(name), provider: provider as never }) } };
+    callTool.mockImplementationOnce(async () => {
+      expect(heard.size).toBe(1);
+      return { output: 'That was refused.' };
+    });
+    await call(deps, 'propose_canvas_action', { space_id: CANVAS });
+    expect(callTool.mock.calls[0]?.[0]).toEqual({ runId: 'r1', projectId: PID });
+    expect(heard.size).toBe(0);
+  });
+});

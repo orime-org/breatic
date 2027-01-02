@@ -19,6 +19,8 @@ chat_models:
     name: Claude Sonnet 5.6
   - id: anthropic/claude-opus-5.6
     name: Claude Opus 5.6
+  - id: openai/gpt-6.3-astra
+    name: GPT 6.3 Astra
 
 # The model for a conversation and a user with no pick yet. Must be one of
 # chat_models.
@@ -106,6 +108,23 @@ chat_run_lease_ms: 60000
 # How often a running turn renews that lease, in milliseconds.
 chat_run_renew_ms: 20000
 
+# How long a local Agent's run keeps its conversation without a word from the
+# client on the user's computer, in milliseconds. Past this the run is over,
+# and its reply keeps what had arrived.
+local_run_lease_ms: 300000
+
+# How long a run's frames are kept after the last one arrived, in milliseconds,
+# for a reply still to be written from them.
+local_run_frames_ttl_ms: 604800000
+
+# How long a computer counts as online after its client's last sign of life, in
+# milliseconds; the client says it is there on every heartbeat.
+local_computer_presence_ms: 15000
+
+# How much of what was said so far a program with no session of its own is
+# told, newest first, in characters.
+local_history_max_chars: 16000
+
 # How often the page shown in the Agent column asks the server for the
 # conversation's queue and whether a turn runs, in milliseconds.
 chat_sync_interval_ms: 3000
@@ -128,8 +147,14 @@ consolidation_answer_attempts: 3
 consolidation_max_operations: 50
 
 # The ceiling on one model call's answer, in tokens. Per call, not per turn:
-# a turn can make many calls and each of them is bounded by this.
-max_output_tokens: 16384
+# a turn can make many calls and each of them is bounded by this. A model's
+# thinking and its reply share it, so a low figure is spent before a word is
+# written. Not above what any model in chat_models allows (Claude: 128,000).
+max_output_tokens: 128000
+
+# How many times one turn goes on by itself after a call was cut at the line
+# above. Past it the user is told the reply is unfinished.
+length_continuations_per_turn: 3
 
 # How long the words of one turn's question may be, in characters.
 #

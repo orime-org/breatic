@@ -4575,7 +4575,7 @@ describe('what an Understand or Transcribe press leaves on screen', () => {
   // `node.position` would be measured a whole group-origin away.
   it('frames against the live viewport and the source node absolute box', () => {
     expect(framing).toContain('measuredRects([nodeId])');
-    expect(framing).toContain('viewportForBuilt(built, source,');
+    expect(framing).toContain('viewportForBuilt(built, source, { width, height }, { x, y, zoom }, clearPadding())');
     expect(framing).toContain('rfStoreApi.getState()');
     expect(measured).toContain('positionAbsolute');
   });
@@ -4592,7 +4592,7 @@ describe('how the camera follows a landed proposal', () => {
   );
 
   it('slides in a straight line over the proposal framing time', () => {
-    expect(follow).toContain('frameProposal(placed.bounds');
+    expect(follow).toContain('frameProposal(placed.bounds, { width: rect.width, height: rect.height }, zoom, clearPadding())');
     expect(follow).toContain('duration: PROPOSAL_FRAME_MS');
     expect(follow).toContain('interpolate: \'linear\'');
   });

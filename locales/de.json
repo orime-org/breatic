@@ -253,9 +253,6 @@
       "invalidParam": "„{name}“ hat einen Wert, den dieses Werkzeug nicht unterstützt.",
       "foreignSource": "Diese Datei kann nicht verarbeitet werden.",
       "sourceTooLong": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet {kind, select, video {Videos} other {Audios}} bis zu einer Länge von {amount} {unit, select, seconds {Sekunden} other {Minuten}}.",
-      "sourceTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Dateien bis {size}.",
-      "sourceFrameTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Videos bis {width} × {height}.",
-      "sourceFormat": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet nur Dateien in diesen Formaten: {formats}.",
       "resultTooLarge": "Dieses Bild ist zu groß, um es so stark zu vergrößern.",
       "clipsTooLarge": "Diese Clips sind zu groß, um sie zusammenzufügen.",
       "joinClipCount": "Zusammenfügen lassen sich 2 bis {max} Clips.",
@@ -318,16 +315,24 @@
       "not_configured": "{model} ist auf dieser Installation nicht eingerichtet. Es fehlt: {envVars}.",
       "upstream_not_bound": "{model} wird nicht über {upstream} angeboten.",
       "input_limit": {
-        "characters_max": "{model} nimmt für {field} höchstens {max, number} Zeichen an.",
-        "characters_min": "{model} benötigt für {field} mindestens {min, number} Zeichen.",
-        "line_characters_max": "{model} nimmt für {field} höchstens {max, number} Zeichen pro Zeile an.",
-        "item_characters_max": "{model} nimmt für {field} höchstens {max, number} Zeichen pro Eintrag an.",
-        "lines_max": "{model} nimmt für {field} höchstens {max, number} Zeilen an.",
-        "chinese_characters_max": "{model} nimmt für {field} höchstens {max, number} chinesische Zeichen an.",
-        "bytes_max": "{model} nimmt für {field} höchstens {max, number} Byte an (ein chinesisches, japanisches oder koreanisches Zeichen zählt als 3, ein lateinischer Buchstabe als 1).",
-        "seconds_max": "{model} nimmt für {field} höchstens {max, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf an.",
-        "seconds_min": "{model} benötigt für {field} mindestens {min, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf.",
-        "unsupported": "{model} kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle ein anderes Modell.",
+        "characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeichen an.",
+        "characters_min": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} benötigt für {field} mindestens {min, number} Zeichen.",
+        "line_characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeichen pro Zeile an.",
+        "item_characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeichen pro Eintrag an.",
+        "lines_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeilen an.",
+        "chinese_characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} chinesische Zeichen an.",
+        "bytes_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Byte an (ein chinesisches, japanisches oder koreanisches Zeichen zählt als 3, ein lateinischer Buchstabe als 1).",
+        "seconds_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf an.",
+        "seconds_min": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} benötigt für {field} mindestens {min, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf.",
+        "media_format": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt nur Dateien in diesen Formaten an: {formats}. Diese Datei ist {actual}.",
+        "media_bytes_max": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt Dateien bis {max} an. Diese Datei hat {actual}.",
+        "media_side_max": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt höchstens {max, number} Pixel pro Seite an. Diese Datei hat {actual}.",
+        "media_side_min": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} braucht mindestens {min, number} Pixel pro Seite. Diese Datei hat {actual}.",
+        "media_pixels_max": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt insgesamt höchstens {max, number} Pixel (Breite × Höhe) an. Diese Datei hat {actual}.",
+        "media_pixels_min": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} braucht insgesamt mindestens {min, number} Pixel (Breite × Höhe). Diese Datei hat {actual}.",
+        "media_ratio_max": "{field}: Bei {by, select, way {dieser Methode} tool {diesem Werkzeug} other {{model}}} darf die lange Seite höchstens das {max, number}-Fache der kurzen sein. Diese Datei hat {actual}.",
+        "media_sizes": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt nur diese Größen an: {sizes}. Diese Datei hat {actual}.",
+        "unsupported": "{by, select, way {Diese Methode kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle eine andere Methode.} tool {Dieses Werkzeug kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen.} other {{model} kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle ein anderes Modell.}}",
         "relaxed_moderation": "Wenn die Gelockerte Moderation eingeschaltet ist, unterstützt {model} die aktuelle Einstellung für „{field}“ nicht. Ändere sie oder schalte die Gelockerte Moderation aus."
       },
       "input_field": {
@@ -337,7 +342,9 @@
         "style": "den Stil",
         "video": "das Video",
         "audio": "das Audio",
-        "source_audio": "die Aufnahme"
+        "source_audio": "die Aufnahme",
+        "reference_image": "Referenzbild",
+        "style_image": "Stilreferenzbild"
       }
     },
     "document": {
@@ -356,6 +363,10 @@
     "spend_cap": {
       "member": "Du hast dein monatliches Verbrauchslimit in diesem Studio erreicht ({limit, select, 1 {1 Credit} other {{limit} Credits}}). Wende dich an den Studio-Admin, wenn du mehr brauchst.",
       "studio": "Dieses Studio hat sein monatliches Verbrauchslimit erreicht. Wende dich an den Studio-Admin."
+    },
+    "generation": {
+      "paused": "Breatic wird gleich aktualisiert und nimmt gerade keine neuen Generierungen an. Bereits gestartete Aufträge laufen normal zu Ende. Bitte versuche es in ein paar Minuten erneut.",
+      "operator_invalid": "Der Name des Bedieners muss aus 1 bis 128 sichtbaren Zeichen bestehen."
     }
   },
   "chat": {
@@ -462,7 +473,7 @@
     },
     "message": {
       "interrupted": "Gestoppt",
-      "truncated": "Am Längenlimit abgeschnitten",
+      "truncated": "Die Antwort ist nicht fertig. Sende „Weiter“, um sie fortzusetzen",
       "waiting": "Antwortet",
       "consolidating": "Das Gedächtnis dieses Chats wird aufgeräumt…",
       "blocked": "Wartet auf deine Antwort",
@@ -705,6 +716,74 @@
       "delete": "Löschen",
       "listAria": "Nachrichten, die auf den Agenten warten"
     },
+    "local": {
+      "away": "Offline",
+      "thisComputer": "Dieser Computer",
+      "folder": "Projektordner",
+      "openFolder": "Ordner öffnen",
+      "changeFolder": "Anderen Ordner verwenden…",
+      "folderMissing": "Der Projektordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht.",
+      "folderChosen": "Ab jetzt wird dieser Ordner verwendet",
+      "folderRefused": "Dieser Ordner kann nicht verwendet werden. Wähle nicht deinen Benutzerordner und keinen Ordner, der ihn enthält.",
+      "elsewhere": "Läuft auf „{name}“",
+      "moveHere": "Hierher verschieben",
+      "moved": "Läuft ab jetzt auf diesem Computer, alle Nachrichten sind mitgekommen",
+      "waitingAway": "Wartet, bis die Desktop-App auf „{name}“ online ist. Danach geht es von selbst los.",
+      "placeholder": "Aufgabe eingeben, + für Dateien…",
+      "empty": "Er kann dieses Projekt bearbeiten und die Dateien im Projektordner verwenden.",
+      "giveFailed": "Die Dateien konnten nicht in den Projektordner kopiert werden. Versuche es erneut.",
+      "working": "Arbeitet",
+      "workingOn": "Arbeitet: {detail}",
+      "show": "Anzeigen",
+      "goneSpace": "einen gelöschten Bereich",
+      "chooseProgram": "Programm wählen",
+      "itsProgram": "Das ausführende Programm",
+      "ask": {
+        "heading": "{name} braucht hierfür deine Erlaubnis",
+        "once": "Einmal erlauben",
+        "always": "Immer erlauben",
+        "deny": "Nicht erlauben"
+      },
+      "answered": {
+        "once": "Einmal erlaubt: {detail}",
+        "always": "Immer erlaubt: {detail}",
+        "deny": "Nicht erlaubt: {detail}"
+      },
+      "step": {
+        "command": "Ausgeführt: {detail}",
+        "write": "Geschrieben: {detail}",
+        "read": "Gelesen: {detail}",
+        "web": "Nachgeschlagen: {detail}",
+        "plan": "Schritte geplant",
+        "other": "Verwendet: {detail}",
+        "failed": "Fehlgeschlagen: {detail}",
+        "outside": "{detail} kann nicht verwendet werden, weil es außerhalb des Projektordners liegt. Füge es mit + hinzu, dann geht es.",
+        "watched": "Medien angesehen oder angehört",
+        "watchFailed": "Medien konnten nicht angesehen oder angehört werden",
+        "placed": "{count, plural, one {# Knoten} other {# Knoten}} in „{space}“ platziert{generating, select, yes { und Generierung gestartet} other {}}",
+        "edited": "„{space}“ bearbeitet{generating, select, yes { und Generierung gestartet} other {}}",
+        "arranged": "{count, plural, one {# Knoten} other {# Knoten}} in „{space}“ angeordnet",
+        "replied": "Auf eine Anmerkung in „{space}“ geantwortet",
+        "space": "„{space}“ erstellt",
+        "undone": "Letzten Schritt in „{space}“ rückgängig gemacht",
+        "uploaded": "Hochgeladen: {detail}"
+      },
+      "ending": {
+        "local_signed_out": "{name} ist nicht angemeldet. Melde dich an und sende dann „weiter“, um hier fortzufahren.",
+        "local_quota": "{name} hat das Nutzungskontingent aufgebraucht. Warte, bis es zurückgesetzt wird, oder wechsle in den Einstellungen das Programm. Sende dann „weiter“, um hier fortzufahren.",
+        "local_program_failed": "{name} wurde mit einem Fehler beendet. Sende „weiter“, um es erneut zu versuchen, oder wechsle vorher das Programm.",
+        "local_no_program": "Auf diesem Computer ist kein nutzbares Programm ausgewählt. Wähle eines aus und sende dann „weiter“, um hier fortzufahren.",
+        "local_folder_missing": "Der Projektordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht. Wähle den Ordner neu aus und sende dann „weiter“, um hier fortzufahren.",
+        "client_gone": "Die Desktop-App wurde beendet oder hat die Verbindung verloren, deshalb wurde hier abgebrochen. Öffne sie und sende dann „weiter“, um fortzufahren."
+      },
+      "remedy": {
+        "local_signed_out": "Anmelden",
+        "local_quota": "Programm wechseln",
+        "local_program_failed": "Programm wechseln",
+        "local_no_program": "Programm wählen",
+        "local_folder_missing": "Ordner auswählen"
+      }
+    },
     "agent": {
       "untitled": "Unbenannt",
       "new": "Neuer Agent",
@@ -716,6 +795,24 @@
         "role": "Rolle",
         "create": "Erstellen",
         "save": "Speichern"
+      },
+      "home": {
+        "label": "Wo er läuft",
+        "online": "Online",
+        "onlineDesc": "Immer verfügbar; das Denken kostet Credits",
+        "local": "Lokal",
+        "localAway": "Lokal, offline",
+        "localDesc": "Läuft auf deinem Computer, schreibt Code und verwendet deine Dateien; das Denken läuft über dein eigenes Konto, Generieren sowie das Ansehen von Videos und Anhören von Audio kosten Credits",
+        "program": "Läuft mit {name}",
+        "noProgram": "Es ist noch kein Programm ausgewählt",
+        "choose": "Auswählen",
+        "change": "Ändern",
+        "folderToMake": "Dieser Ordner wird mit dem Agenten erstellt; er kann alles darin lesen und schreiben.",
+        "folderUse": "Der Agent kann alles in diesem Ordner lesen und schreiben.",
+        "folderShared": "Alle lokalen Agenten dieses Projekts nutzen ihn gemeinsam. Ändern kannst du ihn oben in ihrem Chat.",
+        "folderMissing": "Dieser Ordner ist nicht da. Vielleicht wurde er verschoben oder gelöscht. Wähle ihn neu aus, um den Agenten zu erstellen.",
+        "folderFailed": "Der Projektordner konnte nicht erstellt werden. Wähle einen anderen Ordner und versuche es erneut.",
+        "chooseFolder": "Ordner auswählen"
       },
       "role": {
         "general": "Allgemein",
@@ -782,6 +879,7 @@
       "arrangeGrid": "Raster",
       "arrangeRow": "Zeile",
       "arrangeColumn": "Spalte",
+      "arrangeFlow": "Nach Verbindungslinien",
       "download": "Herunterladen",
       "insertDocument": "In Dokument einfügen"
     },
@@ -839,7 +937,9 @@
       "locked": "Dieses Element ist gesperrt. Entsperre es, um es zu ändern.",
       "handling": "Für dieses Element laufen noch Aufgaben. Öffne die Aufgabenliste.",
       "notYours": "Diese Anmerkung ist nicht von dir.",
-      "remote": "Jemand anderes verschiebt das gerade."
+      "remote": "Jemand anderes verschiebt das gerade.",
+      "lockedStay": "{count, plural, one {# gesperrter Knoten bleibt an seinem Platz. Entsperre ihn, um ihn anzuordnen.} other {# gesperrte Knoten bleiben an ihrem Platz. Entsperre sie, um sie anzuordnen.}}",
+      "remoteStay": "{count, plural, one {# Knoten bleibt an seinem Platz: Jemand anderes verschiebt ihn gerade.} other {# Knoten bleiben an ihrem Platz: Jemand anderes verschiebt sie gerade.}}"
     },
     "annotation": {
       "placeholder": "Anmerkung schreiben · Eingabetaste zum Bestätigen",
@@ -863,6 +963,7 @@
       "lock": "Knoten sperren",
       "unlock": "Knoten entsperren",
       "resetEmpty": "Auf leeres Bild zurücksetzen",
+      "pose": "Posenbild anlegen",
       "history": "Verlauf",
       "annotate": "Anmerkungen",
       "snapshot": "Snapshot speichern",
@@ -1351,6 +1452,7 @@
       "force": {
         "draft_480p": "Durch „Entwurf“ auf 480p festgelegt",
         "hdr_4k": "Durch HDR auf 4K festgelegt",
+        "last_frame_1080p": "Durch den Endframe auf 1080p festgelegt",
         "prime_4k": "4K braucht Prime"
       }
     },
@@ -1412,6 +1514,101 @@
         "ratio": "Seitenverhältnis",
         "resolution": "Auflösung",
         "color": "Farbe"
+      }
+    },
+    "pose": {
+      "title": "Posenbild",
+      "addPerson": "Person hinzufügen",
+      "addAnimal": "Tier hinzufügen",
+      "forward": "Nach vorn",
+      "backward": "Nach hinten",
+      "empty": "Noch keine Personen oder Tiere",
+      "choose": "Klicke auf eine Person oder ein Tier, um es anzupassen",
+      "full": "Ein Bild fasst höchstens {max}",
+      "pose": "Pose",
+      "facing": "Blickrichtung",
+      "flip": "Seitlich spiegeln",
+      "gender": "Geschlecht",
+      "female": "Weiblich",
+      "male": "Männlich",
+      "age": "Alter",
+      "height": "Körpergröße",
+      "build": "Körperbau",
+      "preset": {
+        "run": "Rennen",
+        "squat": "Hocken",
+        "kneel": "Knien",
+        "rear": "Aufbäumen",
+        "lieAnimal": "Liegen"
+      },
+      "facings": {
+        "front": "Vorne",
+        "back": "Hinten",
+        "left": "Links",
+        "right": "Rechts"
+      },
+      "ages": {
+        "child": "Kind",
+        "teen": "Teenager",
+        "adult": "Erwachsen",
+        "elder": "Alt"
+      },
+      "builds": {
+        "slim": "Schlank",
+        "ordinary": "Normal",
+        "sturdy": "Kräftig",
+        "heavy": "Dick"
+      },
+      "kinds": {
+        "person": "Person",
+        "dog": "Hund",
+        "cat": "Katze",
+        "horse": "Pferd"
+      },
+      "note": "Wird mit dem Bild an das Modell gesendet",
+      "words": {
+        "image": "{image} ist eine Posenskizze, die nur den Bildaufbau und die Posen zeigt. {people, select, yes {Jede farbige menschliche Figur darin steht für einen echten Menschen. Die Farben unterscheiden nur die Körperteile (grauer Rumpf, blauer rechter Arm, roter linker Arm, grünes rechtes Bein, violettes linkes Bein{animals, select, yes {; bei Tieren haben die Vorderbeine die Farben der Arme} other {}}) und haben nichts mit Haut oder Kleidung zu tun, und auch das Weiß ist nicht der Hintergrund; gestalte Stil und Farben der Kleidung passend zu Prompt und Szene neu, beide Ärmel in derselben Farbe und beide Hosenbeine in derselben Farbe.} other {Die Farben unterscheiden nur die Körperteile (grauer Rumpf, blaues rechtes Vorderbein, rotes linkes Vorderbein, grünes rechtes Hinterbein, violettes linkes Hinterbein) und haben nichts mit dem Fell zu tun, und auch das Weiß ist nicht der Hintergrund.}} {several, select, yes {Von links nach rechts sind es {count}: {figures}} other {Zu sehen ist {figures}}}. Halte dich bei Positionen, Posen, Blickrichtungen, Körpergrößen und Körperbau an das Bild.{people, select, yes { Wo der Prompt sagt, wer die Personen sind, wie alt sie sind oder was sie tragen, gilt der Prompt.} other {}}",
+        "person": "{who}, etwa {height} groß{build, select, slim {, schlanker Körperbau} sturdy {, kräftiger Körperbau} heavy {, dicker Körperbau} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, schlanker Körperbau} sturdy {, kräftiger Körperbau} heavy {, dicker Körperbau} other {}}, {pose}, {facing}",
+        "nth": "Nummer {n}, {figure}",
+        "between": "; ",
+        "placed": "{pose}, Hände und Füße genau dort, wo das Bild sie zeigt",
+        "placedAnimal": "{pose}, Beine genau dort, wo das Bild sie zeigt",
+        "drawn": "in der Pose, die das Bild zeigt",
+        "who": {
+          "femaleChild": "ein kleines Mädchen",
+          "femaleTeen": "ein Mädchen im Teenageralter",
+          "femaleAdult": "eine erwachsene Frau",
+          "femaleElder": "eine alte Frau",
+          "maleChild": "ein kleiner Junge",
+          "maleTeen": "ein Junge im Teenageralter",
+          "maleAdult": "ein erwachsener Mann",
+          "maleElder": "ein alter Mann",
+          "dog": "ein Hund",
+          "cat": "eine Katze",
+          "horse": "ein Pferd"
+        },
+        "pose": {
+          "stand": "stehend",
+          "sit": "auf einem Stuhl oder Hocker sitzend",
+          "walk": "gehend",
+          "run": "rennend",
+          "squat": "hockend",
+          "kneel": "kniend",
+          "lie": "liegend",
+          "wave": "winkend",
+          "sitAnimal": "sitzend",
+          "lieAnimal": "liegend",
+          "rear": "sich mit erhobenen Vorderbeinen aufbäumend"
+        },
+        "facing": {
+          "front": "der Kamera zugewandt",
+          "back": "mit dem Rücken zur Kamera, Gesicht nicht sichtbar",
+          "left": "Seitenansicht, zum linken Bildrand gewandt",
+          "right": "Seitenansicht, zum rechten Bildrand gewandt",
+          "lieLeft": "von der Seite gesehen, Gesicht nach oben, Kopf rechts im Bild",
+          "lieRight": "von der Seite gesehen, Gesicht nach oben, Kopf links im Bild"
+        }
       }
     },
     "history": {
@@ -1942,9 +2139,6 @@
         "sourceTooLargeToExpand": "Dieses Bild ist bereits so groß, wie es mit „Erweitern“ werden kann.",
         "ratioTooLarge": "Größer, als „Erweitern“ dieses Bild machen kann",
         "sourceTooLong": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet {kind, select, video {Videos} other {Audios}} bis zu einer Länge von {amount} {unit, select, seconds {Sekunden} other {Minuten}}.",
-        "sourceTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Dateien bis {size}.",
-        "sourceFrameTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Videos bis {width} × {height}.",
-        "sourceFormat": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet nur Dateien in diesen Formaten: {formats}.",
         "noUsableFactor": "Dieses Bild ist für diese Art der Vergrößerung bereits zu groß.",
         "joinClips": "Clips · werden der Reihe nach zusammengefügt, zum Umordnen ziehen",
         "joinCrossfadeCap": "Bis zu {cap} s: die Hälfte des kürzesten Clips ({shortest} s)",
@@ -4334,6 +4528,7 @@
     "loading": "Wird geladen…",
     "clipboardError": "Kopieren nicht möglich",
     "nextPageError": "Die nächste Seite konnte nicht geladen werden.",
+    "partUnavailable": "Dieser Bereich wurde nicht geladen. Lade die Seite neu und versuche es erneut.",
     "pageUnavailable": {
       "message": "Diese Seite wurde nicht geladen.",
       "action": "Neu laden"
@@ -5009,6 +5204,7 @@
         "errorDuplicate": "Einige Dateien haben denselben Pfad. Wähle eine Zusammenstellung ohne Konflikte.",
         "errorUpload": "Das Modell konnte nicht hochgeladen werden. Versuche es erneut.",
         "errorLoad": "Das Modell konnte nicht geladen werden. Versuche es erneut.",
+        "unavailable": "Der Import wurde nicht geladen. Lade die Seite neu und versuche es erneut.",
         "limit": {
           "input": "Die ausgewählten Dateien haben zusammen {actual} MiB; das Limit liegt bei {allowed} MiB.",
           "files": "{actual} Dateien; das Limit liegt bei {allowed}.",
@@ -5255,6 +5451,7 @@
     "zoomIn": "Vergrößern",
     "fit": "Einpassen",
     "fitAria": "In Ansicht einpassen",
+    "tidyUp": "Alles anordnen",
     "snap": {
       "on": "Ausrichten am Raster einschalten",
       "off": "Ausrichten am Raster ausschalten",
@@ -5809,7 +6006,8 @@
       "trigger": "Hilfe",
       "manual": "Nutzerhandbuch",
       "contact": "Support kontaktieren",
-      "changelog": "Änderungsprotokoll"
+      "changelog": "Änderungsprotokoll",
+      "feishuGroup": "Feishu-Gruppe"
     }
   },
   "projectJoin": {
@@ -6212,6 +6410,39 @@
       "audio": "Audio",
       "tts": "Voiceover",
       "three_d": "3D"
+    }
+  },
+  "localAgents": {
+    "heading": "Lokale Agenten",
+    "intro": "Wähle ein Programm, das auf diesem Computer installiert ist. Alle lokalen Agenten auf diesem Computer laufen damit; das Denken läuft über dein eigenes Konto und kostet keine Credits. Generieren sowie das Ansehen von Videos und Anhören von Audio kosten Credits.",
+    "others": "Weitere Programme",
+    "search": "Suchen",
+    "noMatch": "Nichts gefunden",
+    "untried": "Von uns noch nicht getestet",
+    "missing": "Nicht installiert",
+    "outdated": "Installiert, zu alt zum Verwenden",
+    "installing": "Wird installiert",
+    "installingPercent": "Wird installiert: {percent} %",
+    "signedOut": "Installiert, nicht angemeldet",
+    "signingIn": "Schließe die Anmeldung in deinem Browser ab",
+    "ready": "Bereit",
+    "readyInUse": "Alle lokalen Agenten verwenden es",
+    "needsPackages": "Führe diesen Befehl in einem Terminal aus und versuche es dann erneut:",
+    "installFailed": "Nicht installiert: {message}",
+    "signInFailed": "Nicht angemeldet: {message}",
+    "install": "Installieren",
+    "update": "Aktualisieren",
+    "retry": "Erneut versuchen",
+    "signIn": "Anmelden",
+    "use": "Verwenden",
+    "inUse": "In Verwendung",
+    "actionFailed": "Das hat nicht geklappt. Versuche es erneut.",
+    "loadFailed": "Die Programme konnten nicht geladen werden.",
+    "getClient": {
+      "title": "Lokale Agenten gibt es in der Desktop-App",
+      "body": "Sie werden von Programmen auf deinem Computer ausgeführt, zum Beispiel Claude Code und Codex. Installiere zuerst die Breatic Desktop-App.",
+      "action": "Desktop-App herunterladen",
+      "comingSoon": "Desktop-App kommt bald"
     }
   },
   "credits": {

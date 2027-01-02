@@ -58,6 +58,22 @@ describe('routeHistoryCommand', () => {
   });
 });
 
+// inner#1827 design 5.4: the pose panel has a history of its own.
+describe('while the pose panel is open', () => {
+  it('takes undo and redo for the figures, and an empty history never reaches the canvas', () => {
+    const store = createCanvasSessionStore();
+    store.getState().openPosePanel('n1', { v: 1, w: 1, h: 1, figures: [] });
+    expect(routeHistoryCommand(store.getState(), 'undo')).toBe('drawing');
+    store.getState().editPose({ v: 1, w: 2, h: 1, figures: [] });
+    expect(historyAvailability(store.getState().pose, false, false, true)).toEqual({ canUndo: true, canRedo: false });
+    expect(routeHistoryCommand(store.getState(), 'undo')).toBe('drawing');
+    expect(store.getState().pose?.scene.w).toBe(1);
+    expect(historyAvailability(store.getState().pose, false, true, false)).toEqual({ canUndo: false, canRedo: true });
+    expect(routeHistoryCommand(store.getState(), 'redo')).toBe('drawing');
+    expect(store.getState().pose?.scene.w).toBe(2);
+  });
+});
+
 // inner#1697 design §6: a node behind a recording must not go while it is unused.
 describe('while a recording is held', () => {
   it.each([['starting', 'recording'], ['unsaved', 'recording'], ['using', 'using']] as const)('runs neither undo nor redo (%s)', (hold, stop) => {

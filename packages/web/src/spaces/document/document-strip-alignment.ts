@@ -100,7 +100,7 @@ export const BODY_GUTTER_START = TABLE_STRIP_OUTSET + STRIP_SIZE + 8;
  * @returns The x, or undefined before the body holds a block group.
  */
 export function tableStripLeft(body: Element): number | undefined {
-  const root = body.firstElementChild;
+  const root = body.querySelector('.bn-block-group');
   return root === null ? undefined : outside(root.getBoundingClientRect(), TABLE_STRIP_OUTSET, STRIP_SIZE, runsRightToLeft(body));
 }
 
@@ -179,7 +179,7 @@ export function stripPlacement(bodyOf: () => HTMLElement | undefined): {
           // `rects` are in the carrier's offset-parent coordinates.
           fn: ({ x, elements, rects }) => {
             const body = bodyOf();
-            const root = body?.firstElementChild;
+            const root = body?.querySelector('.bn-block-group');
             if (body == null || root == null) return {};
             const rtl = runsRightToLeft(body);
             const { width } = rects.floating;

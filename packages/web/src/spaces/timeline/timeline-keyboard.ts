@@ -52,6 +52,7 @@ export function timelineKeyAction(event: TimelineKeyEvent, fps: TimelineRate): T
   }
   if (event.shiftKey || event.altKey) return null;
   if (event.key === 'Delete' || event.key === 'Backspace') return { kind: 'delete' };
-  if (event.key.toLowerCase() === 'n') return { kind: 'toggle_snap' };
+  // A keydown the browser sends when it fills a field names no key.
+  if (event.key?.toLowerCase() === 'n') return { kind: 'toggle_snap' };
   return null;
 }

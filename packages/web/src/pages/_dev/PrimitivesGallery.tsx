@@ -444,9 +444,6 @@ export default function PrimitivesGallery(): React.JSX.Element {
               <NodeShell selected className='w-full' testId='shell-selected'>
                 <div className='p-3 text-xs'>selected · 1px border tinted</div>
               </NodeShell>
-              <NodeShell locked className='w-full' testId='shell-locked'>
-                <div className='p-3 text-xs'>locked · indicator top-right</div>
-              </NodeShell>
             </div>
           </Section>
 

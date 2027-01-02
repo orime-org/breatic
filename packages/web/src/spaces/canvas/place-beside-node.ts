@@ -14,11 +14,11 @@ import { CANVAS_NODES_KEY, newId, type CanvasNodeFields } from '@breatic/shared'
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { addEdge, addNode, runCanvasUndoBatch } from '@web/data/yjs/canvas-space';
 import { NODE_STEP, GAP_PX } from '@web/spaces/canvas/drop-layout';
-import { EMPTY_NODE_SIZE, GROUP_PADDING } from '@web/spaces/canvas/group-geometry';
+import { EMPTY_NODE_SIZE, GROUP_PADDING, nodeHeight } from '@web/spaces/canvas/group-geometry';
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
 import { planGroupAround } from '@web/spaces/canvas/group-creation';
 import { writeGroup } from '@web/spaces/canvas/group-write';
-import { nodeHeight, type OutputSize } from '@web/spaces/canvas/mini-tool/output-placement';
+import type { OutputSize } from '@web/spaces/canvas/mini-tool/output-placement';
 import type { BuiltGroup } from '@web/spaces/canvas/mini-tool/start-mini-tool-run';
 import { modalityName } from '@web/spaces/canvas/nodes/_shared/modality';
 import { createEmptyNode } from '@web/spaces/canvas/node-factory';

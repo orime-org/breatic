@@ -664,6 +664,7 @@ async function recordRegisteredUploadHistory(
       ...(asset.mimeType !== null && { mimeType: asset.mimeType }),
       ...metadata,
       ...(grant.source === "mini_tool" && grant.toolName !== null && { toolId: grant.toolName }),
+      ...(grant.pose !== null && { pose: grant.pose }),
     },
     ...(coverUrl !== null && { thumbnailUrl: coverUrl }),
     media: resultOf(asset, coverUrl),
@@ -701,7 +702,7 @@ async function announceUploadTerminal(terminal: UploadTerminal, sideEffects: Ing
   if (asset === null) return { status: "stale", ...sideEffects };
   if (spaceTarget !== null) await announceSpaceUploadAsset(spaceTarget, asset, coverUrl);
   const history = await recordRegisteredUploadHistory(grant, asset, coverUrl);
-  const countsPublishFailed = await announceSuccess(grant, resultOf(asset, coverUrl), history.entryId);
+  const countsPublishFailed = await announceSuccess(grant, { ...resultOf(asset, coverUrl), ...(grant.pose !== null && { pose: grant.pose }) }, history.entryId);
   const scene = await settleSceneUpload(grant, { outcome: "done", asset });
   // A part picture reaches its part only through this, so a lost publish
   // fails the finish and its retry announces it again (inner#1693 design 6.3).

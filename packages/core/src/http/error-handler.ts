@@ -37,7 +37,7 @@
 import type { ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { REQUEST_SHAPE_REASON, t } from "@breatic/shared";
-import { AppError, SpendCapReachedError, TierLimitReachedError, TooManyRequestsError } from "@core/app-errors.js";
+import { AppError, GenerationPausedError, SpendCapReachedError, TierLimitReachedError, TooManyRequestsError } from "@core/app-errors.js";
 import { AccountAccessError } from "@core/auth/account-access.js";
 import { RequestShapeError, UnstorableTextError } from "@core/http/validate.js";
 
@@ -46,6 +46,25 @@ export type ErrorHandlerEvent =
   | { kind: "auth_rejected"; status: number; name: string; path: string }
   | { kind: "unstorable_text"; path: string; userId?: string }
   | { kind: "unhandled"; err: unknown; status?: number };
+
+/**
+ * The JSON body every refused request is answered with, so routes that answer an `AppError` themselves send the same
+ * envelope.
+ * @param err - The refusal.
+ * @returns The `{ error }` body.
+ */
+export function appErrorBody(err: AppError): { error: Record<string, unknown> } {
+  return {
+    error: {
+      code: err.statusCode,
+      message: err.message,
+      ...(err instanceof RequestShapeError ? { reason: REQUEST_SHAPE_REASON } : {}),
+      ...(err.reason !== undefined ? { reason: err.reason } : {}),
+      ...(err instanceof SpendCapReachedError ? { scope: err.scope, limit: err.limit, resetsAt: err.resetsAt } : {}),
+      ...(err instanceof TierLimitReachedError ? err.reached : {}),
+    },
+  };
+}
 
 /**
  * Build a public listener's error handler.
@@ -91,17 +110,9 @@ export function createErrorHandler(deps: { report: (event: ErrorHandlerEvent) =>
         );
       }
       return c.json(
-        {
-          error: {
-            code: err.statusCode,
-            message: err.message,
-            ...(err instanceof RequestShapeError ? { reason: REQUEST_SHAPE_REASON } : {}),
-            ...(err.reason !== undefined ? { reason: err.reason } : {}),
-            ...(err instanceof SpendCapReachedError ? { scope: err.scope, limit: err.limit, resetsAt: err.resetsAt } : {}),
-            ...(err instanceof TierLimitReachedError ? err.reached : {}),
-          },
-        },
+        appErrorBody(err),
         err.statusCode as 400,
+        err instanceof GenerationPausedError ? { "Retry-After": String(err.retryAfterSeconds) } : undefined,
       );
     }
 

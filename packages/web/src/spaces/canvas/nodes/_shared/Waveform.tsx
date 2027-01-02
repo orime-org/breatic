@@ -3,40 +3,47 @@
 
 import * as React from 'react';
 
-const BAR_COUNT = 48;
-
-// A fixed decorative bar shape (0..1 heights), identical for every audio node —
-// NOT derived from the actual audio. Deterministic so the canvas stays stable.
-const BARS: readonly number[] = Array.from({ length: BAR_COUNT }, (_, i) =>
-  Math.max(0.25, Math.abs(Math.sin(i * 1.7) * 0.6 + Math.sin(i * 0.5) * 0.4)),
-);
+import { useBoxSize } from '@web/lib/use-box-size';
+import { useAudioPeaks } from '@web/spaces/canvas/mini-tool/use-audio-peaks';
+import { barsFromPeaks, fixedWaveformBars, WAVEFORM_BAR_COUNT, waveformBarCount } from '@web/spaces/canvas/nodes/_shared/waveform-bars';
 
 interface WaveformProps {
+  /** The audio's address; its peaks file beside it gives the shape (inner#2060). */
+  src: string;
   /** Played fraction, 0..1 — fills the bars left-to-right. */
   progress: number;
 }
 
 /**
- * Decorative audio waveform: a fixed static bar shape whose bars fill with a
- * mid-grey `muted-foreground` left-to-right as `progress` grows (the playback
- * indicator). It is purely a visual progress display — it does NOT seek and
- * carries no `nodrag`, so dragging it moves the node (the seek lives in the
- * control row below). The shape does NOT decode audio (per the media-player
- * spec). Played / unplayed both stay in the neutral `muted-foreground` family
+ * Audio waveform: the audio's own shape, drawn from the peaks file beside it (each bar the loudest peak of its stretch,
+ * the loudest bar at the top, one 3px bar per 4px of its width), or a fixed shape while that file is being read, is not there yet, is not a peaks file or the address names
+ * no stored object; it switches as soon as the peaks arrive. Bars fill with a mid-grey `muted-foreground`
+ * left-to-right as `progress` grows (the playback indicator). It is a visual progress display only — it does NOT seek
+ * and carries no `nodrag`, so dragging it moves the node (the seek lives in the control row below). Bars are DOM
+ * elements so they stay sharp at any canvas zoom. Played / unplayed both stay in the neutral `muted-foreground` family
  * so the fill is never the harsh `foreground` extreme in either colour mode.
  * @param root0 - Component props.
+ * @param root0.src - The audio's address.
  * @param root0.progress - Played fraction 0..1.
- * @returns The decorative waveform element.
+ * @returns The waveform element.
  */
-export function Waveform({ progress }: WaveformProps): React.JSX.Element {
+export function Waveform({ src, progress }: WaveformProps): React.JSX.Element {
+  const [box, setBox] = React.useState<HTMLDivElement | null>(null);
+  const size = useBoxSize(box);
+  const count = size === null ? WAVEFORM_BAR_COUNT : waveformBarCount(size.width);
+  const peaks = useAudioPeaks(src);
+  const bars = React.useMemo(
+    () => (peaks.kind === 'ready' ? barsFromPeaks(peaks.peaks, count) : fixedWaveformBars(count)),
+    [peaks, count],
+  );
   return (
-    <div data-testid='waveform' className='flex h-12 items-center gap-px'>
-      {BARS.map((h, i) => (
+    <div ref={setBox} data-testid='waveform' className='flex h-12 items-center gap-px'>
+      {bars.map((h, i) => (
         <span
           key={i}
           data-testid='waveform-bar'
           className={`min-h-[2px] flex-1 rounded-full ${
-            i / BAR_COUNT < progress
+            i / count < progress
               ? 'bg-muted-foreground'
               : 'bg-muted-foreground/30'
           }`}

@@ -325,6 +325,8 @@ export {
   GENERATION_SETTINGS,
   readCanvasSchema,
   readRecordOf,
+  withCanvasReads,
+  withoutProposed,
   proposalPriceSchema,
   documentProposalSchema,
   SCENE_GENERATION_ORIGINS,
@@ -389,9 +391,18 @@ export {
   isDesktopAppScheme,
   parseDesktopSignInReturn,
   type BrowserSignInResult,
+  type DesktopAgentHost,
+  type DesktopAgentProgram,
   type DesktopBridge,
   type DesktopDownload,
   type DesktopDownloadList,
+  type DesktopLocalAgents,
+  type DesktopProgramState,
+  type DesktopProject,
+  type DesktopProjectFolder,
+  type LocalRunEvent,
+  type LocalRunStart,
+  type LocalToolKind,
 } from "@shared/desktop-bridge.js";
 
 // ── API Schemas ─────────────────────────────────────────────────────
@@ -565,7 +576,9 @@ export type { DocKind, ParsedDocName } from "@shared/yjs-doc-names.js";
 export { COLLAB_DOCUMENT_TOO_LARGE_REASON, COLLAB_REAUTH_REASONS, isReauthCloseReason } from "@shared/collab-close-reasons.js";
 export { DOC_SIZE_ACK_PARAM, DOC_SIZE_EVENT_BYTES, DocSizeSeenSchema, DocSizeStatusSchema } from "@shared/doc-size.js";
 export type { DocSizeSeen, DocSizeStatus } from "@shared/doc-size.js";
-export { READ_ONLY_COLLAB_TOKEN } from "@shared/collab-read-only-token.js";
+export { LOCAL_AGENT_COLLAB_TOKEN, READ_ONLY_COLLAB_TOKEN } from "@shared/collab-tokens.js";
+export { readDocumentSchema, type ReadDocument } from "@shared/types/read-document.js";
+export { localToolCallSchema } from "@shared/schemas/local-tool-call.js";
 export { FOLLOWING_TABLE, followingDeclarationSchema, followingEntrySchema } from "@shared/following-table.js";
 export type { FollowingDeclaration, FollowingEntry } from "@shared/following-table.js";
 export { COLLAB_CHUNK_ACK, COLLAB_FRAME_MAX_BYTES, collabChunkHeaderSchema, sendInChunks } from "@shared/collab-frame-chunks.js";
@@ -577,7 +590,7 @@ export {
 } from "@shared/sync-receipt.js";
 export type { SyncConfirmRequest, SyncConfirmedResponse } from "@shared/sync-receipt.js";
 
-export { REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
+export { GENERATION_PAUSED_REASON, REQUEST_SHAPE_PARAMS, REQUEST_SHAPE_REASON } from "@shared/api/error-reason.js";
 export {
   DOCUMENT_STYLES_MAX,
   DOCUMENT_STYLE_NAME_MAX,
@@ -848,6 +861,7 @@ export { ceilToCreditCent } from "@shared/credit-cent.js";
 export { OUTPUT_COUNTS, OUTPUT_COUNT_TASK_TYPES, outputCountFor, outputCountsFor, requestsFor, type ModelOutputCounts, type OutputCount } from "@shared/output-count.js";
 export type { NodeResultCell } from "@shared/types/canvas-node.js";
 export { draftInfoSchema, draftOfSchema, finalModelOf, finalParamsOf, type DraftOf } from "@shared/draft.js";
+export { POSE_BUILD, POSE_HEIGHT, POSE_MAX_FIGURES, POSE_SIDE, POSE_SIZE, poseSceneOf, poseSceneSchema, type PoseFigure, type PoseScene } from "@shared/canvas/pose.js";
 export type { MissingSource, SourceSlot, SourcedModel } from "@shared/missing-sources.js";
 
 // The tab bar belongs to one browser; these are the pure ordering rules the
@@ -863,9 +877,11 @@ export {
 // How many beats in a row may go missing before the agent chat stream is
 // called dead. How often they arrive is `config/agent.yaml`'s, served to the
 // browser at `GET /chat/stream-config`.
+export { canvasesRead, documentsRead, SPACE_READ_DESCRIPTION, spacesForModel, summariesOf } from "@shared/agent/space-read.js";
+export type { SharedSpaceSummary } from "@shared/agent/space-read.js";
 export { SSE_HEARTBEAT_MISSES_ALLOWED } from "@shared/agent/heartbeat.js";
 export { cleanTextParams, extractPromptText, type TextParamSpec } from "@shared/agent/extract-prompt.js";
-export { applyForces, boundsOf, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
+export { applyForces, applyForcesInMode, asFilled, boundsOf, checkParamCombination, gateHolds, gateParams, promptTaken, resolveParams } from "@shared/param-resolution.js";
 export { modesOf, picturesOf } from "@shared/scene-generation.js";
 export type { AppliedForces, ParamViolation, ResolvableModel, ResolvableParam } from "@shared/param-resolution.js";
 export { ASK_AWAITING_DATA_PART, BLOCKED_DATA_PART, FAILED_DATA_PART, INTERRUPTED_DATA_PART, TRUNCATED_DATA_PART, UNFINISHED_TURN_DATA_PARTS, USER_MESSAGE_DATA_PART } from "@shared/agent/turn-parts.js";
@@ -989,6 +1005,9 @@ export { reasonOf } from "@shared/http/reason.js";
 export { DEFAULT_TIMEOUT_MS, MAX_TIMER_MS } from "@shared/http/constants.js";
 export { originMatches } from "@shared/http/origin-matches.js";
 export { isReachableAddress } from "@shared/http/reachable-address.js";
+// Text the database can store, which what programs and models write is made into.
+export { asStorable, holdsOnlyStorableText, isStorableText, storableText } from "@shared/storable-text.js";
+
 export {
   clearRegisteredSecrets,
   redactErrorInPlace,
@@ -1199,7 +1218,8 @@ export {
 export { matchTemplateStyle, type TemplateNodePlace } from "@shared/canvas/template-style-match.js";
 export { readTemplateStyle, setTemplateStyle, storedParagraphWords, TEMPLATE_STYLE_ATTR, templateStyleEdited, templateStyleOf, type TemplateStyleRecord } from "@shared/canvas/template-style-record.js";
 export { RETIRED_MODELS, currentModelName, withCurrentModelNames, type NodeModelFields } from "@shared/canvas/retired-models.js";
-export { inputRefusalText, refusalFacts, type InputLimitShape, type InputRefusalShape } from "@shared/input-refusal.js";
+export { audioBitrates, isRemade, limitsOf, mediaLimitSchema, mediaRefusals, nextLongEdge, pictureLongEdge, type MediaFacts, type MediaLimit, type MediaParam, type MediaRefusal } from "@shared/media-limits.js";
+export { inputRefusalText, refusalFacts, type InputLimitShape, type InputRefusalShape, type RefusalShown } from "@shared/input-refusal.js";
 export {
   STAND_IN_ON,
   dialogueSideOf,
@@ -1244,7 +1264,10 @@ export {
   agentPictureSpecSchema,
   type AgentPictureSpec,
   type AgentPictureRead,
+  copySourceKey,
 } from "@shared/upload/agent-picture.js";
+export { modelAudioKeyFor, modelAudioSpecSchema } from "@shared/upload/model-audio.js";
+export type { ModelAudioRead, ModelAudioSpec } from "@shared/upload/model-audio-types.js";
 
 // Sending bytes to the ingest Worker. Whoever holds them sends them: the
 // browser for a file a person picked, our own backend for what it produced
@@ -1399,6 +1422,7 @@ export {
   uploadableFormatList,
   hasCoverFrame,
   extensionOfMediaType,
+  MEDIA_EXTENSIONS,
 } from "@shared/upload/media-type.js";
 // A video tool's work object a model reads is keyed with its extension (inner#2048 §12.4).
 export { modelReadWorkKeyFor, isWorkKeyOf } from "@shared/upload/model-read-work-key.js";
@@ -1640,4 +1664,34 @@ export { annotationRights, type AnnotationRights, type RightsInput } from "@shar
 export { bodyFromMentionText, isUserId, mentionInline, mentionMarkdown, mentionParts, mentionPlainText, mentionTextFromBody, mentionedUserIds, newlyMentioned, type MentionInline } from "@shared/annotation-mention.js";
 export { AGENT_REPLIES_KEY, annotationChipSnapshotSchema, assignmentRecord, assignmentRecordKey, type AnnotationChipSnapshot, type AssignmentMark, type AssignmentReplyKind } from "@shared/annotation-assignment.js";
 export { ANNOTATION_NOTICE_EXCERPT_MAX, annotationNoticeExcerpt, annotationNoticePayloadSchema, annotationNoticeRequestSchema, annotationSpaceSchema, annotationTargetSchema, type AnnotationNoticePayload, type AnnotationNoticeRequest, type AnnotationTarget } from "@shared/annotation-notice.js";
+export {
+  AGENT_RUNS_ON,
+  LOCAL_ANSWER_DATA_PART,
+  LOCAL_ASK_DATA_PART,
+  LOCAL_ASK_OPTIONS,
+  LOCAL_FAILURE_REASONS,
+  localAskSchema,
+  localComputerBodySchema,
+  localComputerSchema,
+  localEventsQuerySchema,
+  localPresenceSchema,
+  localRunAnswerSchema,
+  localRunFinishSchema,
+  localRunFramesSchema,
+  localRunMessagesSchema,
+  localRunTakeSchema,
+} from "@shared/schemas/local-agent.js";
+export type {
+  AgentRunsOn,
+  LocalAgentEvent,
+  LocalAnswer,
+  LocalAsk,
+  LocalAskOption,
+  LocalComputer,
+  LocalFailureReason,
+  LocalLentTool,
+  LocalRunMessage,
+  LocalRunState,
+  LocalRunTaken,
+} from "@shared/schemas/local-agent.js";
 export { USAGE_RANGES, studioStorageViewSchema, studioCreditUsageViewSchema, projectStorageViewSchema, projectCreditUsageViewSchema, ledgerFiltersViewSchema, type UsageRange, type UsageBar, type UsageMember, type StudioStorageView, type StudioCreditUsageView, type ProjectStorageView, type ProjectCreditUsageView, type LedgerFiltersView } from "@shared/types/usage.js";

@@ -4,19 +4,20 @@
 /**
  * Which of a user's conversations have an Agent turn running (#1394).
  *
- * A run goes on in the background on whichever server instance opened it, so
- * other tabs and devices of the same user can only learn of it from Redis.
+ * A run goes on in the background, on whichever server instance opened it or,
+ * for a local Agent, on the user's computer (inner#2487), so other tabs and
+ * devices of the same user can only learn of it from Redis.
  * Each run holds one member of a sorted set keyed by user and project, named
  * `conversation id:run id` and scored by the moment it stops counting; the run
  * holds it from its opening stage, renews it with its hold on the conversation
  * and removes it once settled, whoever is reading (inner#1717). A process that
  * dies stops renewing, and its member runs out within one lease.
  *
- * The lease is `chat_run_lease_ms`, the same span a run holds its
- * conversation for.
+ * The lease is the same span a run holds its conversation for:
+ * `chat_run_lease_ms`, or `local_run_lease_ms` for a local Agent's run.
  */
 
-import { env, getAgentConfig, getRedis } from "@breatic/core";
+import { chatAwaitingReadKey, env, getAgentConfig, getRedis } from "@breatic/core";
 import { conversationRepo, REQUEST_SPACE_CONTENT } from "@breatic/domain";
 import { awaitingCallIdOf, chatQueueKeys } from "@server/modules/chat-queue/chat-queue.service.js";
 import * as messageRepo from "@server/modules/conversation/conversation-message.repo.js";
@@ -59,17 +60,44 @@ function keyOf(scope: RunningScope): string {
  * @param key - The set.
  * @param member - The lease's member.
  * @param onlyExisting - Renewing: leave a member that is already gone gone.
+ * @param ms - The lease's length.
  * @returns When both writes are done.
  * @throws {Error} When Redis refuses or cannot be reached.
  */
-async function writeLease(key: string, member: string, onlyExisting: boolean): Promise<void> {
-  const ms = leaseMs();
+async function writeLease(key: string, member: string, onlyExisting: boolean, ms: number): Promise<void> {
   const until = Date.now() + ms;
   const tx = getRedis().multi();
   if (onlyExisting) tx.zadd(key, "XX", until, member);
   else tx.zadd(key, until, member);
-  tx.pexpire(key, ms);
+  // The set holds leases of two lengths, a chat run's and a local run's
+  // (inner#2487), so a shorter one never brings its end forward.
+  tx.pexpire(key, ms, "NX");
+  tx.pexpire(key, ms, "GT");
   await tx.exec();
+}
+
+/** A run and where it runs. */
+type RunningRun = RunningScope & { conversationId: string; runId: string };
+
+/**
+ * A run's lease, whoever wrote it: any server instance may renew or release
+ * a local run's (inner#2487).
+ * @param run - The run.
+ * @param ms - The lease's length.
+ * @returns The lease.
+ * @throws {never} Never.
+ */
+export function runningLeaseOf(run: RunningRun, ms: number = leaseMs()): RunningLease {
+  const key = keyOf(run);
+  // One member per run: a run that goes straight on to the next holds the
+  // next one's before letting its own go, and neither takes the other's away.
+  const member = `${run.conversationId}:${run.runId}`;
+  return {
+    renew: () => writeLease(key, member, true, ms),
+    release: async () => {
+      await getRedis().zrem(key, member);
+    },
+  };
 }
 
 /**
@@ -79,21 +107,13 @@ async function writeLease(key: string, member: string, onlyExisting: boolean): P
  * @param scope.projectId - The project the conversation is in.
  * @param scope.conversationId - The conversation.
  * @param scope.runId - The run that holds it.
+ * @param ms - The lease's length.
  * @returns The lease, to renew with the run's hold and release once it is settled.
  * @throws {Error} When Redis refuses or cannot be reached.
  */
-export async function holdRunning(scope: RunningScope & { conversationId: string; runId: string }): Promise<RunningLease> {
-  const key = keyOf(scope);
-  // One member per run: a run that goes straight on to the next holds the
-  // next one's before letting its own go, and neither takes the other's away.
-  const member = `${scope.conversationId}:${scope.runId}`;
-  await writeLease(key, member, false);
-  return {
-    renew: () => writeLease(key, member, true),
-    release: async () => {
-      await getRedis().zrem(key, member);
-    },
-  };
+export async function holdRunning(scope: RunningRun, ms: number = leaseMs()): Promise<RunningLease> {
+  await writeLease(keyOf(scope), `${scope.conversationId}:${scope.runId}`, false, ms);
+  return runningLeaseOf(scope, ms);
 }
 
 /**
@@ -114,17 +134,6 @@ export async function runningConversationIds(scope: RunningScope): Promise<strin
 }
 
 /**
- * The key one user's conversations paused at a read of Spaces live under, in
- * one project (inner#2258).
- * @param scope - Whose and which project.
- * @returns The Redis key.
- * @throws {never} Never.
- */
-function awaitingKeyOf(scope: RunningScope): string {
-  return `${env.REDIS_KEY_PREFIX}:server:chat-awaiting-read:${scope.userId}:${scope.projectId}`;
-}
-
-/**
  * Note whether a conversation's turn is paused at a read of Spaces, for a
  * page opened later to answer it (inner#2258). A turn that settles waiting at
  * a read marks it; one that settles any other way, and an answer to the read,
@@ -139,7 +148,7 @@ function awaitingKeyOf(scope: RunningScope): string {
  * @throws {Error} When Redis refuses or cannot be reached.
  */
 export async function markAwaitingRead(scope: RunningScope & { conversationId: string }, awaiting: boolean): Promise<void> {
-  const key = awaitingKeyOf(scope);
+  const key = chatAwaitingReadKey(scope.userId, scope.projectId);
   if (awaiting) await getRedis().sadd(key, scope.conversationId);
   else await getRedis().srem(key, scope.conversationId);
 }
@@ -163,7 +172,7 @@ export async function markAwaitingRead(scope: RunningScope & { conversationId: s
  * @throws {Error} When Redis or the database refuses or cannot be reached.
  */
 export async function awaitingReadConversationIds(scope: RunningScope): Promise<string[]> {
-  const key = awaitingKeyOf(scope);
+  const key = chatAwaitingReadKey(scope.userId, scope.projectId);
   const redis = getRedis();
   const [listed, live] = await Promise.all([
     redis.smembers(key),

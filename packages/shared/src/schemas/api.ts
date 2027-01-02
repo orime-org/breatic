@@ -18,7 +18,9 @@ import { z } from "zod";
 import { BASE64URL_32_BYTES } from "@shared/desktop-bridge.js";
 import { routeSchema } from "@shared/schemas/route.js";
 import { draftInfoSchema } from "@shared/draft.js";
+import { poseSceneSchema } from "@shared/canvas/pose.js";
 import { agentAvatarEmojiSchema, agentRoleSchema } from "@shared/schemas/agent-profile.js";
+import { AGENT_RUNS_ON, localComputerSchema, type LocalComputer } from "@shared/schemas/local-agent.js";
 import {
   BILLING_PERIODS,
   SUBSCRIBABLE_MEMBERSHIP_TIERS,
@@ -993,6 +995,8 @@ export const pasteHistoryItemSchema = z.object({
   duration: z.number().nonnegative().optional(),
   // The draft this content is (inner#2410, inner#2425), recorded on the copy's history row as it is on the source's.
   draft: draftInfoSchema.optional(),
+  // The figures of a pose image (inner#1827), recorded the same way.
+  pose: poseSceneSchema.optional(),
 });
 export type PasteHistoryItem = z.infer<typeof pasteHistoryItemSchema>;
 
@@ -1283,14 +1287,22 @@ const conversationTitleSchema = (): z.ZodString => z.string().trim().min(1).max(
 /**
  * Body for starting a conversation on purpose: a new Agent from the "+" on
  * the icon rail (inner#2250), with the name, emoji and role chosen in its
- * dialog, each of which may be left out.
+ * dialog, each of which may be left out, and where it runs, online when left
+ * out; a local one names the user's computer (inner#2487).
  */
-export const chatCreateConversationSchema = z.object({
-  project_id: z.string().uuid(),
-  title: conversationTitleSchema().optional(),
-  avatar_emoji: agentAvatarEmojiSchema.optional(),
-  role: agentRoleSchema.optional(),
-});
+export const chatCreateConversationSchema = z
+  .object({
+    project_id: z.string().uuid(),
+    title: conversationTitleSchema().optional(),
+    avatar_emoji: agentAvatarEmojiSchema.optional(),
+    role: agentRoleSchema.optional(),
+    runs_on: z.enum(AGENT_RUNS_ON).optional(),
+    computer: localComputerSchema.optional(),
+  })
+  .refine((b) => (b.runs_on === "local") === (b.computer !== undefined), {
+    message: "A local Agent names its computer, and only a local one does",
+    path: ["computer"],
+  });
 export type ChatCreateConversationInput = z.infer<typeof chatCreateConversationSchema>;
 
 /**
@@ -1326,12 +1338,14 @@ export const chatAgentStatusQuerySchema = z.object({
 export const chatAgentStatusAnswerSchema = z.object({
   /** A turn is running. */
   running_ids: z.array(z.string()),
-  /** A turn waits for the user: on a questionnaire, or at a read of Spaces no page of theirs has answered yet. */
+  /** A turn waits for the user: on a questionnaire, on what a local Agent's program asks, or at a read of Spaces no page of theirs has answered yet. */
   awaiting_ids: z.array(z.string()),
   /** A turn finished after the user last looked at the conversation. */
   unread_ids: z.array(z.string()),
   /** A turn is paused at a read of Spaces, for the page to answer (inner#2258). */
   awaiting_read_ids: z.array(z.string()),
+  /** A local Agent whose computer is not connected, whatever else it is (inner#2487). */
+  offline_ids: z.array(z.string()),
 });
 export type ChatAgentStatusAnswer = z.infer<typeof chatAgentStatusAnswerSchema>;
 
@@ -1382,6 +1396,8 @@ export interface ChatSyncAnswer {
   next_sync_ms: number;
   /** This sync marked a finished turn as seen, so the rail's statuses are worth reading again (inner#2250). */
   read_advanced: boolean;
+  /** For a local Agent: its computer, and whether the client there is connected (inner#2487). */
+  computer?: LocalComputer & { online: boolean };
 }
 
 /** What `POST /chat/stop` answers: whether a run was there to stop (inner#1717). */

@@ -14,7 +14,6 @@ vi.mock("@breatic/domain", async () => ({
   AGENT_TOOL_PICTURE_MARKER: "[Agent pictures from tool results]",
   ASK_USER: "ask_user",
   instructionsText: (instructions: { base: string }): string => instructions.base,
-  readDocumentSchema: (await import("../../../../domain/src/agent/tools/read-document.js")).readDocumentSchema,
 }));
 
 interface Coverage {

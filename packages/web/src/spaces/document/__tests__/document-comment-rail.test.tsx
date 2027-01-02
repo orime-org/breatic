@@ -1434,6 +1434,31 @@ describe('the comment panel', () => {
     it('says so and keeps what was written when a peer moves its line and retypes it at once', async () => {
       // Only the text is left to find the words by, and nothing is guessed
       // from the text (A21).
+      show('editor', ['alpha bravo charlie', 'delta echo foxtrot', 'golf', 'hotel']);
+      const second = lineStarts()[1]!;
+      aimAt(second + 6, second + 10);
+      await screen.findByTestId('doc-comment-draft-card');
+      await writeIn(screen.getByTestId('doc-comment-draft-input'), 'half');
+      const peer = await peerEditor();
+
+      act(() => {
+        peer.editor.transact(() => {
+          peer.editor.setTextCursorPosition(peer.editor.document[1]!);
+          peer.editor.moveBlocksDown();
+          peer.editor.moveBlocksDown();
+          peer.editor.updateBlock(peer.editor.document[3]!, {
+            content: 'delta ekko foxtrot',
+          } as never);
+        });
+      });
+
+      expect(screen.getByTestId('doc-comment-draft-dropped')).toBeInTheDocument();
+      const again = lineStarts()[0]!;
+      aimAt(again, again + 3);
+      expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half');
+    });
+
+    it('stays on its place in the line when a peer swaps it with the next one and retypes it at once', async () => {
       show('editor', ['alpha bravo charlie', 'delta echo foxtrot', 'golf']);
       const second = lineStarts()[1]!;
       aimAt(second + 6, second + 10);
@@ -1451,10 +1476,9 @@ describe('the comment panel', () => {
         });
       });
 
-      expect(screen.getByTestId('doc-comment-draft-dropped')).toBeInTheDocument();
-      const again = lineStarts()[0]!;
-      aimAt(again, again + 3);
-      expect(mentionBoxText(await screen.findByTestId('doc-comment-draft-input'))).toBe('half');
+      expect(screen.queryByTestId('doc-comment-draft-dropped')).toBeNull();
+      expect(aimedWords()).toBe('ekko');
+      expect(mentionBoxText(screen.getByTestId('doc-comment-draft-input'))).toBe('half');
     });
 
     it.each([

@@ -497,22 +497,22 @@ describe('SceneGenerateDialog (inner#1691 design 7.1)', () => {
     renderDialog();
     await ready();
     const credit = screen.getByTestId('scene-generate-credit');
-    // Text to 3D, Standard texture: $0.24.
-    await waitFor(() => expect(credit).toHaveTextContent(/^24$/));
-    // Image to 3D, Standard texture: $0.36.
+    // Text to 3D, Standard texture: $0.20.
+    await waitFor(() => expect(credit).toHaveTextContent(/^20$/));
+    // Image to 3D, Standard texture: $0.30.
     await pickMode(user, 'i23d');
-    await waitFor(() => expect(credit).toHaveTextContent(/^36$/));
+    await waitFor(() => expect(credit).toHaveTextContent(/^30$/));
     await pickMode(user, 't23d');
-    await waitFor(() => expect(credit).toHaveTextContent(/^24$/));
-    // Detailed texture: $0.36.
+    await waitFor(() => expect(credit).toHaveTextContent(/^20$/));
+    // Detailed texture: $0.30.
     await pick(user, 'texture_quality', 'detailed');
-    await waitFor(() => expect(credit).toHaveTextContent(/^36$/));
-    // Separate parts forces geometry only, priced as $0.12 plus $0.24 whatever the texture quality held.
+    await waitFor(() => expect(credit).toHaveTextContent(/^30$/));
+    // Separate parts forces geometry only, priced as $0.10 plus $0.20 whatever the texture quality held.
     await user.click(screen.getByTestId('generate-param-generate_parts-toggle'));
-    await waitFor(() => expect(credit).toHaveTextContent(/^36$/));
-    // Detailed geometry adds $0.24.
+    await waitFor(() => expect(credit).toHaveTextContent(/^30$/));
+    // Detailed geometry adds $0.20.
     await pick(user, 'geometry_quality', 'detailed');
-    await waitFor(() => expect(credit).toHaveTextContent(/^60$/));
+    await waitFor(() => expect(credit).toHaveTextContent(/^50$/));
   });
 });
 

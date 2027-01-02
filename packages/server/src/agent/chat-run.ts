@@ -17,7 +17,7 @@
  * shutdown waits for it before closing the pools it needs.
  */
 import { FAILED_DATA_PART } from "@breatic/shared";
-import { AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
+import { ACCOUNT_CONSUMER_KIND, AccountAccessError, readAccountAccess, registerAccountConsumer, withActorAdmission, type AccountConsumer, AppError, env, ForbiddenError, getAgentConfig, logger, NotFoundError, publishChatAwaitingRead, runWithContext, runWithLocale, SpendCapReachedError } from "@breatic/core";
 import { REQUEST_SPACE_CONTENT, SMALLEST_CREDIT } from "@breatic/domain";
 import type { ChatSpaceContext } from "@breatic/shared";
 import type { UIMessageChunk } from "ai";
@@ -27,6 +27,7 @@ import * as messageRepo from "@server/modules/conversation/conversation-message.
 import { runAfterReply } from "@server/utils/after-reply.js";
 import { ACCOUNT_FROZEN_STOP } from "@server/agent/account-run-access.js";
 import { MainAgent } from "@server/agent/main-agent.js";
+import { openableHead } from "@server/agent/run-head.js";
 import { runWire } from "@server/agent/run-wire.js";
 import { chatSubscriber, runStreams } from "@server/agent/run-stream.js";
 import { isShuttingDown, ShutdownAbort, stoppedByShutdown, trackRun } from "@server/agent/shutdown-flag.js";
@@ -142,7 +143,7 @@ async function runIt(start: RunStart, open: (running: boolean) => void): Promise
   let consumer: AccountConsumer | undefined;
   try {
     consumer = await registerAccountConsumer({
-      userId: start.userId, accessVersion: start.accessVersion, kind: "agent",
+      userId: start.userId, accessVersion: start.accessVersion, kind: ACCOUNT_CONSUMER_KIND.agent,
       stop: async (cause) => { stop.abort(cause === "access_ended" ? ACCOUNT_FROZEN_STOP : new ShutdownAbort()); await finished; },
       onError: (error) => logger.error({ err: error, runId: start.runId, userId: start.userId }, "agent_account_consumer_failed"),
     });
@@ -231,25 +232,9 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
   let alsoTaken: TakenMessage[] = [];
   let operationKey: string | undefined;
   if (entrance.kind === "head") {
-    let taken = await withActorAdmission(userId, async () => {
-      await queue.discardBefore(conversationId, userId, start.accessVersion);
-      return queue.head(conversationId, runId);
-    }, start.accessVersion);
-    let status: Awaited<ReturnType<typeof messageRepo.takenStatus>> | undefined;
-    // What is taken goes until what is left can open the run: one answered
-    // already, and an opening whose id a row no new message can take already
-    // holds (only a request built by hand can carry one), which would fail on
-    // every run. Only the opening is written under its own id.
-    while (taken.length > 0) {
-      status = await messageRepo.takenStatus(conversationId, taken.map((t) => t.id));
-      const refused = (await messageRepo.messageIdRefused(conversationId, taken[0]!.id)) ? [taken[0]!.id] : [];
-      if (status.answered.size === 0 && refused.length === 0) break;
-      if (refused.length > 0) logger.warn({ ...ctx, runId, messageIds: refused }, "chat_message_id_refused");
-      taken = await queue.forget(conversationId, runId, [...status.answered, ...refused]);
-      if (taken.length === 0) taken = await queue.head(conversationId, runId);
-    }
+    const { taken, unansweredRows } = await openableHead({ userId, projectId, conversationId, runId, accessVersion: start.accessVersion });
     const first = taken[0];
-    const reused = first === undefined ? undefined : status?.unansweredRows.get(first.id);
+    const reused = first === undefined ? undefined : unansweredRows.get(first.id);
     // A row a dead run wrote and never answered: this run answers it,
     // charged under a key of its own, since the dead run may have been
     // charged under the turn's (inner#1717).
@@ -257,7 +242,8 @@ async function runAdmitted(start: RunStart, open: (running: boolean) => void, st
     if (taken.length === 0) {
       // A message sent since the head was read is handed to the next run.
       const next = await withActorAdmission(userId, async () => queue.settle(conversationId, runId, { kind: "done" }), start.accessVersion);
-      if (next !== null) startRun({ ...start, runId: next, entrance: { kind: "head" } });
+      // Waited for, as the after-turn hand-over waits: this run's consumer stays until the next one's registers (inner#2522).
+      if (next !== null) await startRun({ ...start, runId: next, entrance: { kind: "head" } }).opened;
       return;
     }
     opening = takenMessageOf(taken[0]!);

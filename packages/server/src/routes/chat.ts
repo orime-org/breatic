@@ -9,10 +9,11 @@
  * which replays the run's resumable stream (inner#1717).
  */
 
-import { accountActivityRepo, validate, AppError, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError } from "@breatic/core";
+import { accountActivityRepo, appErrorBody, validate, AppError, GenerationPausedError, generationAdmissionRepo, getRedis, logger, getAgentConfig, NotFoundError, SpendCapReachedError, ValidationError, type AccountConsumer } from "@breatic/core";
 import { Hono } from "hono";
 import type { Context } from "hono";
-import { admitAgentAction, guardAgentOutput } from "@server/agent/account-run-access.js";
+import type { z } from "zod";
+import { admitAgentAction, guardAgentOutput, holdAgentAdmission } from "@server/agent/account-run-access.js";
 import { randomUUID } from "node:crypto";
 import { runAfterReply } from "@server/utils/after-reply.js";
 import { runOnce } from "@server/middleware/run-once.js";
@@ -37,6 +38,7 @@ import {
   chatStopSchema,
   chatQueueParamSchema,
 } from "@server/routes/schemas.js";
+import { sse } from "@server/routes/local-agent.js";
 import { requireAuth } from "@server/middleware/auth.js";
 import { acceptTransferBody } from "@server/middleware/transfer-body.js";
 import type { AuthVariables } from "@server/middleware/auth.js";
@@ -49,13 +51,14 @@ import { SMALLEST_CREDIT } from "@breatic/domain";
 import { turnKeysOf } from "@server/agent/turn-keys.js";
 import type { KeySet } from "@breatic/provider";
 import { markAwaitingRead, startRun, stopChannel } from "@server/agent/chat-run.js";
+import * as localRun from "@server/agent/local-run.js";
 import { runStreams } from "@server/agent/run-stream.js";
 import { isShuttingDown } from "@server/agent/shutdown-flag.js";
 import { takenMessageOf, userMessageData } from "@server/agent/taken-message.js";
 import { chatQueue, type QueueItem } from "@server/modules/chat-queue/chat-queue.service.js";
 import { toUiMessages } from "@server/modules/conversation/message-part-mapping.js";
 import { attachmentSection, getActiveLocale, messageLength, referenceCount, t } from "@breatic/shared";
-import type { ChatAttachedChip, ChatPendingItem, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
+import type { ChatAttachedChip, ChatPendingItem, ConversationEntity, ChatSpaceContext, SpaceRequestAnswer } from "@breatic/shared";
 import { assertLlmServable } from "@server/modules/task/model-servable.js";
 
 /**
@@ -194,9 +197,131 @@ function shuttingDown(c: Context<{ Variables: AuthVariables }>): Response {
   return c.json({ error: { code: 503, message: t("server.chat.shutting_down"), reason: "shutting_down" } }, 503);
 }
 
+/**
+ * Refuse a user's press while new generation is paused, marked done so the page tells it and does not send it again
+ * (inner#2522); this route has no run-once record to mark it.
+ * @param c - The request.
+ * @param err - The refusal.
+ * @returns The 503 answer.
+ */
+function pausedFinal(c: Context<{ Variables: AuthVariables }>, err: GenerationPausedError): Response {
+  return c.json(
+    appErrorBody(err),
+    503,
+    { "Retry-After": String(err.retryAfterSeconds), "Idempotency-Status": "done" },
+  );
+}
+
+/**
+ * Tell an answer to a call that no longer waits how the call stands. It rides in the error envelope, where the page's
+ * API client reads it, so the card draws what the store holds.
+ * @param c - The request.
+ * @param call - How the call was settled.
+ * @param call.status - Its status.
+ * @param call.output - Its output.
+ * @returns The 409 answer.
+ */
+function alreadyAnswered(c: Context<{ Variables: AuthVariables }>, call: { status: string; output: unknown }): Response {
+  return c.json({ error: { code: 409, message: t("server.chat.ask_already_answered"), call: { status: call.status, output: call.output } } }, 409);
+}
+
+/**
+ * Answer where a sent message stands in the queue it joined, or was already in.
+ * @param c - The request.
+ * @param conversationId - The conversation.
+ * @param status - How the queue took it.
+ * @param queue - What waits, as the queue answered.
+ * @returns The 200 answer.
+ */
+async function queueAnswer(c: Context<{ Variables: AuthVariables }>, conversationId: string, status: string, queue: readonly QueueItem[]): Promise<Response> {
+  const { active } = await chatQueue().peek(conversationId);
+  return c.json({ data: { status, pending: pendingOf(queue), running: active !== null } });
+}
+
+/**
+ * Turn the pause's refusal into "no run opened" for a sync, which answers where the conversation stands either way.
+ * @param err - What the admission rejected with.
+ * @returns Null for the pause's refusal.
+ * @throws {unknown} Anything else, as it was.
+ */
+function nullWhenPaused(err: unknown): null {
+  if (err instanceof GenerationPausedError) return null;
+  throw err;
+}
+
 const chat = new Hono<{ Variables: AuthVariables }>();
 
 chat.use("*", requireAuth);
+
+/**
+ * Put what the user said in the conversation's queue, and open a run when none
+ * goes on: here for an online Agent, on its computer for a local one, which
+ * is told of it (inner#2487).
+ * @param c - Hono context of the send.
+ * @param conversation - The conversation.
+ * @param body - The send.
+ * @returns The send's status and the waiting area as JSON.
+ */
+async function queueSaid(c: Context<{ Variables: AuthVariables }>, conversation: ConversationEntity, body: z.infer<typeof chatMessageSchema>): Promise<Response> {
+  const user = c.get("user");
+  const identity = c.get("accountIdentity");
+  const local = conversation.computerId !== null;
+  if (await conversationService.messageIdRefused(conversation.id, body.id!)) {
+    logger.warn({ userId: user.id, conversationId: conversation.id, messageId: body.id }, "chat_message_id_taken");
+    return c.json({ error: { code: 409, message: t("server.error.conflict"), reason: "message_id_taken" } }, 409);
+  }
+  const { project_id: _project, conversation_id: _conversation, ...said } = body;
+  const item: QueueItem = {
+    ...said,
+    id: body.id!,
+    sentAt: new Date().toISOString(),
+    userId: user.id,
+    acceptLanguage: getActiveLocale(),
+    accessVersion: identity.accessVersion,
+  };
+  // A re-send of a message the queue already took is answered as `enqueue` answers it, before anything can refuse it,
+  // a paused deployment included (inner#2522).
+  if (!local && await chatQueue().seen(conversation.id, item.id)) {
+    return queueAnswer(c, conversation.id, "duplicate", await chatQueue().pending(conversation.id));
+  }
+  let admission: AccountConsumer | undefined;
+  try {
+  let queued: Awaited<ReturnType<ReturnType<typeof chatQueue>["enqueue"]>>;
+  try {
+    // An online Agent's run is counted from before the pause is read until it has registered (inner#2522). A local
+    // Agent's message opens no run here; what its computer then generates passes the pause where it is admitted.
+    if (!local) admission = await holdAgentAdmission(identity);
+    queued = await admitAgentAction(identity, async (tx) => {
+      if (!local) await generationAdmissionRepo.assertOpen(tx);
+      await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
+      await accountActivityRepo.recordActivity({ userId: user.id, projectId: body.project_id, kind: "agent_started" }, tx);
+      return local ? chatQueue().leave(conversation.id, item) : chatQueue().enqueue(conversation.id, item);
+    });
+  } catch (err) {
+    if (err instanceof GenerationPausedError) return pausedFinal(c, err);
+    throw err;
+  }
+  // Also a message with no room to wait says that the user wants it to go on.
+  if (conversation.computerId !== null) await localRun.goOn({ userId: user.id, projectId: body.project_id, conversationId: conversation.id, computerId: conversation.computerId });
+  if (queued.status === "full") {
+    return c.json({ error: { code: 409, message: t("server.chat.queue_full"), reason: "queue_full" } }, 409);
+  }
+  if (queued.status === "start") {
+    const { running } = await startRun({
+      conversationId: conversation.id,
+      projectId: body.project_id,
+      userId: user.id,
+      accessVersion: identity.accessVersion,
+      runId: queued.runId,
+      entrance: { kind: "head" },
+    }).opened;
+    return c.json({ data: { status: "start", pending: pendingOf(await chatQueue().pending(conversation.id)), running } });
+  }
+  return queueAnswer(c, conversation.id, queued.status, queued.queue);
+  } finally {
+    await admission?.release();
+  }
+}
 
 /**
  * `POST /chat/message` — send a message, or answer the card a turn waits at.
@@ -204,8 +329,10 @@ chat.use("*", requireAuth);
  * A message joins the conversation's queue (inner#1717). When no run holds
  * the conversation it opens one, and the answer waits for that run's opening
  * stage, so the page finds the message in the history and the run's stream to
- * attach to; otherwise the running run reads it at its next step. The answer
- * is the status and the waiting area as JSON; the run's frames are read from
+ * attach to; otherwise the running run reads it at its next step. A local
+ * Agent's message is left in the queue and its computer is told, which takes
+ * it up from there (inner#2487). The answer is the status and the waiting area
+ * as JSON; the run's frames are read from
  * `GET /chat/conversations/:id/stream`. It never creates a conversation:
  * `POST /chat/open` is the single place a conversation appears on the user's
  * behalf, so an id that no longer resolves is refused here rather than
@@ -233,6 +360,10 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
   );
 
   assertSayable(body.message, body.attached_chips, body, body.shared_spaces);
+
+  // Its program thinks on the user's own account, so no model is settled and
+  // no balance asked; its turns stop at no card (inner#2487).
+  if (conversation.runsOn === "local") return queueSaid(c, conversation, body);
 
   // An answer to a card resumes the turn that asked: a questionnaire's
   // (inner#1542) or a request to read Spaces (inner#1552). Both are taken,
@@ -279,11 +410,22 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
     // waits for the run to write its failed ending before the pools close.
     return heldThroughShutdown(ctx, async () => {
       if (isShuttingDown()) return shuttingDown(c);
+      // A replay of an answer already taken is told how the call stands before anything can refuse it, a paused
+      // deployment included (inner#2522).
+      const settled = await conversationService.settledCall(conversation.id, card.toolCallId);
+      if (settled !== null) return alreadyAnswered(c, settled);
+      let admission: AccountConsumer | undefined;
+      const openings: Array<Promise<unknown>> = [];
+      try {
+      // Counted from before the pause is read until every run this answer opens has registered (inner#2522).
+      admission = await holdAgentAdmission(identity);
       // The conversation is held before the answer is taken, so an answer
       // refused as busy leaves the card waiting for the run that holds it.
       const runId = randomUUID();
       const heldCard: { awaiting?: string | null } = {};
-      const admitted = await admitAgentAction(identity, async () => {
+      const admitted = await admitAgentAction(identity, async (tx) => {
+        // Read before the conversation is held, so a refusal while paused leaves the card waiting untouched.
+        await generationAdmissionRepo.assertOpen(tx);
         await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
         const resumed = await chatQueue().resume(conversation.id, runId, identity);
         if (resumed.status === "busy") return { kind: "busy" as const };
@@ -297,14 +439,14 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
         // card.take's savepoint returned, so compensate outside that boundary.
         if (heldCard.awaiting !== undefined) {
           const next = await handBack(conversation.id, runId, heldCard.awaiting);
-          if (next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: next, entrance: { kind: "head" } });
+          if (next !== null) openings.push(startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: next, entrance: { kind: "head" } }).opened);
         }
         throw error;
       });
       if (admitted.kind === "busy") {
         return c.json({ error: { code: 409, message: t("server.chat.turn_busy"), reason: "turn_busy" } }, 409);
       }
-      if (admitted.next !== null) startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: admitted.next, entrance: { kind: "head" } });
+      if (admitted.next !== null) openings.push(startRun({ conversationId: conversation.id, projectId: body.project_id, userId: user.id, accessVersion: identity.accessVersion, runId: admitted.next, entrance: { kind: "head" } }).opened);
       const { taken } = admitted;
       // A read answered is no longer waited on, whatever the resumed run does
       // next; a turn that pauses at another read lists it again (inner#2258).
@@ -316,14 +458,7 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
         logger.warn({ userId: user.id, conversationId: conversation.id, reason: taken.reason }, "chat_answer_mismatch");
         throw new ValidationError(t("server.chat.answer_mismatch"));
       }
-      if (taken.kind === "settled") {
-        // How the call now stands rides in the error envelope, where the
-        // page's API client reads it, so the card draws what the store holds.
-        return c.json(
-          { error: { code: 409, message: t("server.chat.ask_already_answered"), call: { status: taken.status, output: taken.output } } },
-          409,
-        );
-      }
+      if (taken.kind === "settled") return alreadyAnswered(c, taken);
       const { running } = await startRun({
         conversationId: conversation.id,
         projectId: body.project_id,
@@ -344,43 +479,19 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
         },
       }).opened;
       return c.json({ data: { status: "start", pending: pendingOf(await chatQueue().pending(conversation.id)), running } });
+      } catch (err) {
+        // A questionnaire's answer is the user's press and final; a Space read the page sends itself is answered again
+        // when the resume announces it.
+        if (err instanceof GenerationPausedError && answer !== undefined) return pausedFinal(c, err);
+        throw err;
+      } finally {
+        await Promise.allSettled(openings);
+        await admission?.release();
+      }
     });
   }
 
-  if (await conversationService.messageIdRefused(conversation.id, body.id!)) {
-    logger.warn({ userId: user.id, conversationId: conversation.id, messageId: body.id }, "chat_message_id_taken");
-    return c.json({ error: { code: 409, message: t("server.error.conflict"), reason: "message_id_taken" } }, 409);
-  }
-  const { project_id: _project, conversation_id: _conversation, ...said } = body;
-  const item: QueueItem = {
-    ...said,
-    id: body.id!,
-    sentAt: new Date().toISOString(),
-    userId: user.id,
-    acceptLanguage: getActiveLocale(),
-    accessVersion: identity.accessVersion,
-  };
-  const queued = await admitAgentAction(identity, async (tx) => {
-    await chatQueue().discardBefore(conversation.id, user.id, identity.accessVersion);
-    await accountActivityRepo.recordActivity({ userId: user.id, projectId: body.project_id, kind: "agent_started" }, tx);
-    return chatQueue().enqueue(conversation.id, item);
-  });
-  if (queued.status === "full") {
-    return c.json({ error: { code: 409, message: t("server.chat.queue_full"), reason: "queue_full" } }, 409);
-  }
-  if (queued.status === "start") {
-    const { running } = await startRun({
-      conversationId: conversation.id,
-      projectId: body.project_id,
-      userId: user.id,
-      accessVersion: identity.accessVersion,
-      runId: queued.runId,
-      entrance: { kind: "head" },
-    }).opened;
-    return c.json({ data: { status: "start", pending: pendingOf(await chatQueue().pending(conversation.id)), running } });
-  }
-  const { active } = await chatQueue().peek(conversation.id);
-  return c.json({ data: { status: queued.status, pending: pendingOf(queued.queue), running: active !== null } });
+  return queueSaid(c, conversation, body);
 });
 
 /**
@@ -390,7 +501,9 @@ chat.post("/message", acceptTransferBody("chat_message"), validate("json", chatM
  * The page shown in the Agent column asks every `next_sync_ms`. A run is opened
  * here for what a run that died, or a run refused for credits, left behind;
  * the credit check runs only when a run would open, so a conversation with
- * nothing waiting is never told it is out of credits.
+ * nothing waiting is never told it is out of credits. For a local Agent it
+ * opens none: it ends a run whose program is gone, and the Agent's computer
+ * takes up what waits (inner#2487).
  * @param c - Hono context with the conversation id and `{ project_id }`
  * While no run holds the conversation and no card waits in it, the page
  * showing it has seen its newest answer, so the user's read mark moves up to
@@ -410,8 +523,11 @@ chat.post(
     const conversation = await conversationService.assertWritable(c.req.param("id"), user.id, projectId);
     const queue = chatQueue();
     const next_sync_ms = getAgentConfig().chat_sync_interval_ms;
+    // Its computer takes its work; what a page does is find a run nobody works on any more (inner#2487).
+    const local = conversation.runsOn === "local";
+    if (local) await localRun.settleRun(conversation.id);
     const seen = await queue.peek(conversation.id);
-    if (seen.active === null && !seen.awaiting && seen.work && !isShuttingDown()) {
+    if (!local && seen.active === null && !seen.awaiting && seen.work && !isShuttingDown()) {
       try {
         await precheckCredits(projectId, user.id, SMALLEST_CREDIT);
       } catch (err) {
@@ -437,11 +553,17 @@ chat.post(
         });
       }
       const identity = c.get("accountIdentity");
-      const claimed = await admitAgentAction(identity, async () => {
+      // While new generation is paused no run opens here and nothing is registered: what waits stays queued for a sync
+      // after the resume (inner#2522).
+      const admission = await holdAgentAdmission(identity).catch(nullWhenPaused);
+      if (admission !== null) {
+      try {
+      const claimed = await admitAgentAction(identity, async (tx) => {
+        await generationAdmissionRepo.assertOpen(tx);
         await queue.discardBefore(conversation.id, user.id, identity.accessVersion);
         return queue.claim(conversation.id);
-      });
-      if (claimed.status === "start") {
+      }).catch(nullWhenPaused);
+      if (claimed?.status === "start") {
         const { running } = await startRun({
           conversationId: conversation.id,
           projectId,
@@ -453,11 +575,18 @@ chat.post(
         const read_advanced = await conversationService.markSeen(conversation.id, !running);
         return c.json({ data: { pending: pendingOf(await queue.pending(conversation.id)), running, awaiting: false, next_sync_ms, read_advanced } });
       }
+      } finally {
+        await admission.release();
+      }
+      }
     }
     const now = await queue.peek(conversation.id);
     const read_advanced = await conversationService.markSeen(conversation.id, now.active === null && !now.awaiting);
     return c.json({
-      data: { pending: pendingOf(await queue.pending(conversation.id)), running: now.active !== null, awaiting: now.awaiting, next_sync_ms, read_advanced },
+      data: {
+        pending: pendingOf(await queue.pending(conversation.id)), running: now.active !== null, awaiting: now.awaiting,
+        next_sync_ms, read_advanced, ...(local ? { computer: await localRun.computerOf(conversation) } : {}),
+      },
     });
   },
 );
@@ -476,12 +605,14 @@ chat.post(
 chat.get("/conversations/:id/stream", validate("param", idParamSchema), async (c) => {
   const user = c.get("user");
   const conversationId = c.req.param("id");
-  await conversationService.assertAccess(conversationId, user.id);
+  const conversation = await conversationService.assertAccess(conversationId, user.id);
   const { active } = await chatQueue().peek(conversationId);
   if (active === null) return c.body(null, 204);
   let stream: ReadableStream<string> | null | undefined;
   try {
-    stream = await runStreams().resumeExistingStream(active);
+    stream = conversation.runsOn === "local"
+      ? await localRun.readAsPage(active, c.req.raw.signal)
+      : await runStreams().resumeExistingStream(active);
   } catch (err) {
     // Most often the run's producer is gone (`Timeout waiting for ack`); a
     // Redis failure lands here too. The page asks again at its next sync.
@@ -489,18 +620,16 @@ chat.get("/conversations/:id/stream", validate("param", idParamSchema), async (c
     return c.body(null, 204);
   }
   if (stream === null || stream === undefined) return c.body(null, 204);
-  const guarded = await guardAgentOutput(stream, c.get("accountIdentity"));
-  return new Response(guarded.pipeThrough(new TextEncoderStream()), {
-    headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" },
-  });
+  return sse(await guardAgentOutput(stream, c.get("accountIdentity")));
 });
 
 /**
  * `POST /chat/stop` — stop the run that holds the conversation (inner#1717).
  *
  * The user's way to stop a run (deleting the conversation and a shutdown stop
- * it too): published to the run, on whichever instance it runs; the run ends
- * as stopped and every attached page reads the mark.
+ * it too): published to the run, on whichever instance it runs, or, for a local
+ * Agent, passed to its computer (inner#2487); the run ends as stopped and every
+ * attached page reads the mark.
  * @param c - Hono context with `{ conversation_id, project_id }`
  * @returns Whether a run was there to stop.
  */
@@ -508,11 +637,12 @@ chat.post("/stop", rateLimitFor("chat-stop", "user"), validate("json", chatStopS
   const user = c.get("user");
   const { conversation_id: conversationId, project_id: projectId, run_id: runId } = c.req.valid("json");
   await projectService.assertAccess(projectId, user.id, "editor");
-  await conversationService.assertWritable(conversationId, user.id, projectId);
+  const { runsOn } = await conversationService.assertWritable(conversationId, user.id, projectId);
   const { active } = await chatQueue().peek(conversationId);
   // A stop pressed as one run ended can land once the next run holds the
   // conversation; it was meant for the run that ended.
   if (active === null || (runId !== undefined && runId !== active)) return c.json({ data: { stopped: false } });
+  if (runsOn === "local") return c.json({ data: { stopped: await localRun.stop(active) } });
   await getRedis().publish(stopChannel(active), "stop");
   return c.json({ data: { stopped: true } });
 });
@@ -590,8 +720,8 @@ chat.post(
   runOnce("conversation"),
   async (c) => {
     const user = c.get("user");
-    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role } = c.req.valid("json");
-    const conversation = await conversationService.createConversation(user.id, projectId, { title, avatarEmoji, role });
+    const { project_id: projectId, title, avatar_emoji: avatarEmoji, role, runs_on: runsOn, computer } = c.req.valid("json");
+    const conversation = await conversationService.createConversation(user.id, projectId, { title, avatarEmoji, role, runsOn, computer });
     return c.json({ data: conversation });
   },
 );
@@ -798,13 +928,14 @@ chat.get(
 chat.delete("/conversations/:id", validate("param", idParamSchema), async (c) => {
   const user = c.get("user");
   const conversationId = c.req.param("id");
-  await conversationService.assertAccess(conversationId, user.id);
+  const { runsOn } = await conversationService.assertAccess(conversationId, user.id);
   // Its queue first, so the run it stops opens no next run on what waited;
   // then the row; then the stop (inner#1717).
   const { active } = await chatQueue().peek(conversationId);
   await chatQueue().clear(conversationId);
   await conversationService.deleteConversation(conversationId, user.id);
-  if (active !== null) await getRedis().publish(stopChannel(active), "stop");
+  if (runsOn === "local") await localRun.drop(conversationId, active);
+  else if (active !== null) await getRedis().publish(stopChannel(active), "stop");
   return c.json({ message: "Conversation deleted" });
 });
 

@@ -54,6 +54,7 @@ vi.mock('@web/components/PreviewImg', () => ({
 import { TooltipProvider } from '@web/components/ui/tooltip';
 import { NodeScaleContext } from '@web/spaces/canvas/nodes/_shared/node-scale';
 import { NodeResultStrip } from '@web/spaces/canvas/nodes/_shared/NodeResultStrip';
+import { RESULT_CELL_GAP, RESULT_CELL_SIZE, RESULT_ROWS_MAX, RESULT_STRIP_GAP, RESULTS_PER_ROW, resultStripFlowDepth } from '@web/spaces/canvas/overlay-scale';
 import { captureClipboard, cloneForPaste } from '@web/spaces/canvas/node-clipboard';
 import { canvasSessions } from '@web/stores/canvas-session';
 
@@ -525,5 +526,24 @@ describe('NodeResultStrip — many results', () => {
       expect(screen.getByTestId('node-result-3')).toHaveAttribute('aria-pressed', 'true');
       expect(scrolled).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('the room a layout leaves for the strip (inner#1858)', () => {
+  it('is worked out from the sizes the strip is drawn with', () => {
+    mount({ results: Array.from({ length: 25 }, (_, index) => done(`https://assets.example.test/${String(index)}.png`)) });
+
+    expect(screen.getByTestId('node-result-0').className).toContain(`h-[${String(RESULT_CELL_SIZE)}px]`);
+    expect(screen.getByTestId('result-rows').className).toContain(`gap-${String(RESULT_CELL_GAP / 4)} `);
+    expect(screen.getByTestId('result-rows').className).toContain(`grid-cols-${String(RESULTS_PER_ROW)}`);
+    expect(screen.getByTestId('node-result-strip').className).toContain(`pt-${String(RESULT_STRIP_GAP / 4)}`);
+    expect(screen.getByTestId('result-scroll').innerHTML).toContain(`max-h-[${String(RESULT_ROWS_MAX)}px]`);
+  });
+
+  it('is none without a strip, one row up to eight results, and stops at the rows shown before scrolling', () => {
+    expect([undefined, 1].map(resultStripFlowDepth)).toEqual([0, 0]);
+    expect([2, 8].map(resultStripFlowDepth)).toEqual([108, 108]);
+    expect(resultStripFlowDepth(9)).toBe(2 * (8 + 46 + 4 + 46));
+    expect([25, 80].map(resultStripFlowDepth)).toEqual([2 * (8 + 173), 2 * (8 + 173)]);
   });
 });

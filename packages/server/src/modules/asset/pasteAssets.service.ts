@@ -245,7 +245,7 @@ export async function pasteAssets(input: PasteInput): Promise<CanvasPasteAnswer>
         nodeId: item.node_id,
         content,
         ...(typeof thumbnail === "string" && { thumbnailUrl: thumbnail }),
-        ...(item.draft !== undefined && { metadata: { draft: item.draft } }),
+        metadata: { ...(item.draft !== undefined && { draft: item.draft }), ...(item.pose !== undefined && { pose: item.pose }) },
         media: {
           width: item.width ?? facts?.width ?? null,
           height: item.height ?? facts?.height ?? null,

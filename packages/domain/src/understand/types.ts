@@ -328,6 +328,8 @@ export type UnderstandAt = Omit<FetchMediaRequest, "url" | "ledgerType" | "remai
   Omit<UnderstandRequest, "media"> & {
     /** Ordered source addresses, each carrying its own optional ledger type. */
     items: ReadonlyArray<Pick<FetchMediaRequest, "url" | "ledgerType">>;
+    /** The kinds asked about; an item of another is unavailable, before any model is asked. All of them when left out. */
+    kinds?: readonly MediaKind[];
   };
 
 /**

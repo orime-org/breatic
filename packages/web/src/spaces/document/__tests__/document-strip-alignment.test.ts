@@ -21,6 +21,7 @@ import {
   stripPlacement,
   stripOffsetFromRowTop,
   TABLE_STRIP_OUTSET,
+  tableStripLeft,
 } from '@web/spaces/document/document-strip-alignment';
 import { COLUMN_RESIZE_ZONE } from '@web/spaces/document/document-table-nodes';
 
@@ -92,6 +93,7 @@ describe('where the strip stands', () => {
 async function placeAt(bodyLeft: number, rowLeft: number, x: number): Promise<unknown> {
   const body = document.createElement('div');
   const root = document.createElement('div');
+  root.className = 'bn-block-group';
   body.appendChild(root);
   root.getBoundingClientRect = (): DOMRect => ({ left: bodyLeft }) as DOMRect;
   const [edge] = stripPlacement(() => body).useFloatingOptions.middleware;
@@ -117,6 +119,19 @@ describe('the strip stands 12px out from the body\'s left edge (#1097 A13, inner
 
   it('moves a top-level row\'s carrier 12px out', async () => {
     expect(await placeAt(400, 400, 376)).toEqual({ x: 364 });
+  });
+
+  it.each([['a block', undefined], ['a table', 'docTable']])('measures %s from the lines, not from what a refused composition is written in ahead of them (inner#2487)', async (_what, nodeType) => {
+    const body = document.createElement('div');
+    body.innerHTML = '<span data-composition-spot=""></span><div class="bn-block-group"></div>';
+    body.lastElementChild!.getBoundingClientRect = (): DOMRect => ({ left: 400 }) as DOMRect;
+    const block = document.createElement('div');
+    if (nodeType !== undefined) block.setAttribute('data-node-type', nodeType);
+    const [edge] = stripPlacement(() => body).useFloatingOptions.middleware;
+    const reference = { getBoundingClientRect: (): DOMRect => ({ left: 400 }) as DOMRect, contextElement: block };
+    const state = { x: 376, rects: { reference: { x: 100 }, floating: { width: STRIP } }, elements: { reference } } as unknown as MiddlewareState;
+    expect(await edge.fn(state)).toEqual({ x: 400 - (nodeType === undefined ? STRIP_OUTSET : TABLE_STRIP_OUTSET) - STRIP });
+    expect(tableStripLeft(body)).toBe(400 - TABLE_STRIP_OUTSET - STRIP);
   });
 
   it('leaves the carrier alone while there is no body to measure', async () => {
@@ -177,6 +192,7 @@ describe('the first line of a media block (inner#1127)', () => {
 async function placeInCell(cellLeft: number, tableLeft: number, frameLeft = tableLeft): Promise<{ x?: number }> {
   const body = document.createElement('div');
   const root = document.createElement('div');
+  root.className = 'bn-block-group';
   body.appendChild(root);
   root.getBoundingClientRect = (): DOMRect => ({ left: 300 }) as DOMRect;
   const frame = document.createElement('div');
@@ -221,6 +237,7 @@ describe('a table\'s own strip stands out past a first-column block\'s (inner#16
   it('moves the table\'s carrier one strip and a gap further out than other blocks\'', async () => {
     const body = document.createElement('div');
     const root = document.createElement('div');
+    root.className = 'bn-block-group';
     body.appendChild(root);
     root.getBoundingClientRect = (): DOMRect => ({ left: 400 }) as DOMRect;
     const table = document.createElement('div');

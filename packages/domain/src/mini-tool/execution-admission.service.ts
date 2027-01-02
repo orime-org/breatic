@@ -3,7 +3,7 @@
 
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, withActorAdmission, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError, generationAdmissionRepo, withActorAdmission, env, getMiniToolsConfig, getNodeTaskConfig, projectAuthService, type MiniToolsConfig, type DbTx } from "@breatic/core";
 import {
   canEditContent,
   TaskStatus, ceilToCreditCent, decodePrerollFrames, extractPromptText, t,
@@ -1017,7 +1017,10 @@ export async function acceptMiniToolExecution(body: MiniToolPlannedRequest, user
   if (request.tool === "video.retake") retakePrompt(request.draft.params.prompt);
   const prepared = await prepare(request);
   await admitStorage();
-  const claim = await withActorAdmission(userId, (tx, identity) => claimPrepared(prepared, request, userId, fingerprint, tx, hold, identity.accessVersion), accessVersion);
+  const claim = await withActorAdmission(userId, async (tx, identity) => {
+    await generationAdmissionRepo.assertOpen(tx);
+    return claimPrepared(prepared, request, userId, fingerprint, tx, hold, identity.accessVersion);
+  }, accessVersion);
   if (!claim.inserted) {
     const winner = await taskRepo.getMiniToolExecutionTask(request.run_id);
     if (winner === null) throw new ConflictError(t("server.idempotency.mismatch"));

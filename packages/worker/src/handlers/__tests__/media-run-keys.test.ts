@@ -47,7 +47,7 @@ function setup(held: { ticket: MediaTicket | null; sendingAt: Date | null }, run
       markSending: async () => undefined,
     },
     clones: { liveClonesFor, recordClone, retireClone: vi.fn(async () => undefined) },
-    sourceOf: async () => ({ sha256: "sha-a", durationSeconds: null }),
+    sourceOf: async () => ({ sha256: "sha-a", durationSeconds: null, width: null, height: null }),
     legacy: async () => ({}),
     pollIntervalMs: 1_000,
   };

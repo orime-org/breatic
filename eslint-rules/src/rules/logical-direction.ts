@@ -77,7 +77,7 @@ const PIECES: ReadonlySet<string> = new Set([...OWN_WORDS, "isolate", "slotMarke
 
 /** The places in a sentence that a user's, the Agent's or a model's words fill. */
 const USER_PARAMETERS: ReadonlySet<string> = new Set([
-  "email", "filename", "query", "host", "style", "basis", "scenes", "contract", "oldSlug", "newSlug", "studio", "project", "space", "spaceName",
+  "email", "filename", "query", "host", "style", "basis", "scenes", "contract", "detail", "oldSlug", "newSlug", "studio", "project", "space", "spaceName",
   "document", "inviterName", "said", "request", "base",
 ]);
 

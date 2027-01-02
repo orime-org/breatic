@@ -106,9 +106,9 @@ test('zoomed out, a node keeps its name and drops the size that no longer fits b
   }));
   const c = await openCanvas(page, 'label-line', info.outputPath());
   try {
-    await addResults(c, 'SPLIT-24-harbour', 0, 1, 0);
+    await addResults(c, 'SPLIT-24-harbour-at-dusk', 0, 1, 0);
     await page.getByRole('button', { name: 'Fit to viewport' }).click();
-    const node = visibleSpace(page).locator('.react-flow__node[data-id="SPLIT-24-harbour"]');
+    const node = visibleSpace(page).locator('.react-flow__node[data-id="SPLIT-24-harbour-at-dusk"]');
     const line = node.getByTestId('node-label-line');
     const name = node.getByTestId('node-header-name');
     const size = node.getByTestId('node-resolution-badge');
@@ -140,6 +140,10 @@ test('zoomed out, a node keeps its name and drops the size that no longer fits b
     expect(await sizeShows()).toBe(false);
     // The name is whole: nothing of it is cut.
     expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    // Wider than the card by now, it still starts at the card's corner and runs past the other.
+    const [label, now] = [await box(node.getByTestId('node-header')), await box(node.getByTestId('image-node'))];
+    expect(label.width).toBeGreaterThan(now.width);
+    expect(Math.abs(label.x - now.x)).toBeLessThan(1);
   } finally {
     await deleteSpace(page, c.spaceId);
   }

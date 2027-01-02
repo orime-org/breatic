@@ -14,7 +14,7 @@
 //     not another page's, which is the same "downloaded without being asked
 //     for" in a different place
 //   - no entry reaches any of the heavy things `HEAVY` below names, except
-//     the one page that renders a space
+//     the pages that work on a space
 //   - the entry closure stays inside its byte budget, which covers the heavy
 //     things nobody has thought to name yet
 //   - every chunk a release renames is named by exactly one chunk — the
@@ -262,12 +262,14 @@ const HEAVY = [
 ];
 
 /**
- * The page that renders a space body, and may therefore hold one.
+ * The pages that work on a space, and may therefore hold one: the one that
+ * renders it, and the hidden one the desktop client runs local Agents in,
+ * which writes spaces with the same functions (inner#2487).
  *
- * Adding a second one turns this red, which is the point: a page that reaches
+ * Adding another turns this red, which is the point: a page that reaches
  * the canvas is a decision to state here, not one to make in passing.
  */
-const RENDERS_A_SPACE = 'ProjectPage';
+const WORK_ON_A_SPACE = ['ProjectPage', 'AgentHostPage'];
 
 /**
  * Every module the given chunks were built from.
@@ -432,7 +434,7 @@ for (const [owner, downloads] of owners) {
     problems.push(`${owner} downloads: ${strangers.join(', ')}`);
   }
 
-  if (owner === RENDERS_A_SPACE) continue;
+  if (WORK_ON_A_SPACE.includes(owner)) continue;
   let modules;
   try {
     modules = modulesIn([...downloads]);
@@ -450,31 +452,32 @@ for (const [owner, downloads] of owners) {
   }
 }
 
-// What the project page may only fetch once it is asked for. The page's own
+// What those pages may only fetch once it is asked for. A page's own
 // walk above follows every lazy edge, since a `React.lazy` usually fires on
 // the same screen; these do not. The camera-angle sphere carries three.js and
 // draws only when the Qwen multiple-angles settings open, so the page's
 // static closure must not reach it: a static import of the sphere, or of
 // three.js anywhere under the canvas, puts it on every project open. Fabric is
 // the same: only an open adjust or markup panel loads it.
-const LAZY_ON_PROJECT_PAGE = [THREE_JS, FABRIC, DOCUMENT_VERSIONS];
+const LAZY_ON_A_SPACE = [THREE_JS, FABRIC, DOCUMENT_VERSIONS];
 
 /** Lazy chunks a page loads that are allowed to name it, each by its page. */
 const PAGE_LAZY_CHILDREN = [{ page: /^ProjectPage-/, child: /^(DocumentVersionArea|panorama-scene)-/ }];
-const projectChunk = chunkOf(RENDERS_A_SPACE);
-if (projectChunk !== undefined) {
+for (const page of WORK_ON_A_SPACE) {
+  const chunk = chunkOf(page);
+  if (chunk === undefined) continue;
   try {
-    const opened = modulesIn([...closure([projectChunk], () => false, entryDownloads)]);
-    for (const lazy of LAZY_ON_PROJECT_PAGE) {
+    const opened = modulesIn([...closure([chunk], () => false, entryDownloads)]);
+    for (const lazy of LAZY_ON_A_SPACE) {
       const got = [...opened].filter((src) => lazy.holds(src));
       if (got.length > 0) {
         problems.push(
-          `${RENDERS_A_SPACE} loads ${lazy.label} when it opens rather than when it is asked for: ${got.length} modules, e.g. ${got[0]}`,
+          `${page} loads ${lazy.label} when it opens rather than when it is asked for: ${got.length} modules, e.g. ${got[0]}`,
         );
       }
     }
   } catch (e) {
-    problems.push(`${RENDERS_A_SPACE}: ${e.message} — this guard needs \`sourcemap: true\``);
+    problems.push(`${page}: ${e.message} — this guard needs \`sourcemap: true\``);
   }
 }
 

@@ -107,6 +107,7 @@ function toolOutput(part: ToolPart): ToolResultPart["output"] {
  * its own stored reason and never claims that the user pressed stop.
  */
 const STOP_NOTE = "[This turn did not finish: the user pressed stop.]";
+const CLIENT_GONE_NOTE = "[This turn did not finish: the computer it ran on went away. What it had already done stays done.]";
 const ACCOUNT_STOP_NOTE = "[Account access ended this Agent turn. Original accepted work settles independently; a valid session starts a new turn.]";
 
 /**
@@ -149,6 +150,7 @@ const TRUNCATED_NOTE = "[This turn was cut off at the output limit, mid-sentence
  */
 export function endingNote(parts: readonly MessagePart[]): string | undefined {
   if (parts.some((p) => p.type === "interrupted" && p.reason === "account_access")) return ACCOUNT_STOP_NOTE;
+  if (parts.some((p) => p.type === "interrupted" && p.reason === "client_gone")) return CLIENT_GONE_NOTE;
   if (parts.some((p) => p.type === "interrupted")) return STOP_NOTE;
   if (parts.some((p) => p.type === "failed" && p.reason === "too_long")) return TOO_LONG_NOTE;
   if (parts.some((p) => p.type === "failed")) return FAILED_NOTE;

@@ -9,6 +9,7 @@
 
 import { describe, it, expect } from 'vitest';
 
+import { EMPTY_NODE_SIZE } from '@web/spaces/canvas/group-geometry';
 import type { ClipboardNode, ClipboardPayload } from '@web/spaces/canvas/node-clipboard';
 import { planCanvasPaste } from '@web/spaces/document/document-canvas-paste';
 import { routeAddress } from '@web/spaces/document/document-media-address';
@@ -173,8 +174,8 @@ describe('reading order', () => {
   it('a node never measured counts as the new-node height', () => {
     const p = payload(
       node('a', 'text', 0, 0, { body: body('A') }),
-      node('b', 'text', 400, 150, { body: body('B') }),
-      node('c', 'text', 0, 193, { body: body('C') }),
+      node('b', 'text', 400, EMPTY_NODE_SIZE.height - 1, { body: body('B') }),
+      node('c', 'text', 0, EMPTY_NODE_SIZE.height + 1, { body: body('C') }),
     );
     expect(order(p)).toEqual(['A', 'B', 'C']);
   });

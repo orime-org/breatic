@@ -9,7 +9,8 @@ import * as React from 'react';
 import type * as Y from 'yjs';
 
 import {
-  COLLAB_DOCUMENT_TOO_LARGE_REASON, COLLAB_REAUTH_REASONS, confirmsSync, DOC_SIZE_ACK_PARAM, isReauthCloseReason, parseDocName, t,
+  COLLAB_DOCUMENT_TOO_LARGE_REASON, COLLAB_REAUTH_REASONS, confirmsSync, DOC_SIZE_ACK_PARAM, isReauthCloseReason,
+  LOCAL_AGENT_COLLAB_TOKEN, parseDocName, t,
   type DocSizeSeen,
 } from '@breatic/shared';
 import { ChunkingWebSocket } from '@web/data/yjs/chunking-websocket';
@@ -31,6 +32,23 @@ import { clearSessionEnded, markSessionEnded, readSessionEnded } from '@web/data
  * session cookie on the configured backend WebSocket upgrade request.
  */
 const COOKIE_AUTH_PLACEHOLDER = '__cookie_auth__';
+
+/** Whether this page is the hidden one local Agents work through. */
+let worksAsLocalAgent = false;
+
+/**
+ * Make this page's connections those of local Agents (inner#2487): they
+ * present the token that takes no editing seat, and a released document keeps
+ * its `Y.Doc`. Collab honours the token only while a run goes on, so a run
+ * lets its connections go when it ends; the kept document is what a later run
+ * undoes its last step on.
+ *
+ * ponytail: kept documents stay until the page is loaded anew (sign-out, a
+ * new release); evict the oldest if a computer ever works on hundreds.
+ */
+export function workAsLocalAgent(): void {
+  worksAsLocalAgent = true;
+}
 
 /** Default same-origin path to the Hocuspocus server. */
 const COLLAB_WS_PATH = import.meta.env.VITE_COLLAB_URL?.trim() || '/ws';
@@ -325,13 +343,14 @@ export function useDocProvider(name: string | null): HocuspocusProvider | null {
  * Release one provider before asking the document manager to release its data.
  * @param name - Canonical wire name.
  * @param entry - The exact provider/document pair being retired.
+ * @param keepsDoc - Whether its data stays for the next connection.
  */
-function destroyDocEntry(name: string, entry: DocEntry): void {
+function destroyDocEntry(name: string, entry: DocEntry, keepsDoc = false): void {
   if (entry.pendingRelease !== null) clearTimeout(entry.pendingRelease);
   if (docEntries.get(name) === entry) docEntries.delete(name);
   entry.sync?.dispose();
   entry.provider.destroy();
-  destroyDoc(name, entry.doc);
+  if (!keepsDoc) destroyDoc(name, entry.doc);
   const projectId = parseDocName(name)?.projectId;
   if (projectId) notifyProjectSync(projectId);
   notifyDocProvider(name);
@@ -533,7 +552,7 @@ export function acquireDocProvider(
     websocketProvider,
     name,
     document: doc,
-    token: COOKIE_AUTH_PLACEHOLDER,
+    token: worksAsLocalAgent ? LOCAL_AGENT_COLLAB_TOKEN : COOKIE_AUTH_PLACEHOLDER,
     // Collab judges the size cap per message: the writes of one user operation
     // (including follow-ups libraries make in a microtask) must leave as one
     // merged Update, or the second half is refused once the first fills the
@@ -710,7 +729,7 @@ export function releaseDocProvider(name: string, expectedDoc?: Y.Doc): void {
     // attached provider when it is torn down. StrictMode-safe: a re-acquire
     // cancels this deferred callback before it fires, so the doc is never
     // evicted mid-oscillation.
-    destroyDocEntry(name, entry);
+    destroyDocEntry(name, entry, worksAsLocalAgent);
     clearDocSize(name);
     maybeDestroySharedSocket();
   }, 0);
@@ -723,6 +742,7 @@ export function releaseDocProvider(name: string, expectedDoc?: Y.Doc): void {
 export function _resetCollabSocketForTests(): void {
   destroyAccountTransport();
   boundAccount = undefined;
+  worksAsLocalAgent = false;
 }
 
 // ───────────────────────── userId gate (React context) ─────────────────────────

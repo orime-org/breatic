@@ -169,6 +169,35 @@ describe('handing a pick over', () => {
     expect(readRecordOf(node)).not.toHaveProperty('draftOff');
   });
 
+  // The server checks a proposal on the node by the limits its run has, and the press compares what is stored alone.
+  it.each([[true, true], [false, undefined]])('records for the check that a node runs with relaxed moderation when its payer may have it: %s', async (allowed, relaxed) => {
+    const loose = {
+      ...SPEECH,
+      name: 'loose',
+      modality: 'video',
+      mode: ['t2v'],
+      params: { relaxed_moderation: { description: '', default: false, values: [true, false], fill: 'panel' } },
+      availability: { upstreams: [], exclusive: 'orime' },
+    };
+    const attached = vi.spyOn(attach, 'attachToChat').mockResolvedValue();
+    const queryClient = client();
+    queryClient.setQueryData(modelCatalogQuery().queryKey, { ...CATALOG, video: [loose] });
+    queryClient.setQueryData(keyPlanKey(PID), { relaxedModeration: allowed, models: {} });
+    addNode(PID, SID, {
+      id: 'v2',
+      type: 'video',
+      position: { x: 0, y: 0 },
+      data: { name: 'Shot', createdAt: 1, createdBy: 'u1', locked: false, attachments: [] },
+    });
+    setNodeMode(PID, SID, 'v2', 't2v', 'loose', { loose: { relaxed_moderation: true } });
+
+    await handToAgent(queryClient, PID, getDoc(docName.canvasSpace(PID, SID)), ['v2'], { id: SID, name: 'Canvas' });
+    const [node] = (attached.mock.calls[0][1][0].chip?.data_snapshot as { read: ReadCanvas }).read.nodes;
+    expect(node.relaxed).toBe(relaxed);
+    expect(node.generation?.params).not.toHaveProperty('relaxed_moderation');
+    expect(readRecordOf(node)).not.toHaveProperty('relaxed');
+  });
+
   it('attaches the pick once the catalog is read', async () => {
     const attached = vi.spyOn(attach, 'attachToChat').mockResolvedValue();
     vi.spyOn(voicesApi, 'list').mockResolvedValue({ voices: [] } as never);

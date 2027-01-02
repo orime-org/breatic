@@ -204,26 +204,23 @@ describe('miniToolRefusal', () => {
   // inner#1305 §7.3: the pinned model's own ceilings on the source, said on the press.
   describe('a source past the model\'s ceilings', () => {
     const separate = entry({
-      audio: { description: '', default: null, fill: 'tool', accepts: 'audio', max_total_duration: 1800, max_bytes: 536_870_912 },
+      audio: { description: '', default: null, fill: 'tool', accepts: 'audio', max_total_duration: 1800 },
     });
-    const run = (source: { duration?: number; sizeBytes?: number }) =>
+    const run = (source: { duration?: number }) =>
       miniToolRefusal({ spec: tool('audio.separate'), entry: separate, prompt: '', slots: {}, sourceShown: true, exporting: false, source });
 
-    it('refuses a source longer or larger than the model takes, naming the ceiling', () => {
-      expect(run({ duration: 1801, sizeBytes: 10 })).toBe('sourceTooLong');
-      expect(run({ duration: 60, sizeBytes: 536_870_913 })).toBe('sourceTooLarge');
-      expect(sourceLimitOf(tool('audio.separate'), separate, { duration: 1801 })).toEqual({ kind: 'duration', limit: 1800 });
-      expect(sourceLimitOf(tool('audio.separate'), separate, { sizeBytes: 536_870_913 })).toEqual({ kind: 'bytes', limit: 536_870_912 });
+    it('refuses a source longer than the model takes, naming the ceiling', () => {
+      expect(run({ duration: 1801 })).toBe('sourceTooLong');
+      expect(sourceLimitOf(tool('audio.separate'), separate, { duration: 1801 })).toBe(1800);
     });
 
-    it('lets a source at the ceilings, or of unknown length and size, run', () => {
-      expect(run({ duration: 1800, sizeBytes: 536_870_912 })).toBeNull();
+    it('lets a source at the ceiling, or of unknown length, run', () => {
+      expect(run({ duration: 1800 })).toBeNull();
       expect(run({})).toBeNull();
     });
 
     it('leaves Execute pressable so the press can say why', () => {
       expect(BLOCKING_REFUSALS.has('sourceTooLong')).toBe(false);
-      expect(BLOCKING_REFUSALS.has('sourceTooLarge')).toBe(false);
     });
   });
 

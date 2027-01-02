@@ -25,7 +25,6 @@ import type {
 import type { EstimateInput } from "@shared/pricing/prepare.js";
 import type { ModelCatalog, ModelEntry, ParamDescriptor } from "@shared/types/model-catalog.js";
 import { paramValueAllowed } from "@shared/types/param-values.js";
-import { extensionOfMediaType } from "@shared/upload/media-type.js";
 
 /** One piece of media picked into a slot. */
 export interface MiniToolSlotValue {
@@ -47,7 +46,7 @@ export interface MiniToolSlotValue {
 export interface MiniToolSnapshot {
   readonly params: Readonly<Record<string, unknown>>;
   readonly prompt: string;
-  readonly source: { readonly url: string; readonly duration?: number; readonly presentationRef?: { readonly toolInputId: string; readonly planSha256: string } };
+  readonly source: { readonly url: string; readonly duration?: number; readonly width?: number; readonly height?: number; readonly presentationRef?: { readonly toolInputId: string; readonly planSha256: string } };
   readonly slots: Readonly<Record<string, MiniToolSlotValue | readonly MiniToolSlotValue[] | undefined>>;
   /**
    * Where what the user drew was uploaded: a mask tool's mask, sent beside
@@ -194,7 +193,7 @@ export function variantKeyOf(spec: MiniToolSpec): string | undefined {
  * Whose limit a refused source met, as the messages that say it take it: the way picked, where another way of the tool
  * may take the source (inner#2496), else the tool.
  * @param spec - The tool.
- * @returns The `by` of the `sourceTooLong`, `sourceTooLarge`, `sourceFormat` and `sourceFrameTooLarge` messages.
+ * @returns The `by` of the `sourceTooLong` message and of `inputRefusalText`.
  */
 export function sourceLimitBy(spec: MiniToolSpec): "way" | "tool" {
   return variantKeyOf(spec) === undefined ? "tool" : "way";
@@ -404,6 +403,7 @@ export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnap
   const durations: Record<string, readonly number[]> = {};
   const sourceLength = knownDurations([snapshot.source]);
   if (sourceLength) durations[spec.sourceParam] = sourceLength;
+  const { width, height } = snapshot.source;
   for (const slot of spec.slots) {
     const filled = snapshot.slots[slot.key];
     if (filled === undefined) continue;
@@ -424,34 +424,9 @@ export function miniToolEstimateInput(spec: MiniToolSpec, snapshot: MiniToolSnap
     // The prompt as the worker sends it, so a limit on its length reads what the upstream is sent.
     prompt: extractPromptText(miniToolPrompt(spec, snapshot.prompt, snapshot.params)),
     durations,
+    ...(width !== undefined && height !== undefined && { pixels: { [spec.sourceParam]: [width * height] } }),
     sources: toolFilledParams(spec),
   };
-}
-
-/**
- * Whether a source of this media type is in a container the model takes (inner#2441): a param that names no
- * containers takes any, and a type we cannot name an extension for is left to the model.
- * @param declared - The source param's declaration.
- * @param declared.containers - The extensions it takes, without the dot.
- * @param mimeType - The source's media type, as the ledger or the node records it.
- * @returns False only when the type maps to an extension the param does not list.
- * @throws {never} Never.
- */
-export function sourceContainerAllowed(declared: { containers?: readonly string[] } | undefined, mimeType: string | undefined): boolean {
-  const containers = declared?.containers;
-  if (containers === undefined || mimeType === undefined) return true;
-  const extension = extensionOfMediaType(mimeType);
-  return extension === undefined || containers.includes(extension.slice(1));
-}
-
-/**
- * The containers a source param takes, as both the server's refusal and the panel's name them (inner#2441).
- * @param declared - The source param's declaration.
- * @param declared.containers - The extensions it takes, without the dot.
- * @returns The extensions upper-cased and comma-separated; empty when it names none.
- */
-export function containersLabelOf(declared: { containers?: readonly string[] } | undefined): string {
-  return (declared?.containers ?? []).map((container) => container.toUpperCase()).join(", ");
 }
 
 /**
@@ -475,26 +450,6 @@ export function resultWithinCap(
   const cap = declared?.max_result_pixels;
   if (cap === undefined || declared?.values === undefined || typeof factor !== "number" || size.width == null || size.height == null) return true;
   return size.width * size.height * factor * factor <= cap;
-}
-
-/**
- * Whether a source's frame is one the model takes (inner#2496): at most the pixels of the largest one it declares,
- * whichever way it is turned.
- * @param declared - The source param's declaration.
- * @param declared.max_frame - The largest frame's width and height.
- * @param size - The source's size; unknown is left to the model.
- * @param size.width - Its width in pixels.
- * @param size.height - Its height in pixels.
- * @returns False only when the size is known and has more pixels.
- * @throws {never} Never.
- */
-export function sourceFrameAllowed(
-  declared: { max_frame?: readonly [number, number] } | undefined,
-  size: { width?: number | null | undefined; height?: number | null | undefined },
-): boolean {
-  const largest = declared?.max_frame;
-  if (largest === undefined || size.width == null || size.height == null) return true;
-  return size.width * size.height <= largest[0] * largest[1];
 }
 
 /**

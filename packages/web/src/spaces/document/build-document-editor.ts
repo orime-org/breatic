@@ -40,10 +40,10 @@ import { ySyncPluginKey } from 'y-prosemirror';
 import type * as Y from 'yjs';
 
 import { docNameOf } from '@web/data/yjs/manager';
+import { refusedCompositionPlugin } from '@web/features/collab-editor/refused-composition';
 import { spaceSizeFilterPlugin } from '@web/features/collab-editor/space-size-gate';
 
 import { buildDocumentSchema } from '@web/spaces/document/document-schema-blocknote';
-import { documentNodeCompositionExtension } from '@web/spaces/document/document-node-composition';
 import { documentMathEditingExtension } from '@web/spaces/document/document-math-editing';
 import { documentDividerInputExtension } from '@web/spaces/document/document-divider';
 import { documentBodyEdgePointerExtension } from '@web/spaces/document/document-body-edge-pointer';
@@ -223,7 +223,6 @@ export function buildDocumentEditor(
       documentTrailingPressExtension(),
       documentQuoteInputExtension(),
       documentDividerInputExtension(),
-      documentNodeCompositionExtension(),
       documentBodyEdgePointerExtension(),
       documentDragAutoScrollExtension(),
       documentSelectionDragExtension(),
@@ -312,14 +311,21 @@ export function buildDocumentEditor(
 
 /**
  * The size filter on the body (inner#1790): every local edit is judged
- * against the Space's size before it reaches the state.
+ * against the Space's size before it reaches the state. Beside it, what keeps
+ * out an input method's composition the Space has no room for, or one started
+ * on a selected divider or picture (#124, A5): BlockNote's
+ * `NodeSelectionKeyboard` refuses a key typed there and an input method goes
+ * around it.
  * @param fragment - The body's fragment, whose document names the Space.
  * @returns The extension, for the assembly to register.
  */
 function sizeFilterExtension(fragment: Y.XmlFragment): ExtensionFactoryInstance {
   return createExtension(() => ({
     key: 'space-size-filter',
-    prosemirrorPlugins: [spaceSizeFilterPlugin({ syncKey: ySyncPluginKey, docName: () => docNameOf(fragment.doc), derivedMarks: [COMMENT_MARK] })],
+    prosemirrorPlugins: [
+      spaceSizeFilterPlugin({ syncKey: ySyncPluginKey, docName: () => docNameOf(fragment.doc), derivedMarks: [COMMENT_MARK] }),
+      refusedCompositionPlugin({ docName: () => docNameOf(fragment.doc), onSelectedNode: true }),
+    ],
   }) as never)();
 }
 

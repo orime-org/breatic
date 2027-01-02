@@ -27,7 +27,7 @@ export interface UnderstandAtAnswer extends UnderstandAnswer {
  * Get an ordered media batch and ask a model about it in one call.
  * @param request - Ordered items, the question, shared limits, and who to ask.
  * @returns What the model wrote, the first kind and all kinds in input order.
- * @throws {MediaUnavailable} when an item yields no usable media.
+ * @throws {MediaUnavailable} when an item yields no usable media, or media of a kind not asked for.
  * @throws {UnderstandRefused} when the service would not answer.
  * @throws {RangeError} when no media items were supplied.
  * @throws {DOMException} when the caller stops the request.
@@ -54,6 +54,9 @@ export async function understandMediaAt(request: UnderstandAt): Promise<Understa
       });
     }
     request.signal?.throwIfAborted();
+    if (request.kinds?.includes(fetched.kind) === false) {
+      throw new MediaUnavailable("unsupported-type", { itemIndex: index + 1, url: item.url, declaredType: fetched.contentType });
+    }
     media.push(fetched);
     if (fetched.kind !== "image") remainingDownloadBytes -= fetched.bytes.byteLength;
   }

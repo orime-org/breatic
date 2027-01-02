@@ -25,6 +25,8 @@
       "canvas.miniTool.videoUI.noCuts",
       "canvas.panorama.savedAround",
       "canvas.panorama.savedView",
+      "canvas.pose.addAnimal",
+      "canvas.pose.addPerson",
       "canvas.template.anime-action-climax.input.hero.note",
       "canvas.template.anime-opening-15s.input.lead.note",
       "canvas.template.anime-opening-15s.input.second.note",
@@ -171,6 +173,7 @@
       "chat.documentProposal.appliedComment",
       "chat.documentProposal.failedComment",
       "chat.documentProposal.mediaLeftOut",
+      "chat.local.step.outside",
       "members.modal.transferNoCandidates",
       "promoter.addChannel",
       "promoter.channelsRequired",
@@ -4710,6 +4713,7 @@
       "model-catalog:descriptions.seedream-v5.5-panorama",
       "model-catalog:values.Reference",
       "model-catalog:values.Style & references",
+      "server.model.input_field.reference_image",
       "spaces.threeD.generateDialog.views"
     ],
     "approved": {
@@ -5112,6 +5116,7 @@
       "canvas.generatePanel.relaxedModeration.hint",
       "canvas.generatePanel.voiceModelChanged",
       "canvas.miniTool.videoUI.lipSyncDurationRange",
+      "canvas.pose.note",
       "canvas.task.failure.account_key_failed",
       "canvas.task.failure.content_blocked",
       "canvas.task.failure.declined",
@@ -5196,6 +5201,14 @@
       "server.model.input_limit.item_characters_max",
       "server.model.input_limit.line_characters_max",
       "server.model.input_limit.lines_max",
+      "server.model.input_limit.media_bytes_max",
+      "server.model.input_limit.media_format",
+      "server.model.input_limit.media_pixels_max",
+      "server.model.input_limit.media_pixels_min",
+      "server.model.input_limit.media_ratio_max",
+      "server.model.input_limit.media_side_max",
+      "server.model.input_limit.media_side_min",
+      "server.model.input_limit.media_sizes",
       "server.model.input_limit.relaxed_moderation",
       "server.model.input_limit.seconds_max",
       "server.model.input_limit.seconds_min",
@@ -5606,6 +5619,11 @@
       ]
     },
     "family": "load",
+    "compounds": {
+      "ko": [
+        "가져오기 기능"
+      ]
+    },
     "accepted": {
       "ja": [
         "読み込まれ",
@@ -5678,6 +5696,7 @@
       "chat.agent.roleEditor.loadFailed",
       "chrome.languageLoadFailed",
       "common.pageUnavailable.action",
+      "common.partUnavailable",
       "connection.banner.reload",
       "project.leaveGuard.combinedDescription",
       "project.leaveGuard.unsyncedDescription",
@@ -5696,6 +5715,7 @@
       "spaces.document.schemaOutdated.risksLead",
       "spaces.document.styles.failed",
       "spaces.document.versions.unavailable",
+      "spaces.threeD.importModel.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
       "studio.container.imageError.hash_unavailable",
@@ -6146,7 +6166,11 @@
       "ru": [
         "canvas.shortcuts.row.exitPick"
       ]
-    }
+    },
+    "except": [
+      "chat.local.ending.client_gone",
+      "chat.local.ending.local_program_failed"
+    ]
   },
   {
     "id": "range",
@@ -7150,6 +7174,11 @@
       "canvas.miniTool.videoUI.expandPrompt",
       "canvas.miniTool.videoUI.trackingPrompt",
       "canvas.miniTool.videoUI.transitionWipeLeft",
+      "canvas.pose.facings.left",
+      "canvas.pose.flip",
+      "canvas.pose.words.facing.left",
+      "canvas.pose.words.facing.lieRight",
+      "canvas.pose.words.image",
       "canvas.task.failure.param_too_short",
       "canvas.template.comic-drama-cast-sheet.input.partner.note",
       "canvas.template.comic-page.description",
@@ -7490,6 +7519,10 @@
       "canvas.miniTool.videoUI.personCapReached",
       "canvas.miniTool.videoUI.personNumber",
       "canvas.miniTool.videoUI.targetPerson",
+      "canvas.pose.addPerson",
+      "canvas.pose.choose",
+      "canvas.pose.empty",
+      "canvas.pose.kinds.person",
       "canvas.task.failure.lipsync_model_failed",
       "canvas.task.failure.lipsync_no_face",
       "canvas.task.failure.lipsync_rejected",
@@ -7563,6 +7596,7 @@
     "family": "person",
     "en": "\\b(person|people)\\b",
     "except": [
+      "canvas.pose.words.image",
       "canvas.task.failure.no_access",
       "canvas.task.waitReasonEach",
       "canvas.task.waitReasonEachLimit",
@@ -7696,6 +7730,7 @@
       "canvas.template.name-as-world-typography.name",
       "model-catalog:descriptions.bria-extract-object",
       "server.chat.selected_nodes_too_many",
+      "server.generation.operator_invalid",
       "studio.container.members.inviteEmailPlaceholder"
     ],
     "exceptIn": {
@@ -7886,6 +7921,7 @@
     "except": [
       "canvas.miniTool.videoUI.transparentSource",
       "canvas.task.failure.missing_source",
+      "chat.local.step.failed",
       "canvas.understand.preset.video.camera.label",
       "canvas.understand.preset.video.camera.prompt",
       "chat.tool.readingGuide",
@@ -7893,6 +7929,8 @@
       "chat.tool.step.modelUsage",
       "chat.tool.step.productGuide",
       "decision.body",
+      "localAgents.actionFailed",
+      "localAgents.getClient.title",
       "membership.overLimit.storage",
       "membership.overLimit.storageEnterprise",
       "membership.overLimit.teamStudios",
@@ -8017,6 +8055,8 @@
     "family": "image",
     "except": [
       "canvas.generatePanel.mode.animate",
+      "canvas.nodeMenu.pose",
+      "canvas.pose.title",
       "timeline.sourceExtent"
     ],
     "accepted": {
@@ -8270,6 +8310,7 @@
       "canvas.generatePanel.errorNoEndFrame",
       "canvas.generatePanel.errorNoFirstFrame",
       "canvas.generatePanel.firstFrame",
+      "canvas.generatePanel.force.last_frame_1080p",
       "canvas.generatePanel.mode.first_last",
       "canvas.generatePanel.param.fps",
       "canvas.generatePanel.removeEndFrame",
@@ -8302,6 +8343,7 @@
       "model-catalog:descriptions.kling-v4.0-flash-image-to-video",
       "model-catalog:descriptions.kling-v4.0-image-to-video",
       "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
+      "model-catalog:descriptions.magi-2.5-image-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
       "model-catalog:descriptions.muse-video-2-image-to-video",
       "model-catalog:descriptions.sam3-video-rle",
@@ -8853,9 +8895,11 @@
     "family": "part",
     "en": "\\bparts?\\b",
     "except": [
+      "canvas.pose.words.image",
       "canvas.task.failure.lipsync_no_face",
       "canvas.template.launch-story-3-beat.step.trim",
       "chat.empty.role.character.intro",
+      "common.partUnavailable",
       "membership.confirm.periodNote",
       "studio.container.cover.cropHint",
       "studio.container.dialog.slugHelperProject",
@@ -9900,7 +9944,10 @@
         "صفحتك الرئيسية",
         "صفحة رئيسية"
       ]
-    }
+    },
+    "except": [
+      "chat.local.folderRefused"
+    ]
   },
   {
     "id": "split",
@@ -10938,6 +10985,8 @@
       "chat.agent.menu.edit",
       "chat.empty.capabilities",
       "chat.instructions.lastEdited",
+      "chat.local.empty",
+      "chat.local.step.edited",
       "chat.proposal.conflict.changed",
       "chat.tool.failure.noPermission",
       "model-catalog:descriptions.gpt-image-2.6-flare-edit",
@@ -11939,6 +11988,7 @@
     "except": [
       "canvas.miniTool.image.restyle.prompt",
       "canvas.miniTool.video.restore.promptOldFilm",
+      "canvas.pose.words.image",
       "canvas.template.era-walkthrough-montage.node.widescreen.name",
       "canvas.template.era-walkthrough-montage.prompt#note",
       "canvas.template.variant-carousel-ad.description",
@@ -12178,6 +12228,7 @@
       "chat.agent.dialog.namePlaceholder",
       "chat.error.turnFailed",
       "chat.loadEarlier",
+      "chat.local.moved",
       "chat.tool.readGaveUp",
       "chat.waiting.awaitingCard",
       "chat.waiting.listAria",
@@ -12214,7 +12265,7 @@
       ]
     },
     "family": "message",
-    "en": "\\bmessages?\\b",
+    "en": "(?<!\\{)\\bmessages?\\b",
     "except": [
       "decision.reason",
       "server.mail.footer",
@@ -12290,7 +12341,7 @@
       ]
     },
     "family": "message",
-    "en": "\\bmessages?\\b",
+    "en": "(?<!\\{)\\bmessages?\\b",
     "accepted": {
       "ru": [
         "сообщен*"
@@ -12420,6 +12471,7 @@
     "sense": "connection: the line linking two nodes on the canvas (edge / wire / connection)",
     "keys": [
       "canvas.edge.delete",
+      "canvas.toolbar.arrangeFlow",
       "canvas.transcribe.sourceGone",
       "canvas.understand.sourceGone",
       "chat.proposal.deleteEdge"
@@ -12465,6 +12517,7 @@
       "canvas.miniTool.image.upscale.note.natural",
       "canvas.miniTool.videoUI.connectionUnavailable",
       "canvas.record.missingBody",
+      "chat.local.ending.client_gone",
       "connection.banner.disconnected.text",
       "membership.card.connections",
       "membership.countConnections",
@@ -14233,6 +14286,8 @@
     "en": "(?:\\b(can )?only (be )?view(ed)?\\b)|(?:\\b(grid|list) view\\b|^view$)|(?:\\b(multi-?)?views?\\b)|(?:\\b(this|personal) view\\b)|(?:\\bview(ing)?\\b)",
     "except": [
       "canvas.generatePanel.cameraAngle.loadFailed",
+      "canvas.pose.words.facing.left",
+      "canvas.pose.words.facing.right",
       "canvas.template.beat-synced-music-clip.input.performer.note",
       "canvas.template.carried-object-transition.description",
       "canvas.template.emotional-dialogue-timeline.input.character.note",
@@ -14856,12 +14911,20 @@
       "annotationSend.sending",
       "canvas.generatePanel.editProposalMarks",
       "canvas.generatePanel.optionalParagraphHint",
+      "canvas.pose.note",
       "chat.composer.send",
       "chat.composer.sendUnavailable",
       "chat.composer.sendWhileRunning",
       "chat.composer.sending",
       "chat.error.turnFailed",
       "chat.instructions.description",
+      "chat.local.ending.client_gone",
+      "chat.local.ending.local_folder_missing",
+      "chat.local.ending.local_no_program",
+      "chat.local.ending.local_program_failed",
+      "chat.local.ending.local_quota",
+      "chat.local.ending.local_signed_out",
+      "chat.message.truncated",
       "chat.tool.readGaveUp",
       "chat.waiting.awaitingCard",
       "consent.banner.gpc",
@@ -14930,6 +14993,7 @@
     "family": "send",
     "en": "(?:\\b(re)?(send|sends|sent|sending)\\b)|(?:\\b(send|sends|sent|sending)\\b)",
     "except": [
+      "canvas.pose.backward",
       "canvas.task.failure.source_cut_off",
       "server.credit.refund_already_asked"
     ],
@@ -14998,6 +15062,7 @@
       "byok.replaceBody",
       "byok.saveHint",
       "canvas.miniTool.videoUI.connectionUnavailable",
+      "chat.local.ending.client_gone",
       "connection.banner.disconnected.text",
       "membership.card.connections",
       "membership.countConnections",
@@ -15054,6 +15119,7 @@
       "canvas.template.property-full-tour.step.more",
       "canvas.template.property-full-tour.step.trim",
       "canvas.template.short-drama-episode.step.more",
+      "canvas.toolbar.arrangeFlow",
       "canvas.transcribe.sourceGone",
       "canvas.understand.sourceGone",
       "server.canvas.model_requires_source"
@@ -15537,7 +15603,9 @@
       "model-catalog:descriptions.kling-v4.5-preview-image-to-video",
       "model-catalog:descriptions.kling-v4.5-preview-text-to-video",
       "model-catalog:descriptions.pixverse-v7-text-to-video",
+      "model-catalog:descriptions.magi-2.5-image-to-video",
       "model-catalog:descriptions.magi-2-image-to-video",
+      "model-catalog:descriptions.magi-2.5-text-to-video",
       "model-catalog:descriptions.magi-2-text-to-video",
       "model-catalog:descriptions.minimax-h3-text-to-video",
       "spaces.document.settings.field.sound",
@@ -18029,6 +18097,7 @@
     "keys": [
       "canvas.generatePanel.panoramaPromptPlaceholder",
       "canvas.generatePanel.panoramaTextPromptPlaceholder",
+      "canvas.pose.words.image",
       "canvas.template.anime-scene.name",
       "canvas.template.anime-scene.node.scene.name",
       "canvas.template.anime-scene.prompt#note",
@@ -18655,7 +18724,6 @@
       "canvas.template.property-full-tour.step.more",
       "canvas.template.vehicle-speed-cutlist.name",
       "chat.empty.role.storyboard_artist.quick.q4",
-      "chat.message.truncated",
       "spaces.document.table.cut",
       "template-styles:canvas.template.styleSet.film-styles.style.rococo-silhouette.name"
     ],
@@ -18870,7 +18938,10 @@
         "الجاري",
         "جارية"
       ]
-    }
+    },
+    "except": [
+      "canvas.pose.words.pose.run"
+    ]
   },
   {
     "id": "email",
@@ -19479,6 +19550,8 @@
       "byok.runsSummary",
       "byok.runsSummaryOpenRouter",
       "canvas.miniTool.videoUI.mediaError",
+      "chat.local.step.watchFailed",
+      "chat.local.step.watched",
       "chat.tool.step.understandMedia",
       "chat.tool.understanding",
       "spaces.document.comment.mediaGone",
@@ -21310,6 +21383,7 @@
     "id": "front",
     "sense": "front: the front view or face of a subject (view slots, front-facing photo)",
     "keys": [
+      "canvas.pose.facings.front",
       "canvas.template.costume-sheet.description",
       "canvas.template.flash-photo-dump-grid.input.person.note",
       "canvas.template.identity-locked-sequence.input.reference.note",
@@ -21400,7 +21474,11 @@
       "ar": [
         "أمام"
       ]
-    }
+    },
+    "except": [
+      "canvas.pose.words.image",
+      "canvas.pose.words.pose.rear"
+    ]
   },
   {
     "id": "front-2",
@@ -21897,7 +21975,8 @@
       "canvas.template.anime-opening-15s.input.lead.note",
       "canvas.template.comic-drama-cast-sheet.input.lead.note",
       "canvas.template.short-drama-episode.input.character.name",
-      "canvas.template.short-drama-episode.input.character.note"
+      "canvas.template.short-drama-episode.input.character.note",
+      "server.generation.operator_invalid"
     ],
     "accepted": {
       "ru": [
@@ -22338,6 +22417,7 @@
       "chat.agent.roleEditor.loadFailed",
       "chrome.languageLoadFailed",
       "common.pageUnavailable.message",
+      "common.partUnavailable",
       "credits.buy.confirmTax",
       "credits.buy.taxNotice",
       "credits.checkoutWait.body",
@@ -22354,6 +22434,7 @@
       "spaces.document.schemaOutdated.body",
       "spaces.document.styles.failed",
       "spaces.document.versions.unavailable",
+      "spaces.threeD.importModel.unavailable",
       "spaces.threeD.reload",
       "spaces.threeD.unsupported",
       "studio.container.imageError.hash_unavailable",
@@ -22597,7 +22678,6 @@
       "canvas.upload.tooLarge",
       "chat.composer.atLimit",
       "chat.instructions.atLimit",
-      "chat.message.truncated",
       "credits.refusal.spendCap",
       "credits.spendCap.member",
       "credits.spendCap.studio",
@@ -22941,6 +23021,7 @@
     "sense": "move: move an object, block, crop area or the playhead",
     "keys": [
       "canvas.gate.remote",
+      "canvas.gate.remoteStay",
       "canvas.shortcuts.group.select",
       "members.follow.stoppedViewport",
       "spaces.document.blockHandle.dragTip",
@@ -22994,8 +23075,13 @@
       "canvas.template.product-hero-motion.description",
       "canvas.template.property-full-tour.step.more",
       "canvas.template.stop-motion-short.description",
+      "chat.agent.home.folderMissing",
       "canvas.understand.preset.video.motion.prompt",
       "chat.agent.roleDesc.storyboard_artist",
+      "chat.local.ending.local_folder_missing",
+      "chat.local.folderMissing",
+      "chat.local.moveHere",
+      "chat.local.moved",
       "chat.proposal.conflict.model",
       "credits.assignEmptyNotice.body",
       "credits.assignNote",
@@ -23501,7 +23587,9 @@
     "except": [
       "canvas.template.comic-drama-voice-line.node.line.prompt#note",
       "canvas.template.comic-drama-voice-line.prompt#note",
-      "canvas.template.talking-presenter.prompt#note"
+      "canvas.template.talking-presenter.prompt#note",
+      "chat.agent.home.localDesc",
+      "localAgents.intro"
     ],
     "exceptIn": {
       "ko": [
@@ -24528,6 +24616,8 @@
       "canvas.task.waitUpstream",
       "canvas.task.waitUpstreamEach",
       "chat.composer.sendWhileRunning",
+      "chat.local.step.plan",
+      "chat.local.step.undone",
       "server.mini_tool.lipSyncStepTooLong"
     ],
     "approved": {
@@ -24918,6 +25008,8 @@
     "except": [
       "canvas.generatePanel.cameraCommands",
       "canvas.miniTool.videoUI.retakePrompt",
+      "canvas.pose.words.facing.back",
+      "canvas.pose.words.facing.front",
       "canvas.template.bullet-time-mishap.description",
       "canvas.template.character-showcase-orbit.description",
       "canvas.template.mv-chorus-performance.description",
@@ -25118,6 +25210,7 @@
     "keys": [
       "chat.composer.sendWhileRunning",
       "chat.error.turnContentBlocked",
+      "chat.local.step.read",
       "chat.proposal.conflicted",
       "chat.tool.failure.pageEmpty",
       "chat.tool.failure.pageRefused",
@@ -25175,6 +25268,8 @@
       "canvas.task.failure.understand_over_cap",
       "canvas.task.failure.understand_unsupported_type",
       "canvas.understand.sourceGone",
+      "chat.agent.home.folderToMake",
+      "chat.agent.home.folderUse",
       "chat.empty.role.character.intro",
       "chat.empty.role.character.quick.q1",
       "chat.load.failedBody",
@@ -25661,6 +25756,7 @@
     "keys": [
       "canvas.miniTool.panel.outputsNote",
       "canvas.shortcuts.row.cancelNote",
+      "chat.local.step.placed",
       "chat.proposal.place",
       "spaces.sizeCap.proposal",
       "spaces.threeD.generateDialog.descriptionBlank",
@@ -25784,6 +25880,7 @@
       "chat.proposal.totalAtLeast",
       "chat.proposal.totalAtMost",
       "chat.proposal.totalLeftOut",
+      "localAgents.needsPackages",
       "model-catalog:switchHints.happywan-image-to-video.prime",
       "model-catalog:switchHints.happywan-motion-control.prime",
       "model-catalog:switchHints.happywan-reference-to-video.prime",
@@ -25845,11 +25942,23 @@
     "en": "\\b(re)?runs?\\b",
     "except": [
       "canvas.miniTool.panel.slotTooLong",
+      "canvas.pose.preset.run",
       "canvas.template.extreme-sports-run.description",
       "canvas.template.extreme-sports-run.name",
       "canvas.template.seamless-bridge.step.join",
       "canvas.template.section-mapped-score.step.join",
+      "chat.agent.home.label",
+      "chat.agent.home.localDesc",
+      "chat.agent.home.noProgram",
+      "chat.agent.home.program",
+      "chat.local.elsewhere",
+      "chat.local.ending.local_no_program",
+      "chat.local.itsProgram",
+      "chat.local.moved",
+      "chat.local.step.command",
       "chat.tool.failure.accountKey",
+      "localAgents.getClient.body",
+      "localAgents.intro",
       "spaces.sizeCap.compound"
     ],
     "accepted": {
@@ -26120,6 +26229,7 @@
       "canvas.annotation.replyPlaceholder",
       "canvas.annotation.targetGone",
       "canvas.mediaAnnotation.replies",
+      "chat.local.step.replied",
       "notifications.headline.annotationReply",
       "notifications.headline.commentReply",
       "spaces.document.comment.deleteReply",
@@ -26153,6 +26263,7 @@
     "family": "reply",
     "en": "\\b(reply|replies|replied|replying)\\b",
     "except": [
+      "chat.message.truncated",
       "server.mail.footer"
     ],
     "accepted": {
@@ -26494,7 +26605,7 @@
       ]
     },
     "family": "detail",
-    "en": "\\bdetails?\\b",
+    "en": "(?<!\\{)\\bdetails?\\b",
     "except": [
       "canvas.understand.preset.image.describe.prompt",
       "canvas.understand.preset.video.motion.prompt",
@@ -30969,6 +31080,143 @@
       "ar": [
         "جانب",
         "جوانب"
+      ]
+    }
+  },
+  {
+    "id": "local-agent",
+    "sense": "local Agent: an Agent that a program on the user's own computer runs",
+    "en": "\\blocal Agents?\\b",
+    "approved": {
+      "zh-CN": "本地智能体",
+      "zh-TW": "本機智能體",
+      "ja": "ローカルエージェント",
+      "ko": "로컬 에이전트",
+      "ru": "локальный агент",
+      "uk": "локальний агент",
+      "th": "เอเจนต์ในเครื่อง",
+      "es": "agente local",
+      "pt-BR": "agente local",
+      "de": "lokaler Agent",
+      "fr": "agent local",
+      "tr": "yerel ajan",
+      "ar": "وكيل محلي"
+    },
+    "forbidden": {
+      "zh-CN": [
+        "外置智能体",
+        "外部智能体"
+      ],
+      "zh-TW": [
+        "外部智能體"
+      ]
+    },
+    "family": "local-agent",
+    "accepted": {
+      "ru": [
+        "локальны* агент*"
+      ],
+      "uk": [
+        "локальн* агент*"
+      ],
+      "fr": [
+        "agents locaux"
+      ],
+      "es": [
+        "agentes locales"
+      ],
+      "pt-BR": [
+        "agentes locais"
+      ],
+      "de": [
+        "lokale* Agenten"
+      ],
+      "tr": [
+        "yerel ajan*"
+      ],
+      "ar": [
+        "الوكلاء المحليون",
+        "الوكلاء المحليين"
+      ]
+    }
+  },
+  {
+    "id": "project-folder",
+    "sense": "project folder: the folder on the user's computer that a local Agent works in for one Project",
+    "en": "\\bproject folder\\b",
+    "approved": {
+      "zh-CN": "项目文件夹",
+      "zh-TW": "專案資料夾",
+      "ja": "プロジェクトフォルダー",
+      "ko": "프로젝트 폴더",
+      "ru": "папка проекта",
+      "uk": "папка проєкту",
+      "th": "โฟลเดอร์โปรเจกต์",
+      "es": "carpeta del proyecto",
+      "pt-BR": "pasta do projeto",
+      "de": "Projektordner",
+      "fr": "dossier du projet",
+      "tr": "proje klasörü",
+      "ar": "مجلد المشروع"
+    },
+    "forbidden": {},
+    "family": "project-folder",
+    "accepted": {
+      "ru": [
+        "папк* проекта"
+      ],
+      "uk": [
+        "папк* проєкту"
+      ],
+      "tr": [
+        "proje klasör*"
+      ],
+      "de": [
+        "Projektordner*"
+      ]
+    }
+  },
+  {
+    "id": "desktop-app",
+    "sense": "desktop app: our app installed on the user's computer",
+    "en": "\\bdesktop app\\b",
+    "approved": {
+      "zh-CN": "桌面版",
+      "zh-TW": "桌面版",
+      "ja": "デスクトップアプリ",
+      "ko": "데스크톱 앱",
+      "ru": "приложение для компьютера",
+      "uk": "застосунок для комп’ютера",
+      "th": "แอปเดสก์ท็อป",
+      "es": "aplicación de escritorio",
+      "pt-BR": "aplicativo para desktop",
+      "de": "Desktop-App",
+      "fr": "application de bureau",
+      "tr": "masaüstü uygulaması",
+      "ar": "تطبيق سطح المكتب"
+    },
+    "forbidden": {},
+    "family": "desktop-app",
+    "accepted": {
+      "pt-BR": [
+        "aplicativo do Breatic para desktop"
+      ],
+      "tr": [
+        "masaüstü uygulama*"
+      ],
+      "ru": [
+        "приложени* для компьютера",
+        "приложени* Breatic для компьютера"
+      ],
+      "uk": [
+        "застосунк* для комп’ютера",
+        "застосунок Breatic для комп’ютера"
+      ],
+      "es": [
+        "aplicaciones de escritorio"
+      ],
+      "ar": [
+        "تطبيق Breatic لسطح المكتب"
       ]
     }
   },

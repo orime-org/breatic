@@ -204,6 +204,22 @@ describe('a copy across columns', () => {
     expect(shapeOf(editor.document as never)).toEqual(['lead', '[beta|gamma]', '¶']);
   });
 
+  it.each([['a column', columnsBlock(['x'], ['y'])], ['a line under a list item', { type: 'bulletListItem', content: 'item', children: [para('x')] }]] as const)('of columns that hold a table is refused in %s', async (_where, target) => {
+    const cells = tableBlock({ rows: [{ cells: ['cell'] }] });
+    for (const [group, first, last] of [[columnsBlock({ blocks: [cells] }, ['alpha'], ['beta']), 'cell', 'beta'], [columnsBlock(['alpha'], ['beta'], { blocks: [cells] }), 'alpha', 'cell']] as const) {
+      const source = await openReady([group]);
+      const formats = copied(source, positionOf(source, first, 0), positionOf(source, last, last.length));
+      const editor = await openReady([target]);
+      const before = editor.prosemirrorView.state.doc;
+      caretAt(editor, 'x');
+      pasteFormats(editor, formats);
+      await settled();
+      expect(editor.prosemirrorView.state.doc.eq(before)).toBe(true);
+      expect(toast.warning).toHaveBeenLastCalledWith(refusal());
+      vi.mocked(toast.warning).mockClear();
+    }
+  });
+
   it('is refused in a column', async () => {
     const source = await openReady([columnsBlock(['alpha', 'beta'], ['gamma', 'delta'])]);
     const formats = copied(source, positionOf(source, 'beta', 0), positionOf(source, 'gamma', 5));

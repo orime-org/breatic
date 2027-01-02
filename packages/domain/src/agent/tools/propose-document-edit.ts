@@ -23,16 +23,18 @@ import {
   extractElementSchema,
   hasWords,
   occurrences,
+  readDocumentSchema,
   SETTING_FIELDS,
   SETTING_KINDS,
+  type AgentRunsOn,
   type ChatDocumentBlock,
   type DocumentProposal,
   type ProposalRefused,
   type ProposedSettingCard,
+  type ReadDocument,
 } from "@breatic/shared";
 
 import { turnedAway } from "@domain/agent/tools/failure.js";
-import { readDocumentSchema, type ReadDocument } from "@domain/agent/tools/read-document.js";
 
 /** What the tool answers with: the proposal, or why it was refused. */
 export type DocumentProposalAnswer = (DocumentProposal & { placed: true }) | ProposalRefused;
@@ -339,6 +341,16 @@ export function renderDocumentProposalForModel(answer: DocumentProposalAnswer): 
     : `That proposal was refused, so nothing is on screen. ${answer.reason}`;
 }
 
+/**
+ * The line a local Agent reads back, whose edit lands by itself (inner#2487).
+ * @param answer - What the tool answered.
+ * @returns A sentence saying it is in the document, or why it is not.
+ * @throws {never} Never.
+ */
+function renderLandedEditForModel(answer: DocumentProposalAnswer): string {
+  return answer.placed ? "It is in the document." : `That was refused, so nothing changed in the document. ${answer.reason}`;
+}
+
 /** What this tool is handed in its context: each document as this conversation last read it. */
 export interface ProposeDocumentContext extends Record<string, unknown> {
   readDocuments: ReadDocument[];
@@ -366,21 +378,27 @@ function readDocumentOf(spaceId: string, context: ProposeDocumentContext): ReadD
 
 /**
  * The document proposal tool.
+ * @param runsOn - Where the Agent runs: a local one's edit lands without a card (inner#2487).
  * @returns The tool.
  * @throws {never} Never.
  */
-export function makeProposeDocumentEdit(): Tool<DocumentEditInput, DocumentProposalAnswer, ProposeDocumentContext> {
+export function makeProposeDocumentEdit(runsOn: AgentRunsOn = "online"): Tool<DocumentEditInput, DocumentProposalAnswer, ProposeDocumentContext> {
+  const local = runsOn === "local";
   return tool({
     description:
-      "Propose a comment on, a rewrite of, or an insert into a document Space, as a card the user applies with " +
-      "one press. Name the document by its `space_id` from the Space list, and read it first: the proposal is " +
+      (local
+        ? "Put a comment on, a rewrite of, or an insert into a document Space; it is there as soon as the check passes. "
+        : "Propose a comment on, a rewrite of, or an insert into a document Space, as a card the user applies with one press. ") +
+      "Name the document by its `space_id` from the Space list, and read it first: the proposal is " +
       "checked against the blocks this conversation last read of it, where each top-level block follows a " +
       "<!-- b:N --> marker: name a block by that N. A comment hangs on " +
       "words in one block and the user can reply to it or resolve it; a rewrite replaces one whole block with " +
       "your Markdown; an insert adds Markdown -- paragraphs, headings (#, ## and ### only: the document has three " +
       "levels, and deeper ones land as ###), lists, a table, a formula (LaTeX between $$ inside a line, or with " +
       "$$ on lines of their own for one on its own line; a single $ is a character) -- after a block or at the " +
-      "end. Nothing changes in the document until the user presses the card. One proposal per change: several " +
+      "end. " +
+      (local ? "" : "Nothing changes in the document until the user presses the card. ") +
+      "One proposal per change: several " +
       "changes are several calls, and content that follows one place -- a run of paragraphs, several scenes -- " +
       "goes in one insert, in the order it reads. An image, video or audio in the Markdown lands only when its " +
       "address is in our storage (a file uploaded or saved here); an outside link is left out. " +
@@ -391,7 +409,7 @@ export function makeProposeDocumentEdit(): Tool<DocumentEditInput, DocumentPropo
     inputSchema: documentEditInputSchema,
     contextSchema: proposeDocumentContextSchema,
     metadata: { runningLine: "chat.tool.proposingDocumentEdit" },
-    toModelOutput: ({ output }) => ({ type: "text", value: renderDocumentProposalForModel(output) }),
+    toModelOutput: ({ output }) => ({ type: "text", value: local ? renderLandedEditForModel(output) : renderDocumentProposalForModel(output) }),
     execute: (
       input: DocumentEditInput,
       // The signal is unused: the check reads only what the context holds.

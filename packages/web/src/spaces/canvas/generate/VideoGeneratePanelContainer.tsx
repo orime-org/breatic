@@ -35,7 +35,7 @@ import {
 import { useShots, useShotWords } from '@web/data/yjs/use-storyboard';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
 import { useTranslation } from '@web/i18n/use-translation';
-import { toast } from '@web/lib/toast';
+import { LONG_TOAST_MS, toast } from '@web/lib/toast';
 import { useCanvasSession, useCanvasSessionStore } from '@web/spaces/canvas/canvas-context';
 import {
   finalModelOf,
@@ -428,7 +428,10 @@ function VideoGeneratePanelBody({
   const estimateMentioned = spec ? (shots ?? []).flatMap((shot) => mentionedSourceIds(shot.prompt, vm.references)) : atMentioned;
   const estimateUrls = mentionedReferenceUrls({ references: vm.references, atMentioned: new Set(estimateMentioned), nodes });
   const estimateInput = videoEstimateInput({ ...vm, referenceUrls: estimateUrls }, extractPromptText(sentPrompt));
-  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId);
+  const { creditText, creditDetail, refusalText, latestRefusal } = useRunCheck(vm.modelEntry, estimateInput, catalog?.credit_multiplier ?? 1, projectId, nodes, {
+    references: vm.references.filter((row) => estimateMentioned.includes(row.sourceNodeId)),
+    slots: vm.slots.map((slot) => VIDEO_SLOTS[slot]),
+  });
   // The picked slot URLs are a fresh object per view-model build, on the same
   // terms as the references above — at most one short string per slot, so a
   // stringify key is cheap and exact. Before the slots were collected into one
@@ -848,7 +851,7 @@ function VideoGeneratePanelBody({
       inputRefusal: latestRefusal.current,
     });
     if (verdict?.message !== undefined) {
-      toast.warning(verdict.message);
+      toast.warning(verdict.message, { duration: LONG_TOAST_MS });
       return;
     }
     if (verdict != null) {

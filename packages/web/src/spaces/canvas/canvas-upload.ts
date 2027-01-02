@@ -8,7 +8,7 @@ import {
   uploadableFormatList,
   reduceMediaType,
 } from '@breatic/shared';
-import type { MiniToolUploadTag } from '@web/data/upload/ingest-upload';
+import type { MiniToolUploadTag, NodeUploadTag } from '@web/data/upload/ingest-upload';
 import { docName } from '@web/data/yjs/manager';
 import { canAdd, type SpaceWriteResult } from '@web/data/yjs/space-write';
 import {
@@ -209,8 +209,8 @@ export interface FillNodeDeps {
    * this fill (inner#1303 §6.7); this fill ends it.
    */
   markOp: string;
-  /** A browser mini-tool's tag, when its export is what is being uploaded. */
-  tag?: MiniToolUploadTag;
+  /** What a file made in the browser carries: its mini-tool, or the figures of a pose image. */
+  tag?: NodeUploadTag;
   /** Called when a media upload was refused before the server opened it, which the node's mark says. */
   onRefused?: () => void;
 }

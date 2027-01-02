@@ -25,6 +25,8 @@ const RELAXED = [
   "seedance-2.5-flash-text-to-video", "seedance-2.5-flash-image-to-video",
   "seedance-2.6-text-to-video", "seedance-2.6-image-to-video",
   "seedance-2.0-fast-text-to-video", "seedance-2.0-fast-image-to-video",
+  "magi-2-text-to-video", "magi-2-image-to-video", "magi-2-reference-to-video",
+  "magi-2.5-text-to-video", "magi-2.5-image-to-video", "magi-2.5-reference-to-video",
 ];
 
 it("is a switch, off by default, on the models the gateway can run with looser moderation", () => {
@@ -36,7 +38,7 @@ it("is a switch, off by default, on the models the gateway can run with looser m
   }
 });
 
-interface Setup { params: Record<string, unknown>; durations?: Record<string, number[]> }
+interface Setup { params: Record<string, unknown>; prompt?: string; durations?: Record<string, number[]> }
 const PNG = "https://a.example/a.png";
 const MP4 = "https://a.example/a.mp4";
 const MP3 = "https://a.example/a.mp3";
@@ -74,6 +76,8 @@ const LIMITED: [model: string, setting: string, refused: Setup, taken: Setup][] 
   ["minimax-h3-reference-to-video", "references", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], images: [PNG] }, durations: { audios: [5] } }],
   ["minimax-h3-reference-to-video", "references", { params: { audios: [MP3] }, durations: { audios: [5] } }, { params: { audios: [MP3], videos: [MP4] }, durations: { audios: [5] } }],
   ["minimax-h3-reference-to-video", "references", { params: { images: nine, videos: three, audios: [MP3] } }, { params: { images: nine, videos: three } }],
+  ...["text", "image", "reference"].map((from): [string, string, Setup, Setup] =>
+    [`magi-2-${from}-to-video`, "prompt", { params: {}, prompt: "x".repeat(8001) }, { params: {}, prompt: "x".repeat(8000) }]),
 ];
 
 /**
@@ -85,7 +89,7 @@ const LIMITED: [model: string, setting: string, refused: Setup, taken: Setup][] 
  */
 function refusal(name: string, setup: Setup, relaxed: boolean): ReturnType<typeof vendorRefusal> {
   const params = resolvedParams(models.find((m) => m.name === name)!, { ...setup.params, relaxed_moderation: relaxed });
-  return vendorRefusal(provider.pricingRules(name).rejects ?? [], { params, prompt: "a fox", durations: setup.durations ?? {}, placeholders: [], durationsMissing: [] });
+  return vendorRefusal(provider.pricingRules(name).rejects ?? [], { params, prompt: setup.prompt ?? "a fox", durations: setup.durations ?? {}, placeholders: [], durationsMissing: [] });
 }
 
 it.each(LIMITED)("%s with the switch on is refused by its %s at %j and taken at %j", async (name, setting, refused, taken) => {
@@ -137,7 +141,7 @@ describe.each(RELAXED)("%s", (name) => {
   it("runs on WaveSpeed and OpenRouter with the switch off alone", async () => {
     const rules = provider.pricingRules(name);
     const bindings = provider.config.models[name]!;
-    expect(bindings.length).toBeGreaterThan(0);
+    expect(bindings.length, name).toBeGreaterThan(0);
     for (const { upstream } of bindings) {
       expect(await rejectedInput(rules, upstream, run(true)), upstream).toEqual({ param: "relaxed_moderation", value: true });
       expect(await rejectedInput(rules, upstream, run(false)), upstream).not.toMatchObject({ param: "relaxed_moderation" });

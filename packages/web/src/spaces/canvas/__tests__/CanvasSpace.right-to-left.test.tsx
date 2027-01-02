@@ -125,6 +125,7 @@ describe('the interface floating on a right-to-left page\'s canvas', () => {
     ['a mini-tool\'s panel', '[data-testid="mini-tool-panel-title"]', () => openTool('image.crop')],
     ['the transcribe panel', '[data-testid="transcribe-panel-title"]', () => session().openTranscribePanel('n1'), [SOUND]],
     ['the empty image panel', '[data-testid="empty-image-exit"]', () => session().openEmptyImagePanel('n1')],
+    ['the pose panel', '[data-testid="pose-exit"]', () => session().openPosePanel('n1', { v: 1, w: 64, h: 64, figures: [] })],
     ['the history panel', '[data-testid="node-history-close"]', () => session().openHistoryPanel('n1')],
     ['the task panel', '[data-testid="node-task-panel-title"]', () => session().openTaskPanel('n1', 'running')],
     ['an open sticky', '[data-testid="annotation-sticky"]', () => session().openAnnotationPanel('n1'), [NOTE]],

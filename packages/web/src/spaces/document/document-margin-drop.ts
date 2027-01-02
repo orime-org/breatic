@@ -41,7 +41,7 @@ function distanceTo(x: number, y: number, box: DOMRect): number {
  * @param event - The drag event over the scroll area.
  */
 function resend(view: EditorView, event: DragEvent): void {
-  const box = (view.dom.firstElementChild ?? view.dom).getBoundingClientRect();
+  const box = (view.dom.querySelector('.bn-block-group') ?? view.dom).getBoundingClientRect();
   const held = Object.assign(new Event(event.type, event), {
     clientX: Math.min(Math.max(event.clientX, box.left), box.right),
     clientY: Math.min(Math.max(event.clientY, box.top), box.bottom),

@@ -13,7 +13,7 @@ import type { Hono } from "hono";
 import { Queue, type Job, type JobsOptions } from "bullmq";
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it, vi } from "vitest";
 import {
-  createPgClient, createQueue, getMembershipLimits, getNodeTaskConfig, getRedis, getStorageAdapter, initCore, initLogger,
+  createPgClient, createQueue, generationAdmissionRepo, getMembershipLimits, getNodeTaskConfig, getRedis, getStorageAdapter, initCore, initLogger,
   loadLocales, logger, revokeSession, sessionCookieName, setSession,
 } from "@breatic/core";
 import type * as shared from "@breatic/shared";
@@ -464,5 +464,35 @@ describe("a mini-tool on a full storage (inner#1040 L2)", () => {
     const again = await post(f);
     expect(again.status).toBe(201);
     expect(await again.json()).toEqual(await first.json());
+  });
+});
+
+describe("planned POST while new generation is paused (inner#2522)", () => {
+  it("refuses a new run with 503 generation_paused and opens no task, row, hold or job", async () => {
+    const f = await seed();
+    await generationAdmissionRepo.pause("planned-new");
+    try {
+      const response = await post(f);
+      expect(response.status, await response.clone().text()).toBe(503);
+      expect(((await response.json()) as { error: Record<string, unknown> }).error).toMatchObject({ code: 503, reason: "generation_paused" });
+      expect(response.headers.get("Retry-After")).toMatch(/^[1-9]\d*$/);
+      expect(await counts(f)).toEqual({ tasks: 0, rows: 0, holds: 0, queue: 0 });
+    } finally {
+      await generationAdmissionRepo.resume("planned-new");
+    }
+  });
+
+  it("answers a run accepted before the pause, resent under a new press, with its stored run", async () => {
+    const f = await seed();
+    await accepted(f, await post(f));
+    const original = await parent(f);
+    await generationAdmissionRepo.pause("planned-replay");
+    try {
+      await accepted(f, await post(f));
+      expect(await parent(f)).toEqual(original);
+      expect(await counts(f)).toEqual({ tasks: 1, rows: 1, holds: 1, queue: 1 });
+    } finally {
+      await generationAdmissionRepo.resume("planned-replay");
+    }
   });
 });

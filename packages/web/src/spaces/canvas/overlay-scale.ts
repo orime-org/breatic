@@ -93,6 +93,30 @@ export const COUNTS_COLUMN_FLOW_DEPTH =
   (COUNTS_CELLS * COUNTS_COLUMN_WIDTH + (COUNTS_CELLS - 1) * COUNTS_CELL_GAP) /
   OVERLAY_SCALE_FLOOR_ZOOM;
 
+/** One square of the row of results under a node (`NodeResultStrip`), in screen pixels. */
+export const RESULT_CELL_SIZE = 46;
+/** The gap between two squares of it. */
+export const RESULT_CELL_GAP = 4;
+/** The gap between the node and the row. */
+export const RESULT_STRIP_GAP = 8;
+/** How many squares a row holds before the next one starts. */
+export const RESULTS_PER_ROW = 8;
+/** The tallest the rows are drawn; more of them scroll. */
+export const RESULT_ROWS_MAX = 173;
+
+/**
+ * The farthest the row of a node's results reaches below the node in flow
+ * coordinates, at any zoom, as {@link COUNTS_COLUMN_FLOW_DEPTH} is worked out.
+ * @param results - How many results the node holds.
+ * @returns The depth, zero for a node that draws no row.
+ */
+export function resultStripFlowDepth(results: number | undefined): number {
+  if (results === undefined || results < 2) return 0;
+  const rows = Math.ceil(results / RESULTS_PER_ROW);
+  const drawn = Math.min(rows * (RESULT_CELL_SIZE + RESULT_CELL_GAP) - RESULT_CELL_GAP, RESULT_ROWS_MAX);
+  return (RESULT_STRIP_GAP + drawn) / OVERLAY_SCALE_FLOOR_ZOOM;
+}
+
 /** Gap the user sees between the column and whatever is anchored past it. */
 const CLEARANCE = 8;
 

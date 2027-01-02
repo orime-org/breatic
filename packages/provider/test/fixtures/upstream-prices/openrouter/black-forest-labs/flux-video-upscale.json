@@ -1,0 +1,11 @@
+{
+  "source": "https://openrouter.ai/api/v1/videos/models",
+  "price": {
+    "provider_slug": "black-forest-labs",
+    "discount": 0,
+    "pricing_skus": {
+      "cents_per_megapixel_second_precise": "3.5",
+      "cents_per_megapixel_second_creative": "5"
+    }
+  }
+}

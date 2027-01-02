@@ -26,6 +26,8 @@ interface ChatComposerProps {
   conversationId?: string | null;
   /** The Project the conversation is in; with a conversation, the model picker is shown (#1363). */
   projectId?: string;
+  /** The program a local Agent runs with, in the model picker's place. */
+  localProgram?: React.ReactNode;
   draft: string;
   /**
    * How far along the turn is, which decides what stands where Send does.
@@ -89,6 +91,7 @@ interface ChatComposerProps {
  * @param root0 - The component props.
  * @param root0.conversationId - The conversation the box writes into.
  * @param root0.projectId - The Project it is in, for the model picker.
+ * @param root0.localProgram - The program a local Agent runs with.
  * @param root0.draft - The current draft text in the input.
  * @param root0.turnPhase - How far along the turn is: idle, sending, running.
  * @param root0.stopping - A stop is on its way to the server.
@@ -107,6 +110,7 @@ interface ChatComposerProps {
 function ChatComposerInner({
   conversationId = null,
   projectId,
+  localProgram,
   draft,
   turnPhase = 'idle',
   stopping = false,
@@ -141,6 +145,7 @@ function ChatComposerInner({
     draft,
     attachments,
     readOnly: frozen,
+    placeholder: t(localProgram === undefined ? 'chat.composer.placeholder' : 'chat.local.placeholder'),
     ariaLabel: t('chat.composer.inputAria'),
     onChange,
     onEnter: () => submitRef.current(),
@@ -272,7 +277,9 @@ function ChatComposerInner({
           </Button>
         </div>
         <div className='flex min-w-0 shrink items-center gap-1'>
-          {conversationId !== null && projectId !== undefined ? (
+          {localProgram !== undefined ? (
+            localProgram
+          ) : conversationId !== null && projectId !== undefined ? (
             <ModelPicker conversationId={conversationId} projectId={projectId} />
           ) : null}
           {turnPhase === 'sending' ? (

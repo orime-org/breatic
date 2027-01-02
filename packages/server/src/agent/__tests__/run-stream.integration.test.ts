@@ -31,8 +31,10 @@ vi.mock("@breatic/core", async (importOriginal) => {
 });
 
 import crypto from "node:crypto";
+import { once } from "node:events";
+import net from "node:net";
 import { createRedisClient, env, initCore, type Redis } from "@breatic/core";
-import { chatSubscriber, closeChatSubscriberRedis, createRunStreams, getChatSubscriberRedis } from "@server/agent/run-stream.js";
+import { createRunStreams } from "@server/agent/run-stream.js";
 
 let publisherClient: Redis;
 let subscriberClient: Redis;
@@ -220,19 +222,58 @@ describe("a run's stream", () => {
   });
 });
 
-describe("the shared subscriber", () => {
-  it("takes every channel asked for while it connects, as when runs start right after the server", async () => {
-    // Whether a channel meets the connection half open is a matter of milliseconds, so it is tried over and over.
-    for (let round = 0; round < 15; round += 1) {
-      await closeChatSubscriberRedis();
-      const asked = [chatSubscriber().listen("run-stream-test:0", () => undefined)];
-      await new Promise<void>((resolve) => getChatSubscriberRedis().once("connect", () => resolve()));
-      for (const channel of [1, 2, 3]) {
-        asked.push(chatSubscriber().listen(`run-stream-test:${channel}`, () => undefined));
-        await new Promise((resolve) => setTimeout(resolve, 1));
-      }
-      await Promise.all(asked);
+describe("a connection that takes subscriptions", () => {
+  it("hears a channel asked for as it connects, before it is ready (inner#1858)", async () => {
+    const client = createRedisClient(env.REDIS_URL, { name: "connecting-test" });
+    const heard: string[] = [];
+    client.on("message", (channel) => heard.push(channel));
+    try {
+      client.connect().catch(() => {});
+      await once(client, "connect");
+      await client.subscribe("connecting");
+      await vi.waitFor(() => expect(client.status).toBe("ready"));
+      await publisherClient.publish("connecting", "x");
+      await vi.waitFor(() => expect(heard).toEqual(["connecting"]));
+    } finally {
+      client.disconnect();
     }
-    await closeChatSubscriberRedis();
   });
+
+  it("keeps one asked for on a connection that opened and died before it was ready (inner#1858)", async () => {
+    const target = new URL(env.REDIS_URL);
+    const open = new Set<net.Socket>();
+    let answering = false;
+    const proxy = net.createServer((incoming) => {
+      incoming.on("error", () => {});
+      open.add(incoming);
+      if (!answering) return;
+      const upstream = net.connect(Number(target.port), target.hostname);
+      upstream.on("error", () => {});
+      incoming.on("close", () => upstream.destroy());
+      upstream.on("close", () => incoming.destroy());
+      incoming.pipe(upstream).pipe(incoming);
+    });
+    await new Promise<void>((resolve) => { proxy.listen(0, "127.0.0.1", resolve); });
+    const through = new URL(env.REDIS_URL);
+    through.hostname = "127.0.0.1";
+    through.port = String((proxy.address() as net.AddressInfo).port);
+    const client = createRedisClient(through.toString(), { name: "half-open-test" });
+    const heard: string[] = [];
+    client.on("message", (channel) => heard.push(channel));
+    try {
+      client.connect().catch(() => {});
+      await vi.waitFor(() => expect(client.status).toBe("connect"));
+      const asked = client.subscribe("half-open");
+      answering = true;
+      await vi.waitFor(() => expect(open.size).toBeGreaterThan(0));
+      for (const socket of open) socket.destroy();
+      await asked;
+      await publisherClient.publish("half-open", "x");
+      await vi.waitFor(() => expect(heard).toEqual(["half-open"]));
+    } finally {
+      client.disconnect();
+      for (const socket of open) socket.destroy();
+      await new Promise((resolve) => proxy.close(resolve));
+    }
+  }, 15_000);
 });

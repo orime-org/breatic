@@ -499,7 +499,7 @@ describe('clipboardBoundingBox', () => {
   });
 
   it('falls back to the empty-node footprint for a node with no size', () => {
-    expect(clipboardBoundingBox([node('a', 'text', { x: 10, y: 20 })])).toEqual({ x: 10, y: 20, width: 288, height: 192 });
+    expect(clipboardBoundingBox([node('a', 'text', { x: 10, y: 20 })])).toEqual({ x: 10, y: 20, width: 288, height: 194 });
   });
 });
 

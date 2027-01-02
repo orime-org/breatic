@@ -5,8 +5,8 @@
  * A channel asked for while a connection is still opening (inner#1040), against a small Redis that answers in order.
  *
  * ioredis asks a new connection with INFO whether it is ready, and a connection that has already subscribed refuses
- * INFO. `patches/ioredis@5.11.1.patch` lets only the handshake through until the connection is ready, as ioredis 6
- * does; every other command waits and goes out in the order it was asked for.
+ * INFO. `patches/ioredis@5.11.1.patch` holds subscribing and unsubscribing until the connection is ready, as ioredis 6
+ * does, and they then go out in the order they were asked for.
  */
 
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";

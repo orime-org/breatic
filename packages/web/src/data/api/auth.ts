@@ -108,7 +108,7 @@ export interface SignupCodeSent {
 
 type RegisterResponse = RegisterCreated | SignupCodeSent;
 
-/** What the sign-up and recovery pages need to know about this deployment. */
+/** What pages need to know about this deployment. */
 export interface AuthOptions {
   /** An email sign-up proves the address with a code; recovery goes by email. */
   emailVerification: boolean;
@@ -120,6 +120,8 @@ export interface AuthOptions {
   desktopAppScheme: string;
   /** The desktop app's name, as the sign-in confirmation shows it. */
   desktopAppName: string;
+  /** Where the desktop app is downloaded; null while this deployment offers none. */
+  desktopDownloadUrl: string | null;
 }
 
 interface LoginResponse {

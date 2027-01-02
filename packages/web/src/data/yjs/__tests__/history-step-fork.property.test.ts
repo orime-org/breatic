@@ -60,6 +60,7 @@ type Op =
   | { op: 'set'; key: number; value: string }
   | { op: 'unset'; key: number }
   | { op: 'peerDelete'; at: number }
+  | { op: 'peerSet'; key: number; value: string }
   | { op: 'untracked'; at: number; text: string }
   | { op: 'step'; direction: Direction };
 
@@ -157,6 +158,9 @@ function apply(w: World, o: Exclude<Op, { op: 'step' }>): void {
       w.peer.transact(() => { peerText.delete(Math.min(o.at, peerText.length - 1), 1); });
       return;
     }
+    case 'peerSet':
+      w.peer.transact(() => { w.setKey(w.peer, `k${o.key}`, o.value); });
+      return;
     case 'untracked':
       w.doc.transact(() => { text.insert(Math.min(o.at, text.length), o.text); }, UNTRACKED);
       return;
@@ -171,6 +175,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ op: fc.constant('set' as const), key: fc.integer({ min: 0, max: 2 }), value: letters }) },
   { weight: 1, arbitrary: fc.record({ op: fc.constant('unset' as const), key: fc.integer({ min: 0, max: 2 }) }) },
   { weight: 1, arbitrary: fc.record({ op: fc.constant('peerDelete' as const), at: position }) },
+  { weight: 1, arbitrary: fc.record({ op: fc.constant('peerSet' as const), key: fc.integer({ min: 0, max: 2 }), value: letters }) },
   { weight: 1, arbitrary: fc.record({ op: fc.constant('untracked' as const), at: position, text: letters }) },
   { weight: 4, arbitrary: fc.record({ op: fc.constant('step' as const), direction: fc.constantFrom<Direction>('undo', 'redo') }) },
 );

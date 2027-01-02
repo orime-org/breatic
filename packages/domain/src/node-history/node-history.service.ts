@@ -11,7 +11,7 @@
 import * as repo from "@domain/node-history/node-history.repo.js";
 import { NotFoundError } from "@breatic/core";
 import { t } from "@breatic/shared";
-import type { DraftInfo, NodeHistoryEntity, NodeMediaNumbers, NodeResultCell } from "@breatic/shared";
+import type { DraftInfo, NodeHistoryEntity, NodeMediaNumbers, NodeResultCell, PoseScene } from "@breatic/shared";
 
 /**
  * Record a successful AIGC generation.
@@ -142,6 +142,7 @@ export async function recordGenerationFailure(opts: {
  * @param opts.metadata.size - Size of the uploaded file in bytes.
  * @param opts.metadata.mimeType - MIME type of the uploaded file.
  * @param opts.metadata.draft - The draft the content is, for a pasted copy of one (inner#2410, inner#2425).
+ * @param opts.metadata.pose - The figures of a pose image (inner#1827), brought back with it by a restore.
  * @param opts.media - The media numbers the upload landed on the node with (#2184).
  * @returns The stored entry plus whether this call is the one that wrote it.
  *   The flag is false on a replay and when the node's history already holds
@@ -160,6 +161,7 @@ export async function recordUpload(opts: {
     size?: number;
     mimeType?: string;
     draft?: DraftInfo;
+    pose?: PoseScene;
   };
   media: NodeMediaNumbers;
 }): Promise<{ entry: NodeHistoryEntity; inserted: boolean }> {

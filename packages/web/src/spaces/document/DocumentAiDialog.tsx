@@ -96,6 +96,7 @@ import { useTableFullscreen } from '@web/spaces/document/use-table-fullscreen';
 import { mediaUrlsOf, ourMediaPrefix, ourMediaPrefixReady, withMediaUrls } from '@web/spaces/document/document-external-media';
 import { inPlaceOf } from '@web/spaces/document/document-preview-styles';
 import { frameStaticTable } from '@web/spaces/document/document-table-nodes';
+import { takesAdd } from '@web/spaces/document/document-takes-add';
 import { onEditorSettled, useEditorSnapshot } from '@web/spaces/document/use-editor-snapshot';
 import { renderSlottedText, slotMarker } from '@web/lib/slotted-text';
 import { valuesLine } from '@web/lib/values-line';
@@ -614,7 +615,10 @@ function AiPanel({
       toast.warning(t(reasonKey(button.reason)));
       return;
     }
-    dispatch({ type: how, writable: writable && editor.isEditable });
+    const canWrite = writable && editor.isEditable;
+    // Asked before the panel closes, so an answer with no room keeps it.
+    if (canWrite && !takesAdd(editor.prosemirrorState)) return;
+    dispatch({ type: how, writable: canWrite });
   }, [dispatch, editor, t, writable]);
 
   return (

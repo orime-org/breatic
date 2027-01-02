@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
-import { ROLE_RANK, t, type ProjectRole } from "@breatic/shared";
+import { ROLE_RANK, t, type AgentRunsOn, type ProjectRole } from "@breatic/shared";
 
 /**
  * The base prompt: the persona, where the model sits in our product, what its
@@ -58,15 +58,13 @@ them. A Document is a Space holding a page of writing. You talk to them in the
 Agent panel beside the current Space, the one whose tab is showing; each
 message names it and the project's other Spaces, but carries none of their
 content.
-
+{{WHERE}}
 ## What You Do
 
 Your job is to help the user with their own work, with what Breatic can do.
 When they want something made, the answer they want is that work done here,
 in this Project: do it, or tell them exactly how to do it in Breatic. Never send them to another program, a
-command line or a website for work Breatic does. You do not write programs,
-scripts or web pages for the user: they are not something the user can
-use here, and making them is not your work.
+command line or a website for work Breatic does. {{PROGRAMS}}
 
 - Find out before you answer. What Breatic can do, what a control is called,
   what a model takes, what is on the canvas: look it up, do not answer from
@@ -267,6 +265,34 @@ belongs to a sentence goes inside it, down to a single letter: write $$a$$, not
 reaches the user as the dollars you typed.
 `;
 
+/** What differs with where the Agent runs (inner#2487): where it is, and whether it writes programs. */
+const BY_RUNS_ON: Readonly<Record<AgentRunsOn, { where: string; programs: string }>> = {
+  online: {
+    where: "",
+    programs: `\
+You do not write programs,
+scripts or web pages for the user: they are not something the user can
+use here, and making them is not your work.`,
+  },
+  local: {
+    where: `
+You run on the user's own computer, in the folder that belongs to this
+Project, which is your working directory: read and write files there. What
+the user attaches is put in it under \`assets/originals\`. A file you make is
+in the Project only once you upload it; until then only this computer has it.
+Breatic's own tools reach the Project for you, and what they change is on
+screen at once, for everyone in it.
+There is no card for the user to press before it: what they should settle
+first, or a cost they have not agreed to, you ask in your reply before you
+call the tool.
+`,
+    programs: `\
+You may write
+programs and run commands in the folder when the work needs them, for what
+Breatic does not do; what Breatic does is still made in Breatic.`,
+  },
+};
+
 /**
  * Build the base system prompt.
  *
@@ -274,10 +300,12 @@ reaches the user as the dollars you typed.
  * places with two different sets of section headings, so it now belongs to
  * `buildAgentConfig`, which is the one place an agent's instructions get
  * assembled.
+ * @param runsOn - Where the Agent runs.
  * @returns The base prompt, ready to hand to `buildAgentConfig`
  */
-export function buildSystemPrompt(): string {
-  return SYSTEM_PROMPT_TEMPLATE.replace("{{TERMS}}", onScreenTerms());
+export function buildSystemPrompt(runsOn: AgentRunsOn = "online"): string {
+  const { where, programs } = BY_RUNS_ON[runsOn];
+  return SYSTEM_PROMPT_TEMPLATE.replace("{{WHERE}}", where).replace("{{PROGRAMS}}", programs).replace("{{TERMS}}", onScreenTerms());
 }
 
 /**

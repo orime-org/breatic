@@ -6,6 +6,7 @@
  * how it keeps up with playback, and what leaves the video itself showing. The drawing is checked in the browser.
  */
 
+import { captureException } from '@sentry/react';
 import { act, render, screen } from '@testing-library/react';
 import { ReactFlowProvider, useStoreApi } from '@xyflow/react';
 import * as React from 'react';
@@ -23,6 +24,7 @@ const drawing = vi.hoisted(() => ({
   drawHeldFrame: vi.fn(),
   releasePreviewBackend: vi.fn(),
 }));
+vi.mock('@sentry/react', async (original) => ({ ...(await original<object>()), captureException: vi.fn() }));
 vi.mock('@web/spaces/canvas/mini-tool/adjust-export', async (original) => ({ ...(await original<object>()), ...drawing }));
 
 import { NodeVideoAdjustLayer } from '@web/spaces/canvas/mini-tool/NodeVideoAdjustLayer';
@@ -459,6 +461,19 @@ describe('when it cannot paint', () => {
     recover();
     draw(2);
     expect(drawing.drawHeldFrame).not.toHaveBeenCalled();
+  });
+
+  it('reports why once, however often the sliders try again (inner#1558)', async () => {
+    vi.mocked(captureException).mockClear();
+    const { draw } = await mount(WARM);
+    fail();
+    draw(1);
+    move({ ...WARM, contrast: 5 });
+    flush();
+    recover();
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: 'no context' }), {
+      tags: { area: 'mini_tool', tool: 'video.adjust', step: 'preview' },
+    });
   });
 
   it.each([

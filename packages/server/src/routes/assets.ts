@@ -35,6 +35,7 @@ import {
   isSceneModelMediaType,
   isSceneLookImageMediaType,
   isSceneLookPartKey,
+  poseSceneSchema,
   SceneLookMapSchema,
   SceneObjectValuesSchema,
   REQUEST_SHAPE_PARAMS,
@@ -203,6 +204,8 @@ const uploadTicketFields = z.object({
     })
     .optional(),
   derived: z.boolean().optional(),
+  /** The figures a pose image was drawn from, on a node's picture upload (inner#1827). */
+  pose: poseSceneSchema.optional(),
 });
 
 /**
@@ -259,6 +262,10 @@ const uploadTicketSchema = z
         path: ["tool_name"],
         message: "a mini-tool upload names its tool, and only a mini-tool upload does",
       });
+    }
+    // Only a picture the user made for a node is drawn from figures.
+    if (body.pose !== undefined && (body.node_id === undefined || body.purpose !== undefined || body.source !== undefined || !body.content_type.startsWith("image/"))) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pose"], message: "only a node's picture upload carries a pose", params: REQUEST_SHAPE_PARAMS });
     }
     // A Space placeholder names the Space type that holds it, and only a placeholder names one.
     if ((body.upload_id === undefined) !== (body.upload_target === undefined)) {

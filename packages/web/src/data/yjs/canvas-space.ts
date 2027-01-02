@@ -17,11 +17,13 @@ import {
   isMediaAnnotationNodeType,
 } from '@breatic/shared';
 
+import { KeepingUndoManager, type Staying, type UndoStep } from '@web/data/yjs/keeping-undo-manager';
 import { docName, getDoc } from '@web/data/yjs/manager';
 import { createDocScopedCache } from '@web/data/yjs/doc-scoped-cache';
 import { SCENE_ANALYSIS_APPLIED_PREFIX } from '@web/data/yjs/canvas-field-keys';
 import { runHistoryStep } from '@web/data/yjs/history-step';
 import {
+  poseSceneOf,
   usableUrls,
   writeNodeMedia,
   type NodeMediaFields,
@@ -190,6 +192,38 @@ export const CONTENT_WRITE = Symbol('content-write');
 export const MAX_UNDO_DEPTH = 50;
 
 /**
+ * The canvas's undo manager. A Group a step made stays while it holds a node
+ * the step did not put in: that node's position is counted from the Group's,
+ * so without it the node would stand elsewhere.
+ */
+class CanvasUndoManager extends KeepingUndoManager {
+  /**
+   * The Groups of a step that hold a node of somebody else.
+   * @param _step - The step.
+   * @param made - What the step made, as it is now.
+   * @returns Them.
+   */
+  protected override stays(_step: UndoStep, made: ReadonlySet<Y.Item>): Staying {
+    const nodes = this.doc.getMap<Y.Map<unknown>>(NODES_KEY);
+    const kept = [...nodes.values()].flatMap((node) => {
+      const joined = node._map.get('parentId');
+      const group = nodes.get(node.get('parentId') as string)?._item;
+      return joined && group && made.has(group) && !made.has(joined) ? [group] : [];
+    });
+    return { kept };
+  }
+
+  /**
+   * Whether an undo may delete an item that does not lie in what stays.
+   * @param item - The item.
+   * @returns True to allow it.
+   */
+  protected override mayGo(item: Y.Item): boolean {
+    return typeof item.parentSub !== 'string' || !item.parentSub.startsWith(SCENE_ANALYSIS_APPLIED_PREFIX);
+  }
+}
+
+/**
  * Create a per-space canvas undo manager scoped to the node + edge maps.
  * Captures only `CANVAS_UNDO`-origin transactions (this client's own
  * structural / metadata / name edits); remote collaborator writes carry the
@@ -221,11 +255,10 @@ export function createCanvasUndoManager(doc: Y.Doc): Y.UndoManager {
   const undoManager = withDestroyListenerCleanup(
     doc,
     () =>
-      new Y.UndoManager([nodesMap, edgesMap], {
+      new CanvasUndoManager([nodesMap, edgesMap], {
         trackedOrigins: new Set([CANVAS_UNDO]),
         captureTimeout: 0,
         captureTransaction: (tr) => !tr.meta.has(CANVAS_ROLLED_BACK),
-        deleteFilter: (item) => typeof item.parentSub !== 'string' || !item.parentSub.startsWith(SCENE_ANALYSIS_APPLIED_PREFIX),
       }),
   );
   undoManager.on('stack-item-added', () => {
@@ -1383,6 +1416,38 @@ export function readTextBodies(
 }
 
 /**
+ * Tells the words of a canvas's text nodes: all of them now, then a node's
+ * again on each change to it.
+ * @param projectId - Project the canvas space belongs to.
+ * @param spaceId - Canvas space to watch.
+ * @param tell - Takes the texts.
+ * @returns Stops watching.
+ */
+export function watchTextBodies(
+  projectId: string,
+  spaceId: string,
+  tell: (texts: readonly string[]) => void,
+): () => void {
+  const nodesMap = getDoc(docName.canvasSpace(projectId, spaceId)).getMap<Y.Map<unknown>>(NODES_KEY);
+  /**
+   * Tells the words of these nodes.
+   * @param ids - The nodes.
+   * @returns Nothing.
+   */
+  const tellOf = (ids: Iterable<string>): void => tell([...readTextBodies(projectId, spaceId, [...ids]).values()]);
+  /**
+   * Tells the words of the nodes a write touched.
+   * @param events - What it changed.
+   * @returns Nothing.
+   */
+  const onChange = (events: Y.YEvent<Y.AbstractType<unknown>>[]): void =>
+    tellOf(new Set(events.flatMap((event) => (event.target === nodesMap ? [...event.changes.keys.keys()] : [String(event.path[0])]))));
+  tellOf(nodesMap.keys());
+  nodesMap.observeDeep(onChange);
+  return () => nodesMap.unobserveDeep(onChange);
+}
+
+/**
  * Hand back a text node's body, repairing an empty seat on the way.
  *
  * This is the question an EDITOR asks — "give me the body I can bind to" —
@@ -1618,6 +1683,7 @@ export function setNodeExtractedText(
  * @param restored.run.results - The run's cells as the node carried them.
  * @param restored.run.resultIndex - The row's own cell among them.
  * @param restored.run.draft - The draft the row's result is (inner#2410, inner#2425), written back as the node's draft.
+ * @param restored.run.pose - The figures of a pose image (inner#1827), written back the same way.
  * @param restored.sourceAnimation - For a replacement (inner#2329): the Motion link that belongs to the new content,
  *   or null when it has none. Left out, the node's link is left as it is.
  */
@@ -1628,7 +1694,7 @@ export function restoreNodeMedia(
   restored: {
     content: string;
     media: NodeMediaFields;
-    run?: { results?: unknown; resultIndex?: unknown; draft?: unknown };
+    run?: { results?: unknown; resultIndex?: unknown; draft?: unknown; pose?: unknown };
     sourceAnimation?: unknown;
   },
 ): void {
@@ -1663,6 +1729,10 @@ export function restoreNodeMedia(
     }
     // The restored row's draft comes back with its content; an upload or a row of no draft takes it away (inner#2410).
     writeDraft(data, restored.run?.draft);
+    // So do its figures, and any other picture takes them away (inner#1827).
+    const pose = poseSceneOf(restored.run?.pose);
+    if (pose === undefined) data.delete('pose');
+    else data.set('pose', pose);
     if (restored.sourceAnimation === null) data.delete('sourceAnimation');
     else if (restored.sourceAnimation !== undefined) data.set('sourceAnimation', restored.sourceAnimation);
   }, CONTENT_WRITE));
@@ -1709,6 +1779,7 @@ export function selectNodeResult(projectId: string, spaceId: string, nodeId: str
     writeNodeMedia(data, cell.result);
     data.set('selectedResult', index);
     writeDraft(data, cell.result.draft);
+    data.delete('pose'); // no run makes a pose image
   }, CONTENT_WRITE));
 }
 
@@ -2159,6 +2230,10 @@ export interface NodePlacement {
   mediaHeight?: number;
   /** A text node's words, one line per paragraph. */
   bodyText?: string;
+  /** Whether the node has no picture, video, sound or model in it yet. */
+  empty?: boolean;
+  /** How many results the node's last run of several left on it. */
+  results?: number;
 }
 
 /**
@@ -2210,6 +2285,8 @@ export function readNodePlacements(projectId: string, spaceId: string): NodePlac
       mediaWidth: numberIn(data, 'mediaWidth'),
       mediaHeight: numberIn(data, 'mediaHeight'),
       bodyText: body instanceof Y.XmlFragment ? bodyToPlainText(body) : undefined,
+      empty: !(data instanceof Y.Map && data.get('content')),
+      results: data instanceof Y.Map ? validResultCells(data.get('results'))?.length : undefined,
     });
   });
   return out;

@@ -15,6 +15,7 @@ import type { ScenePeer, SceneSession, SceneSessionSnapshot } from '@web/data/yj
 import type { SocketState } from '@web/data/yjs/use-socket';
 import { useTranslation } from '@web/i18n/use-translation';
 import { useEditRightLost } from '@web/lib/edit-right';
+import { lazyPart } from '@web/lib/lazy-part';
 import { readSceneView, writeSceneView } from '@web/lib/scene-view-storage';
 import { toast } from '@web/lib/toast';
 import { cn } from '@web/lib/utils';
@@ -49,6 +50,7 @@ import type { ModelImportController, PreparedModel } from '@web/spaces/three-d/m
 import type { ModelSource } from '@web/spaces/three-d/model-source';
 import { budgetText, importErrorKey } from '@web/spaces/three-d/model-import-error-text';
 import { pageSceneUploads } from '@web/spaces/three-d/scene-uploads';
+import { SceneInspectorUnavailable, SceneModelImportUnavailable } from '@web/spaces/three-d/scene-parts-unavailable';
 import { SceneTaskList } from '@web/spaces/three-d/SceneTaskList';
 import { ModelImportError } from '@web/spaces/three-d/model-import-errors';
 
@@ -60,8 +62,8 @@ const MAP_BOTTOM = 61;
 const MAP_HEIGHT = 142;
 
 const SceneViewport = React.lazy(() => import('@web/spaces/three-d/viewport/SceneViewport'));
-const SceneInspector = React.lazy(() => import('@web/spaces/three-d/SceneInspector').then((module) => ({ default: module.SceneInspector })));
-const SceneModelImportHost = React.lazy(() => import('@web/spaces/three-d/SceneModelImportHost'));
+const SceneInspector = lazyPart('scene-inspector', async () => ({ default: (await import('@web/spaces/three-d/SceneInspector')).SceneInspector }), SceneInspectorUnavailable);
+const SceneModelImportHost = lazyPart('scene-import-dialog', () => import('@web/spaces/three-d/SceneModelImportHost'), SceneModelImportUnavailable);
 
 
 const lockIcon = <Lock className='size-4' />;
@@ -360,7 +362,8 @@ const SceneEditor = React.memo(function SceneEditor({ projectId, spaceId, myRole
       if (event.defaultPrevented || !ownsKeyboard(event.target) || event.isComposing || event.keyCode === 229) return;
       if (session.getSnapshot().status !== 'ready') return;
       const modifier = event.metaKey || event.ctrlKey;
-      const key = event.key.toLowerCase();
+      // A keydown the browser sends when it fills a field names no key.
+      const key = event.key?.toLowerCase();
       if (event.key === 'Escape') {
         if (event.repeat) return;
         event.preventDefault();
