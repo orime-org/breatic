@@ -245,10 +245,10 @@ const PurchaseLine = React.memo(function PurchaseLine({
         // assigned — abandoned, failed, or still being paid for — reads as
         // something left to do.
         //
-        // A purchase on its way out of the account says where it stands
-        // instead. Those three carry no designation — the database refuses
-        // one — so "Unassigned" there sends the user to the assign screen,
-        // which does not list them.
+        // A purchase on its way out of the account, or invalidated, says where
+        // it stands instead. Those four carry no designation — the database
+        // refuses one — so "Unassigned" there sends the user to the assign
+        // screen, which does not list them.
         //
         // Then where it points, while it still has something to point: a pack
         // spent to nothing has no credits to give a Studio, so whether it was
@@ -260,7 +260,7 @@ const PurchaseLine = React.memo(function PurchaseLine({
         // for that state: one key names it, and both screens read that key.
         purchase.lifecycle === null
           ? undefined
-          : REFUND_LIFECYCLES.has(purchase.lifecycle)
+          : purchase.lifecycle === 'invalidated' || REFUND_LIFECYCLES.has(purchase.lifecycle)
             ? t(`credits.lifecycle.${purchase.lifecycle}`)
             : purchase.designatedStudioName !== null
               ? withNames(t, 'credits.assignedTo', {

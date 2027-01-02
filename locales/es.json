@@ -23,6 +23,7 @@
       "none": "No hay créditos suficientes. Recarga créditos para continuar.",
       "held_by_running": "Créditos reservados por tareas en curso: {held}. Disponibles ahora: {available}.",
       "granted_elsewhere": "Tus créditos fueron un obsequio y solo se pueden usar en tu estudio personal.",
+      "lot_invalidated": "Este paquete de créditos ya no es válido.",
       "refund_already_asked": "Ya se solicitó el reembolso de esta compra.",
       "refund_restored": "Los créditos de esta compra se restauraron porque no se pudo completar el reembolso, así que ya no se puede reembolsar.",
       "refund_not_purchased": "Estos créditos fueron un obsequio y no se pagaron, así que no hay nada que reembolsar.",
@@ -6486,7 +6487,8 @@
       "depleted": "Agotados",
       "refund_pending": "En revisión",
       "refunding": "Reembolso en curso",
-      "refunded": "Reembolsados"
+      "refunded": "Reembolsados",
+      "invalidated": "Ya no es válido"
     },
     "billingOff": {
       "title": "Una instalación autoalojada no cobra créditos",

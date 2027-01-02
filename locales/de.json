@@ -23,6 +23,7 @@
       "none": "Nicht genügend Credits. Lade Credits auf, um fortzufahren.",
       "held_by_running": "Laufende Aufgaben halten {held} Credits zurück. Derzeit verfügbar: {available}.",
       "granted_elsewhere": "Du hast deine Credits nicht gekauft, sondern erhalten. Sie gelten nur in deinem persönlichen Studio.",
+      "lot_invalidated": "Dieses Credit-Paket ist nicht mehr gültig.",
       "refund_already_asked": "Für diesen Kauf wurde bereits eine Erstattung beantragt.",
       "refund_restored": "Nach einer fehlgeschlagenen Erstattung wurden die Credits diesem Kauf wieder gutgeschrieben. Er kann daher nicht mehr erstattet werden.",
       "refund_not_purchased": "Diese Credits hast du erhalten, nicht bezahlt. Es gibt also nichts zu erstatten.",
@@ -6486,7 +6487,8 @@
       "depleted": "Verbraucht",
       "refund_pending": "In Prüfung",
       "refunding": "Wird erstattet",
-      "refunded": "Erstattet"
+      "refunded": "Erstattet",
+      "invalidated": "Nicht mehr gültig"
     },
     "billingOff": {
       "title": "Eine selbst gehostete Installation berechnet keine Credits",

@@ -1763,6 +1763,28 @@ describe('the credits overlay, section by section', () => {
           within(body).queryByRole('button', { name: /refund/i }),
         ).toBeNull();
       });
+
+      it.each(['payment', 'gift', 'enterprise'] as const)('says an invalidated %s pack is no longer valid', async (sourceKind) => {
+        fetchCreditLots.mockResolvedValue({
+          items: [
+            lot({
+              sourceKind,
+              lifecycle: 'invalidated',
+              remainingCredits: '0.000000' as CreditDecimal,
+              designatedStudioId: null,
+              designatedStudioName: null,
+            }),
+          ],
+          nextCursor: null,
+        });
+        await openOn('refunds');
+        const body = await panel();
+
+        expect(body).toHaveTextContent('No longer valid');
+        expect(
+          within(body).queryByRole('button', { name: /refund/i }),
+        ).toBeNull();
+      });
     });
 
     // Unassigning is the one thing a buyer can do about a refusal, so the row

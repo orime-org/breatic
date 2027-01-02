@@ -72,7 +72,7 @@ function noteOf(
 ): string | null {
   if (refusal === null) return null;
   if (refusal === 'offline_contract') return t('credits.refundReason.offlineContract');
-  if (refusal === 'already_asked') {
+  if (refusal === 'already_asked' || refusal === 'invalidated') {
     return t(`credits.lifecycle.${lot.lifecycle}`);
   }
   if (refusal === 'already_spent') {

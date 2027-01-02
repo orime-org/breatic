@@ -438,6 +438,25 @@ describe('the purchase history', () => {
     expect(rows[1]?.textContent).not.toContain('Used up');
   });
 
+  it('says a pack taken back is no longer valid, with nothing left to do about it', async () => {
+    history.mockResolvedValue({
+      items: [
+        row({
+          lifecycle: 'invalidated',
+          remainingCredits: '0.000000' as CreditDecimal,
+          designatedStudioId: null,
+          designatedStudioName: null,
+        }),
+      ],
+      nextCursor: null,
+    });
+    renderHistory();
+    const only = await screen.findByTestId('purchase-row');
+
+    expect(only.textContent).toContain('No longer valid');
+    expect(only.textContent).not.toContain('Unassigned');
+  });
+
   it('says it on the row while another page is still coming', async () => {
     // The sentence belongs to the purchase, so it does not wait on a count of
     // the whole list the way a figure at the foot of the screen would.

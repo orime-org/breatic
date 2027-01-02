@@ -23,6 +23,7 @@
       "none": "Crédits insuffisants. Rechargez vos crédits pour continuer.",
       "held_by_running": "Crédits bloqués par des tâches en cours : {held}. Disponibles pour l’instant : {available}.",
       "granted_elsewhere": "Vos crédits vous ont été offerts : ils ne sont utilisables que dans votre studio personnel.",
+      "lot_invalidated": "Ce pack de crédits n’est plus valide.",
       "refund_already_asked": "Une demande de remboursement a déjà été envoyée pour cet achat.",
       "refund_restored": "Les crédits de cet achat ont été restitués après l’échec de son remboursement. Il ne peut donc plus être remboursé.",
       "refund_not_purchased": "Ces crédits ont été offerts et non achetés : il n’y a rien à rembourser.",
@@ -6486,7 +6487,8 @@
       "depleted": "Épuisé",
       "refund_pending": "En cours d’examen",
       "refunding": "Remboursement en cours",
-      "refunded": "Remboursé"
+      "refunded": "Remboursé",
+      "invalidated": "N’est plus valide"
     },
     "billingOff": {
       "title": "Une instance auto-hébergée ne débite pas de crédits",

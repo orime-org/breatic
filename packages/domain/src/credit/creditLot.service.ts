@@ -84,6 +84,7 @@ export const REFKEY_PATTERN = /^[A-Za-z0-9_:.-]{1,255}$/;
  * to be loading this module.
  */
 const REFUSAL_ERRORS: Record<RefundRefusal, () => AppError> = {
+  invalidated: () => new AppError(409, t("server.credit.lot_invalidated")),
   offline_contract: () => new AppError(422, t("server.credit.refund_offline_contract")),
   not_purchased: () =>
     new AppError(422, t("server.credit.refund_not_purchased")),
@@ -600,7 +601,8 @@ export async function listSweepableChargeRequests(minAgeMs: number, limit: numbe
  * the account: a refund can only be asked for on a lot the buyer has already
  * released, and until the refund resolves the money belongs to no pool and
  * may not be put back to work. A rejection returns it to `active`, still
- * unassigned, and only then may it be designated again.
+ * unassigned, and only then may it be designated again. An invalidated lot
+ * refuses too, for good: it has nothing left to give a studio.
  *
  * Designating into a studio that owes credits pays the debt down first, out
  * of this lot, before any of it becomes spendable. That is what makes the
@@ -617,7 +619,7 @@ export async function listSweepableChargeRequests(minAgeMs: number, limit: numbe
  * @returns The lot as it now stands.
  * @throws {NotFoundError} If the lot does not exist or belongs to someone else.
  * @throws {ForbiddenError} If the caller does not administer the target studio.
- * @throws {AppError} 409 if the lot is in the refund flow.
+ * @throws {AppError} 409 if the lot is in the refund flow or was invalidated.
  */
 export async function designateLot(input: {
   lotId: string;
@@ -656,7 +658,8 @@ export async function designateLot(input: {
     if (!lot || lot.userId !== input.requestingUserId) {
       throw new NotFoundError(t("server.error.not_found"));
     }
-    if (lot.lifecycle === "invalidated" || REFUND_LIFECYCLES.has(lot.lifecycle)) {
+    if (lot.lifecycle === "invalidated") throw REFUSAL_ERRORS.invalidated();
+    if (REFUND_LIFECYCLES.has(lot.lifecycle)) {
       throw new AppError(409, t("server.credit.designation_locked"));
     }
     // Where granted credits point was decided when they were written, and
@@ -688,15 +691,16 @@ export async function designateLot(input: {
  * (`markRefunding`, `settleRefund`, `sendBackRefund`, `rejectRefund`,
  * `restoreRefundedCredits`) are below.
  *
- * Six conditions gate it. The first checks the original funding channel:
- * online payment lots use this flow; enterprise purchases follow their
- * offline contract, and grants are ineligible. Two conditions come from the
- * published promise: a purchase is refundable in full within thirty days if
- * no credit was ever drawn from it. The fourth is that the lot carries no
- * designation, because a refund is asked for on a lot the buyer has already
- * released — we never release it for them. The fifth keeps one lot to one
- * ask at a time. The sixth refuses a purchase whose credits were restored
- * after a failed refund: the buyer took the credits instead of the money.
+ * Seven conditions gate it. The first refuses an invalidated lot, whatever
+ * funded it. The second checks the original funding channel: online payment
+ * lots use this flow; enterprise purchases follow their offline contract, and
+ * grants are ineligible. Two conditions come from the published promise: a
+ * purchase is refundable in full within thirty days if no credit was ever
+ * drawn from it. The fifth is that the lot carries no designation, because a
+ * refund is asked for on a lot the buyer has already released — we never
+ * release it for them. The sixth keeps one lot to one ask at a time. The
+ * seventh refuses a purchase whose credits were restored after a failed
+ * refund: the buyer took the credits instead of the money.
  *
  * "Nothing spent" asks the ledger, not the balance. The promise turns on
  * whether a credit was ever drawn, and the ledger is the record of that; the
@@ -715,8 +719,8 @@ export async function designateLot(input: {
  * @param input.requestingUserId - Who is asking. Must be the buyer.
  * @returns The lot as it now stands.
  * @throws {NotFoundError} If the lot does not exist or belongs to someone else.
- * @throws {AppError} 409 if it still carries a designation, is already in
- * the refund flow, or had its credits restored; 422 for an offline contract,
+ * @throws {AppError} 409 if it was invalidated, still carries a designation,
+ * is already in the refund flow, or had its credits restored; 422 for an offline contract,
  * a grant, previously spent credits or a closed window.
  */
 export async function requestRefund(input: {

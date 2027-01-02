@@ -23,6 +23,7 @@
       "none": "积分不足，请先充值。",
       "held_by_running": "{held} 积分正被运行中的任务冻结，现在可用 {available}。",
       "granted_elsewhere": "你的积分是赠送的，只能用在你的个人工作室里。",
+      "lot_invalidated": "这个积分包已失效。",
       "refund_already_asked": "这个积分包已经提交过退款申请。",
       "refund_restored": "退款失败后，积分已恢复到这个积分包，不能再申请退款。",
       "refund_not_purchased": "这笔积分是赠送的，没有付过款，所以不能退款。",
@@ -6486,7 +6487,8 @@
       "depleted": "已消耗完毕",
       "refund_pending": "审核中",
       "refunding": "退款中",
-      "refunded": "已退款"
+      "refunded": "已退款",
+      "invalidated": "已失效"
     },
     "billingOff": {
       "title": "自部署不计积分",

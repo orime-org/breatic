@@ -23,6 +23,7 @@
       "none": "Créditos insuficientes. Recarregue seus créditos para continuar.",
       "held_by_running": "Créditos reservados por tarefas em execução: {held}. Disponíveis agora: {available}.",
       "granted_elsewhere": "Seus créditos foram concedidos e só podem ser usados no seu estúdio pessoal.",
+      "lot_invalidated": "Este pacote de créditos não é mais válido.",
       "refund_already_asked": "O reembolso desta compra já foi solicitado.",
       "refund_restored": "Os créditos foram restaurados nesta compra depois que o reembolso falhou, por isso ela não pode mais ser reembolsada.",
       "refund_not_purchased": "Estes créditos foram concedidos, não pagos, por isso não há o que reembolsar.",
@@ -6486,7 +6487,8 @@
       "depleted": "Esgotados",
       "refund_pending": "Em análise",
       "refunding": "Em reembolso",
-      "refunded": "Reembolsados"
+      "refunded": "Reembolsados",
+      "invalidated": "Não é mais válido"
     },
     "billingOff": {
       "title": "Uma instalação auto-hospedada não cobra créditos",

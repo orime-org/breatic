@@ -12,7 +12,11 @@ const UNUSED: RefundCandidate = { sourceKind: "payment", lifecycle: "active", de
 describe("credit lot invalidation shared refund eligibility", () => {
   it("refuses a manually invalidated unused payment before offering any refund action", () => {
     expect(refundRefusal(UNUSED, NOW)).toBeNull();
-    expect(refundRefusal({ ...UNUSED, lifecycle: "invalidated" }, NOW)).toBe("already_asked");
+    expect(refundRefusal({ ...UNUSED, lifecycle: "invalidated" }, NOW)).toBe("invalidated");
+  });
+
+  it.each(["gift", "enterprise"] as const)("names the invalidation on a %s lot too", (sourceKind) => {
+    expect(refundRefusal({ ...UNUSED, sourceKind, lifecycle: "invalidated" }, NOW)).toBe("invalidated");
   });
 
   it("keeps the existing three refund lifecycles separate from irreversible invalidation", () => {
@@ -22,7 +26,7 @@ describe("credit lot invalidation shared refund eligibility", () => {
 
   it("never grants refund eligibility to generated unused invalidated payment histories", () => {
     fc.assert(fc.property(fc.integer({ min: 0, max: 100 }), fc.boolean(), fc.boolean(), fc.boolean(), (refundAttempts, designated, everSpent, everRestored) => {
-      expect(refundRefusal({ ...UNUSED, lifecycle: "invalidated", refundAttempts, designated, everSpent, everRestored }, NOW)).toBe("already_asked");
+      expect(refundRefusal({ ...UNUSED, lifecycle: "invalidated", refundAttempts, designated, everSpent, everRestored }, NOW)).toBe("invalidated");
     }), { seed: 190, numRuns: 50 });
   });
 });

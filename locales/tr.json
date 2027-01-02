@@ -23,6 +23,7 @@
       "none": "Yeterli kredi yok. Devam etmek için kredi yükleyin.",
       "held_by_running": "{held} kredi, çalışan görevler için ayrılmış durumda. Şu anda kullanılabilir: {available}.",
       "granted_elsewhere": "Kredileriniz size verildi ve yalnızca kişisel stüdyonuzda kullanılabilir.",
+      "lot_invalidated": "Bu kredi paketi artık geçerli değil.",
       "refund_already_asked": "Bu satın alma için para iadesi zaten istendi.",
       "refund_restored": "Para iadesi başarısız olunca krediler bu satın almaya geri verildi; bu yüzden artık iade edilemez.",
       "refund_not_purchased": "Bu krediler satın alınmadı, size verildi; bu yüzden iade edilecek bir ödeme yok.",
@@ -6486,7 +6487,8 @@
       "depleted": "Tükendi",
       "refund_pending": "İnceleniyor",
       "refunding": "Para iade ediliyor",
-      "refunded": "Para iade edildi"
+      "refunded": "Para iade edildi",
+      "invalidated": "Artık geçerli değil"
     },
     "billingOff": {
       "title": "Kendi sunucunuzdaki kurulumda kredi alınmaz",
