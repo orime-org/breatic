@@ -45,7 +45,7 @@ How a run goes from the server to a program and back is in [docs/ARCHITECTURE.md
 ## Tests
 
 - **Main-process logic is written as functions that take the Electron APIs they use; unit tests `vi.mock("electron")` and never load real Electron.** CI's unit job has no Electron binary.
-- **`test:e2e` drives the real client against a running local stack (`pnpm dev`, the web app on `BREATIC_E2E_SERVER`, default `http://localhost:8100`).** Select cases with `pnpm --filter @breatic/desktop test:e2e --grep "<title>"`; with a `--` before `--grep` Playwright runs every case.
+- **`test:e2e` drives the real client against a running local stack (`pnpm dev`, the web app on `BREATIC_E2E_SERVER`, default `http://localhost:8100`).** Select cases with `pnpm --filter @breatic/desktop test:e2e --grep "<title>"`; with a `--` before `--grep` Playwright runs every case. The browser sign-in case fails unless that server has `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (any value), and the 3D case with a model needs storage, so CI skips it: run it locally after changing model import or kept pictures.
 - **While a navigation is pending, Playwright's page calls (`page.evaluate`, clicks, screenshots) wait for it and time out.** Reach the page through `app.evaluate` with `webContents.mainFrame.executeJavaScript` and capture with `webContents.capturePage`.
 - **Playwright's Electron launch emulates a light colour scheme.** Call `page.emulateMedia({ colorScheme: "dark" })` before checking the dark look.
 - **A case that ends with a download still running blocks `app.close()` on the quit confirmation until the test times out.** Stub `dialog.showMessageBox` through `app.evaluate` (as the quit cases do) or end the run with `app.process().kill()`.

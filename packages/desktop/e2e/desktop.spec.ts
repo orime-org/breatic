@@ -70,8 +70,8 @@ async function account(): Promise<{ email: string; password: string }> {
  * @returns The running app.
  */
 function launch(userData: string, env: Record<string, string> = {}): Promise<ElectronApplication> {
-  // English, so the assertions read the same words on every machine.
-  return electron.launch({ args: [MAIN, `--user-data-dir=${userData}`, "--lang=en-US"], env: { ...launchEnv(), ...env } });
+  // English, so the assertions read the same words on every machine; 3D drawn in software where there is no GPU, as on CI's, since Chromium no longer does so unasked.
+  return electron.launch({ args: [MAIN, `--user-data-dir=${userData}`, "--lang=en-US", "--enable-unsafe-swiftshader"], env: { ...launchEnv(), ...env } });
 }
 
 /**
