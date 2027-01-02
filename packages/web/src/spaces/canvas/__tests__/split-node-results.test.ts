@@ -266,9 +266,12 @@ describe('splitNodeResults — group and edges', () => {
     const edges = [...doc.getMap<Y.Map<unknown>>('edgesMap').values()].map((edge) => ({
       source: edge.get('source'),
       target: edge.get('target'),
+      toolId: edge.get('toolId'),
     }));
     expect(edges).toHaveLength(2);
     expect(edges.map((edge) => edge.source)).toEqual(['orig', 'orig']);
+    // `toolId` tells them from a connection somebody drew.
+    expect(edges.every((edge) => edge.toolId !== undefined)).toBe(true);
     expect(edges.map((edge) => edge.target).sort()).toEqual(split.map((node) => node.id).sort());
   });
 

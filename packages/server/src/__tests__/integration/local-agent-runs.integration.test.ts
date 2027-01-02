@@ -439,11 +439,11 @@ describe("stopping", () => {
   });
 
   it("is stopped, not cut off, when the client never came back to end it", async () => {
-    lease.ms = 300;
     const { who, runId } = await working();
-    await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "Half"))).status).toBe(200);
     await stop(app, who);
-    await until(async () => (await getRedis().exists(keysOf(who.conversationId).active)) === 0);
+    // Its lease ends.
+    await getRedis().del(keysOf(who.conversationId).active);
     await sync(app, who);
     expect((await rowsOf(who.conversationId))[1]!.parts).toEqual([{ type: "text", text: "Half" }, { type: "interrupted" }]);
   });
@@ -590,15 +590,17 @@ describe("a client that went away", () => {
   });
 
   it("is over when its lease ends, stored once for whoever looks next, and not run again", async () => {
-    lease.ms = 300;
     const { who, runId } = await working();
-    await frames(app, who.cookie, runId, 1, prose("a", "Half"));
+    expect((await frames(app, who.cookie, runId, 1, prose("a", "Half"))).status).toBe(200);
+    // Renewed for this long only, now that the words are in.
+    lease.ms = 300;
+    expect((await frames(app, who.cookie, runId, 2, [])).status).toBe(200);
     await until(async () => (await getRedis().exists(keysOf(who.conversationId).active)) === 0);
     await Promise.all([sync(app, who), sync(app, who)]);
     const rows = await rowsOf(who.conversationId);
     expect(rows).toHaveLength(2);
     expect(rows[1]!.parts).toEqual(CUT_OFF);
-    expect((await frames(app, who.cookie, runId, 2, prose("b", "late"))).status).toBe(409);
+    expect((await frames(app, who.cookie, runId, 3, prose("b", "late"))).status).toBe(409);
     expect((await take(app, who)).json.data).toEqual({ status: "idle" });
   });
 

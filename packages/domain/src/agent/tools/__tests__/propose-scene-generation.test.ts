@@ -11,6 +11,7 @@
  */
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { asSchema, type Tool } from "ai";
 import { AppError } from "@breatic/core";
 import { resolveParams, type ModelEntry } from "@breatic/shared";
 
@@ -222,6 +223,11 @@ describe("the images", () => {
     images: ["https://cdn.example.test/front.png", "a-left"],
     rationale: "A fox prop from two views.",
   };
+
+  it("may come from save_image, which an online Agent has", async () => {
+    const { inputSchema } = makeProposeSceneGeneration() as unknown as Tool;
+    expect(JSON.stringify(await asSchema(inputSchema).jsonSchema)).toContain("one saved with save_image, one added");
+  });
 
   it("are resolved in view order against this turn's project", async () => {
     vi.mocked(resolveProjectImageInputs).mockResolvedValue(resolvedImages(["a-front", "a-left"]));

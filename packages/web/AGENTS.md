@@ -18,7 +18,7 @@
 **Nobody sees `pages/agent-host/`, the page a local Agent works a Project through: a toast or dialog there reaches no one, so what goes wrong is thrown as a `ToolRefusal`, whose message its program reads.** It writes Spaces with the same functions as the user's own page.
 
 ## Production standards
-**Scene object commands use `planSceneCommand` and `applySceneCommand` in `data/yjs/scene-document.ts`; each object record stores plain current values, edits overwrite fields and deletes remove the record.** Writing anywhere else bypasses the format version, lock and permission checks. The record format and personal-history origin are described in [docs/ARCHITECTURE.md#scene-document-format-and-commands](../../docs/ARCHITECTURE.md#scene-document-format-and-commands).
+**Scene object commands use `planSceneCommand` and `applySceneCommand` (`applySceneCommands` for several as one step) in `data/yjs/scene-document.ts`; each object record stores plain current values, edits overwrite fields and deletes remove the record.** Writing anywhere else bypasses the format version, lock and permission checks. The record format and personal-history origin are described in [docs/ARCHITECTURE.md#scene-document-format-and-commands](../../docs/ARCHITECTURE.md#scene-document-format-and-commands).
 
 **Critical paths and invariants (StrictMode-safe resource hooks, Yjs collaboration, optimistic-update races) have 100% tests; markup is semantic, every action works with the mouse and focus is visible wherever the keyboard reaches; all copy is ICU in every interface language, never hard-coded; colours come from semantic tokens.** Raw brand colours are for the logo only; repo-lint `no-brand-usage` scans `src` `.ts/.tsx/.css` with comments stripped.
 

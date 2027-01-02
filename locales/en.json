@@ -749,6 +749,11 @@
         "always": "You always allow this: {detail}",
         "deny": "You did not allow this: {detail}"
       },
+      "cost": {
+        "atLeast": "At least {credits} credits",
+        "atMost": "Up to {credits} credits",
+        "leftOut": "About {credits} credits, {count, plural, one {# run} other {# runs}} unpriced"
+      },
       "step": {
         "command": "Ran {detail}",
         "write": "Wrote {detail}",
@@ -766,7 +771,10 @@
         "replied": "Replied to a note in “{space}”",
         "space": "Created “{space}”",
         "undone": "Undid its last step in “{space}”",
-        "uploaded": "Uploaded {detail}"
+        "uploaded": "Uploaded {detail}",
+        "imported": "Imported “{detail}” into “{space}”",
+        "generatingModel": "Started generating a 3D model in “{space}”",
+        "viewed": "Looked at “{space}”"
       },
       "ending": {
         "local_signed_out": "{name} is not signed in. Sign in, then send “continue” and it goes on from here.",

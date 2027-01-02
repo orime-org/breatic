@@ -12,7 +12,8 @@
  * priority, fast) is reached only through `:floor`, `:nitro` or `service_tier`, never by `sort: "price"`
  * (OpenRouter's provider-selection docs), so it is not ranked. A model pinned to providers
  * (`openrouter_backends[model].only`) is ranked over their endpoints at any quantization, the ones its every call is
- * held to: OpenRouter marks a model maker's own endpoint `unknown`.
+ * held to: OpenRouter marks a model maker's own endpoint `unknown`. An endpoint whose price changes with the hour
+ * (`pricing.overrides`) is read at its dearest hour, so what is written does not depend on when the sync runs (inner#2540).
  */
 
 import { parseDocument } from "yaml";
@@ -31,6 +32,20 @@ function perMtok(perToken) {
 }
 
 /**
+ * An endpoint's price per million tokens, the dearest among its hours.
+ * @param {any} pricing - The endpoint's `pricing`.
+ * @param {"prompt" | "completion"} item - Which price.
+ * @returns {number | undefined} The price, or undefined when the endpoint states no fixed one.
+ */
+function dearest(pricing, item) {
+  const now = perMtok(pricing?.[item]);
+  if (now === undefined) return undefined;
+  // An override by prompt length is what a long prompt adds, not an hour's price.
+  const hours = (pricing.overrides ?? []).filter((/** @type {any} */ o) => o.min_prompt_tokens === undefined);
+  return Math.max(now, ...hours.map((/** @type {any} */ o) => perMtok(o[item]) ?? now));
+}
+
+/**
  * Whether an endpoint is served by one of the providers named: its tag is the provider or begins with `provider/`.
  * @param {unknown} tag - The endpoint's tag.
  * @param {readonly string[]} providers - The providers.
@@ -44,7 +59,7 @@ function servedByOneOf(tag, providers) {
  * Our models' OpenRouter token prices: per model, its cheapest standard-tier endpoint with a fixed price, a
  * quantization among the model's levels (any, for a pinned model), a provider it is not ignored on and, for a pinned model, a pinned provider, by input then output; and the
  * models one of whose listed endpoints states a level other than `unknown`, priced or not.
- * @param {ReadonlyMap<string, readonly { tag?: unknown; service_tier?: unknown; quantization?: unknown; pricing?: { prompt?: unknown; completion?: unknown } }[]>} endpoints - The endpoints OpenRouter lists, by OpenRouter's model id; a model it does not list is absent.
+ * @param {ReadonlyMap<string, readonly { tag?: unknown; service_tier?: unknown; quantization?: unknown; pricing?: { prompt?: unknown; completion?: unknown; overrides?: unknown } }[]>} endpoints - The endpoints OpenRouter lists, by OpenRouter's model id; a model it does not list is absent.
  * @param {ReadonlyMap<string, string>} ids - Our model id to the id OpenRouter lists it under.
  * @param {readonly string[]} quantizations - `openrouter_quantizations`, which `levels` narrows per model; an endpoint naming none is `unknown`.
  * @param {(quantizations: readonly string[], statesQuantization: boolean) => readonly string[]} levels - A model's levels, `openRouterLevels` of the provider's OpenRouter adapter.
@@ -73,7 +88,7 @@ export function openRouterPrices(endpoints, ids, quantizations, levels, backends
       .filter((e) => e.service_tier == null && !servedByOneOf(e.tag, ignore[ours] ?? []))
       .filter((e) => only === undefined || servedByOneOf(e.tag, only))
       .filter((e) => only !== undefined || taken.includes(typeof e.quantization === "string" ? e.quantization : "unknown"))
-      .map((e) => ({ input: perMtok(e.pricing?.prompt), output: perMtok(e.pricing?.completion) }))
+      .map((e) => ({ input: dearest(e.pricing, "prompt"), output: dearest(e.pricing, "completion") }))
       .filter((p) => p.input !== undefined && p.output !== undefined)
       .sort((a, b) => a.input - b.input || a.output - b.output);
     if (fixed.length === 0) {

@@ -9,7 +9,7 @@
 
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import type { DesktopProject, LocalAskOption, LocalRunEvent, LocalRunStart } from "@breatic/shared";
+import type { DesktopProject, LocalAskOption, LocalRunEvent, LocalRunStart, LocalToolResult } from "@breatic/shared";
 import { runAcp } from "@desktop/main/local-agents/acp.js";
 import { failed, type Adapter, type Going } from "@desktop/main/local-agents/adapter.js";
 import { runClaude } from "@desktop/main/local-agents/claude.js";
@@ -41,7 +41,7 @@ export interface Runs {
   say(runId: string, text: string): Promise<boolean>;
   stop(runId: string): void;
   answer(runId: string, askId: string, option: LocalAskOption): void;
-  toolResult(runId: string, callId: string, result: { text: string; error?: boolean }): void;
+  toolResult(runId: string, callId: string, result: LocalToolResult): void;
   /** The folder a run works in; null when it is over. */
   folder(runId: string): string | null;
   stopAll(): void;
@@ -52,7 +52,7 @@ interface Run {
   folder: string;
   going?: Going;
   asks: Map<string, (option: LocalAskOption) => void>;
-  calls: Map<string, (result: { text: string; error?: boolean }) => void>;
+  calls: Map<string, (result: LocalToolResult) => void>;
 }
 
 /**

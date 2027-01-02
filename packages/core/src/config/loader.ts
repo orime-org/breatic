@@ -82,8 +82,9 @@ const agentConfigSchema = z.object({
       { id: "deepseek/deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash" },
       { id: "minimax/minimax-m4", name: "MiniMax M4" },
       { id: "anthropic/claude-sonnet-5.6", name: "Claude Sonnet 5.6" },
-      { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" },
+      { id: "google/gemini-4-neon", name: "Gemini 4 Neon" },
       { id: "openai/gpt-6.3-astra", name: "GPT 6.3 Astra" },
+      { id: "anthropic/claude-opus-5.6", name: "Claude Opus 5.6" },
     ]),
   consolidation_model: z.string().regex(/[^/]$/).default("deepseek/deepseek-v4.1-flash-1214"),
   /**
@@ -187,7 +188,7 @@ const agentConfigSchema = z.object({
   max_output_tokens: z.number().int().positive().default(128000),
   /**
    * How many times one turn goes on by itself after a call was cut at
-   * `max_output_tokens`. Past it the user is told the reply is unfinished.
+   * `max_output_tokens` or at the upstream's own limit for one request. Past it the user is told the reply is unfinished.
    */
   length_continuations_per_turn: z.number().int().min(0).default(3),
   /**

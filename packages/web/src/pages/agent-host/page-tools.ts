@@ -3,7 +3,7 @@
 
 /**
  * What a local Agent works a Project with (inner#2487, design 4.3): the
- * server's tools, two of which land here once the server has checked them,
+ * server's tools, some of which land here once the server has checked them,
  * and the page's own, which act on the Spaces directly.
  */
 
@@ -16,16 +16,15 @@ import {
   isMediaAnnotationNodeType,
   newId,
   parseDocName,
+  sceneGenerationProposalSchema,
   SELECTED_NODE_NAME_MAX,
   SPACE_NAME_MAX_LEN,
-  SPACE_READ_DESCRIPTION,
+  spaceReadDescription,
   spaceRequestInputSchema,
   spacesForModel,
   summariesOf,
-  t,
   withCanvasReads,
   withoutProposed,
-  type DesktopAgentHost,
   type LocalLentTool,
   type ReadCanvas,
   type ReadDocument,
@@ -33,42 +32,22 @@ import {
 } from '@breatic/shared';
 import { z } from 'zod';
 
-import type { localAgentApi } from '@web/data/api/local-agent';
-import { uploadMedia, UploadFailedError } from '@web/data/upload/media-upload';
-import { FAILURE_MESSAGE, FILE_FAILURE_REASON } from '@web/data/upload/upload-failure-text';
-import { hearUploadEndings } from '@web/data/upload/upload-status';
 import { AnnotationWriteRefused, sendAnnotationWrite, type AnnotationWrite } from '@web/data/yjs/annotation-rpc-client';
 import { isNodeLocked, readNodes, runCanvasUndoBatch, setNodeName } from '@web/data/yjs/canvas-space';
 import { docName } from '@web/data/yjs/manager';
-import { readSpaces, type ProjectSpace } from '@web/data/yjs/project-meta';
 import { sendSpaceRpc } from '@web/data/yjs/space-rpc-client';
 import { asAgentStep, undoAgentStep } from '@web/pages/agent-host/agent-steps';
 import { landInDocument } from '@web/pages/agent-host/land-in-document';
-import { keyPlanOf, landOnCanvas, type AgentHand } from '@web/pages/agent-host/land-on-canvas';
+import { keyPlanOf, landOnCanvas } from '@web/pages/agent-host/land-on-canvas';
 import type { PageToolResult } from '@web/pages/agent-host/local-run';
-import { ToolRefusal, type HeldDoc } from '@web/pages/agent-host/space-hold';
-import { WATCH_TOOL, type LandedStep } from '@web/pages/project/chat/local-steps';
-import { readRequestedSpaces, type SpaceReadLimits } from '@web/pages/project/chat/space-request-read';
+import { assertSpace, changed, folderFile, pageTool, spacesNow, storeFile, type PageTool, type PageToolDeps } from '@web/pages/agent-host/page-tool';
+import { generateModel, SCENE_TOOLS } from '@web/pages/agent-host/scene-tools';
+import { ToolRefusal } from '@web/pages/agent-host/space-hold';
+import { WATCH_TOOL } from '@web/pages/project/chat/local-steps';
+import { readRequestedSpaces } from '@web/pages/project/chat/space-request-read';
 import { REQUEST_SPACE_TOOL } from '@web/pages/project/chat/to-chat-message';
 import { lockedNodeIds } from '@web/spaces/canvas/group-membership';
 import { planMoveTo, writeMove } from '@web/spaces/canvas/move-nodes';
-
-/** What the tools of one run work with. */
-export interface PageToolDeps extends AgentHand {
-  runId: string;
-  api: Pick<typeof localAgentApi, 'callTool'>;
-  host: Pick<DesktopAgentHost, 'fillFileInput'>;
-  /** The collaboration address reads dial. */
-  url: string;
-  limits: SpaceReadLimits;
-}
-
-/** A tool of the page: what the program is told of it, and what it does with checked arguments. */
-interface PageTool {
-  description: string;
-  input: z.ZodType;
-  run(deps: PageToolDeps, input: unknown, signal: AbortSignal): Promise<PageToolResult>;
-}
 
 /** What an Agent has read, which its proposals are checked against, kept while the page is open. */
 interface AgentReads {
@@ -89,65 +68,11 @@ function readsBy(conversationId: string): AgentReads {
   return known;
 }
 
-/**
- * What a tool answers after it changed a Space.
- * @param text - The words for the program.
- * @param landed - Where the change is, which the reply links to.
- * @returns The answer.
- */
-function changed(text: string, landed: LandedStep): PageToolResult {
-  return { text, shown: { landed } };
-}
-
-/**
- * The Project's Spaces as they are now.
- * @param hand - Whose hand asks.
- * @returns Its meta document and the Spaces.
- */
-async function spacesNow(hand: AgentHand): Promise<{ meta: HeldDoc; spaces: readonly ProjectSpace[] }> {
-  const { hold, projectId } = hand;
-  const meta = await hold.open(docName.projectMeta(projectId), false);
-  return { meta, spaces: readSpaces(meta.doc) };
-}
-
-/**
- * Refuse a Space that is not a canvas of the Project.
- * @param hand - Whose hand asks.
- * @param spaceId - The Space.
- * @throws {ToolRefusal} When it is none.
- */
-async function assertCanvas(hand: AgentHand, spaceId: string): Promise<void> {
-  const { spaces } = await spacesNow(hand);
-  if (spaces.find((one) => one.id === spaceId)?.type !== 'canvas') {
-    const canvases = spaces.filter((one) => one.type === 'canvas').map((one) => `${JSON.stringify(one.name)} (${one.id})`);
-    throw new ToolRefusal(`${spaceId} is not a canvas of this Project. ${canvases.length === 0 ? 'It has none; create_space makes one.' : `Its canvases: ${canvases.join(', ')}.`}`);
-  }
-}
-
 /** Where a server tool that lands reads its Space and whether it generates; the server has checked the rest. */
 const landingInput = z.object({ space_id: z.string(), generate: z.boolean().optional() });
 
 /** The runs watching or listening to something now: a run does so for one batch at a time, since each costs credits. */
 const watching = new Set<string>();
-
-/**
- * Do something while the Project's document tells how uploads ended, which
- * this page holds only while a run needs it.
- * @param deps - What the run works with.
- * @param deps.hold - Its documents.
- * @param deps.projectId - Its Project.
- * @param work - What to do.
- * @returns What it came to.
- */
-async function hearingUploads<T>({ hold, projectId }: PageToolDeps, work: () => Promise<T>): Promise<T> {
-  const { provider } = await hold.open(docName.projectMeta(projectId), false);
-  const stopHearing = hearUploadEndings(provider);
-  try {
-    return await work();
-  } finally {
-    stopHearing();
-  }
-}
 
 /** Whether a canvas proposal acts on nodes already there, whose reads the check then needs. */
 const onExisting = z.object({ nodes: z.array(z.object({ existing: z.string() }).partial()) });
@@ -165,17 +90,13 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   const { data: aim } = landingInput.safeParse(input);
   const acts = onExisting.safeParse(input).data?.nodes.some((node) => node.existing !== undefined) === true;
   const { runId, projectId } = deps;
-  /**
-   * Make the call.
-   * @returns Its answer.
-   */
-  const ask = (): ReturnType<typeof deps.api.callTool> => deps.api.callTool({ runId, projectId }, name, {
+  // What a run has read of a Space may be too large for a request and go up as a file.
+  if (aim !== undefined) await deps.hold.open(docName.projectMeta(projectId), false);
+  const answer = await deps.api.callTool({ runId, projectId }, name, {
     input,
     read_canvases: acts ? reads.canvases.filter((one) => one.spaceId === aim?.space_id) : [],
     read_documents: [...reads.documents.values()].filter((one) => one.spaceId === aim?.space_id),
   }, signal);
-  // What a run has read of a Space may be too large for a request and go up as a file.
-  const answer = await (aim === undefined ? ask() : hearingUploads(deps, ask));
   const cost = answer.credits === undefined ? {} : { credits: answer.credits };
   if ('error' in answer) return { text: answer.error, error: true, ...cost };
   if (answer.proposal === undefined) return { text: answer.output, ...cost };
@@ -185,8 +106,14 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
     const note = await landInDocument(deps, edit.data, signal);
     return changed(note === undefined ? answer.output : `${answer.output}\n${note}`, { spaceId: edit.data.spaceId });
   }
+  const model = sceneGenerationProposalSchema.safeParse(answer.proposal);
+  if (model.success) {
+    const { space_id: sceneId } = landingInput.parse(input);
+    await generateModel(deps, sceneId, model.data);
+    return changed(answer.output, { spaceId: sceneId, generating: model.data.onPayerKey ? [] : [{ index: 0, estimate: { credits: model.data.credits, bound: 'exact' } }] });
+  }
   const { space_id: spaceId, generate = false } = landingInput.parse(input);
-  await assertCanvas(deps, spaceId);
+  await assertSpace(deps, spaceId, 'canvas');
   const proposal = canvasProposalSchema.parse(answer.proposal);
   const { nodeIds, notRunning } = await landOnCanvas(deps, spaceId, proposal, generate, signal);
   const placed = proposal.nodes.filter((node) => node.existing === undefined).length;
@@ -196,22 +123,11 @@ async function callServer(deps: PageToolDeps, name: string, input: unknown, sign
   return changed(notRunning === undefined ? `${answer.output}\n${nodes}` : `It is on the canvas, and it is not generating: ${notRunning}\n${nodes}`, { spaceId, nodeIds, placed, ...generating });
 }
 
-/**
- * Describe a tool and what it does.
- * @param description - What the program is told.
- * @param input - Its arguments.
- * @param run - What it does with them.
- * @returns The tool.
- */
-function pageTool<S extends z.ZodType>(description: string, input: S, run: (deps: PageToolDeps, input: z.infer<S>, signal: AbortSignal) => Promise<PageToolResult>): PageTool {
-  return { description, input, run: run as PageTool['run'] };
-}
-
 const point = z.object({ x: z.number().finite(), y: z.number().finite() }).strict();
 
 /** The page's own tools, by name. */
 const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
-  [REQUEST_SPACE_TOOL]: pageTool(SPACE_READ_DESCRIPTION, spaceRequestInputSchema, async (deps, asked, signal) => {
+  [REQUEST_SPACE_TOOL]: pageTool(spaceReadDescription('local'), spaceRequestInputSchema, async (deps, asked, signal) => {
     const { projectId, queryClient, url, limits, conversationId } = deps;
     // A canvas is read on the key plan in the cache, which nothing else on this page keeps there.
     const [{ spaces }] = await Promise.all([spacesNow(deps), keyPlanOf(deps)]);
@@ -227,26 +143,11 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
       'use that address as a node\'s `material` in propose_canvas_action to put it on a canvas, or in the Markdown of propose_document_edit to put it in a document. ' +
       'Nothing shows in any Space until then. Pictures, video, sound and text files can be brought in; it takes the studio\'s storage.',
     z.object({ path: z.string().min(1) }).strict(),
-    (deps, { path }, signal) => hearingUploads(deps, async () => {
-      const { runId, host, projectId } = deps;
-      const field = document.createElement('input');
-      field.type = 'file';
-      field.id = `agent-file-${newId()}`;
-      field.hidden = true;
-      document.body.append(field);
-      try {
-        const filled = await host.fillFileInput(runId, path, field.id);
-        const file = field.files?.[0];
-        if (!filled || file === undefined) throw new ToolRefusal(`${path} is not a file inside the project folder.`);
-        const stored = await uploadMedia(file, { projectId, derived: true }, undefined, signal).catch((err: unknown) => {
-          if (err instanceof UploadFailedError) throw new ToolRefusal(`The file was not stored: ${t(FAILURE_MESSAGE[FILE_FAILURE_REASON[err.reason]])}`);
-          throw err;
-        });
-        return { text: JSON.stringify({ url: stored.fileUrl, name: file.name }), shown: { file: file.name } };
-      } finally {
-        field.remove();
-      }
-    }),
+    async (deps, { path }, signal) => {
+      await deps.hold.open(docName.projectMeta(deps.projectId), false);
+      const file = await folderFile(deps, path);
+      return { text: JSON.stringify({ url: await storeFile(file, { projectId: deps.projectId }, signal), name: file.name }), shown: { file: file.name } };
+    },
   ),
 
   move_or_rename_nodes: pageTool(
@@ -260,7 +161,7 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
     }).strict(),
     async (deps, { space_id: spaceId, nodes }, signal) => {
       const { projectId, hold, conversationId } = deps;
-      await assertCanvas(deps, spaceId);
+      await assertSpace(deps, spaceId, 'canvas');
       const held = await hold.open(docName.canvasSpace(projectId, spaceId));
       await asAgentStep(conversationId, held, () => {
         signal.throwIfAborted();
@@ -289,7 +190,7 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
     z.object({ space_id: z.string(), node_id: z.string(), annotation_id: z.string().optional(), text: z.string().trim().min(1).max(2000) }).strict(),
     async (deps, { space_id: spaceId, node_id: nodeId, annotation_id: threadId, text }, signal) => {
       const { projectId, hold } = deps;
-      await assertCanvas(deps, spaceId);
+      await assertSpace(deps, spaceId, 'canvas');
       // Collab writes it, and takes it from a member who may only comment.
       const { name, doc } = await hold.open(docName.canvasSpace(projectId, spaceId), false);
       const type = readNodes(doc).find((node) => node.id === nodeId)?.type;
@@ -310,8 +211,8 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
   ),
 
   create_space: pageTool(
-    'Make a new canvas or document in this Project. Answers its id. Name it in the user\'s language by what it is for.',
-    z.object({ type: z.enum(['canvas', 'document']), name: z.string().trim().min(1).max(SPACE_NAME_MAX_LEN) }).strict(),
+    'Make a new canvas, document or 3D Space in this Project. Answers its id. Name it in the user\'s language by what it is for.',
+    z.object({ type: z.enum(['canvas', 'document', '3d']), name: z.string().trim().min(1).max(SPACE_NAME_MAX_LEN) }).strict(),
     async (deps, { type, name }, signal) => {
       const { meta } = await spacesNow(deps);
       signal.throwIfAborted();
@@ -322,8 +223,10 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
     },
   ),
 
+  ...SCENE_TOOLS,
+
   undo_last_step: pageTool(
-    'Take back the last thing you changed on a canvas or in a document: what you placed, changed, moved, renamed or removed, removed nodes included. ' +
+    'Take back the last thing you changed on a canvas, in a document or in a 3D scene: what you placed, changed, moved, renamed or removed, removed nodes and objects included. One edit_scene call is one thing. ' +
       'It takes back nothing where somebody has changed the same place since, and says which. Call it again for the one before. A generation that has started goes on, and replies to annotations and new Spaces are not taken back.',
     z.object({}).strict(),
     async (deps, _input, signal) => {
@@ -343,7 +246,15 @@ const PAGE_TOOLS: Readonly<Record<string, PageTool>> = {
 export const PAGE_LENT_TOOLS: readonly LocalLentTool[] = Object.entries(PAGE_TOOLS).map(([name, { description, input }]) => ({
   name,
   description,
-  inputSchema: z.toJSONSchema(input),
+  inputSchema: z.toJSONSchema(input, {
+    // Some programs drop `prefixItems`, and then know neither how many a list holds nor of what. Every list of a set length here holds one kind.
+    override: ({ jsonSchema }) => {
+      const { prefixItems } = jsonSchema;
+      if (prefixItems === undefined) return;
+      delete jsonSchema.prefixItems;
+      Object.assign(jsonSchema, { items: prefixItems[0], minItems: prefixItems.length, maxItems: prefixItems.length });
+    },
+  }),
 }));
 
 /**

@@ -525,6 +525,17 @@ describe('a draft bound to a selected version (frames-split §7.13 Dv)', () => {
     expect(dataOf(doc).has(`miniToolAnalysis:${firstRunId}`)).toBe(true);
   });
 
+  it('keeps telling a draft nobody has changed from one somebody has, once rebound', () => {
+    for (const revision of [draftId, firstRevision]) {
+      const { doc } = space();
+      api.commitVideoToolDraft(doc, hostId, 'video.split', { ...splitDraft({ cuts: [30] }, { presentationRef: before }), revision });
+      expect(api.rebindVideoToolDraft(doc, hostId, 'video.split', after, revision)).toBe(true);
+      const now = dataOf(doc).get('miniToolDraft:video.split') as Draft;
+      expect(now.draftId).not.toBe(draftId);
+      expect(now.revision === now.draftId).toBe(revision === draftId);
+    }
+  });
+
   it('rebinds nothing when the host or its draft is missing', () => {
     const { doc } = space();
     expect(api.rebindVideoToolDraft(doc, hostId, 'video.split', after, firstRevision)).toBe(false);

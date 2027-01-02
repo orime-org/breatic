@@ -6,12 +6,17 @@
  * and the local Agent (inner#2487) share: what the tool says of itself, and
  * what of a read goes to the model and what the reply keeps.
  */
+import type { AgentRunsOn } from "@shared/schemas/local-agent.js";
 import type { SharedSpace, SpaceRequestInput } from "@shared/schemas/api.js";
 import type { ReadCanvas } from "@shared/types/read-canvas.js";
 import type { ReadDocument } from "@shared/types/read-document.js";
 
-/** What `request_space_content` says of itself, wherever the Agent runs. */
-export const SPACE_READ_DESCRIPTION =
+/**
+ * What `request_space_content` says of itself.
+ * @param runsOn - Where the Agent runs: a local one reads 3D Spaces with a tool of its own (inner#2488).
+ * @returns The words.
+ */
+export const spaceReadDescription = (runsOn: AgentRunsOn): string =>
   "Read Canvas, Document and Timeline Spaces of this project: any in the Space list, the current one " +
   "included and ones whose tab is not open. You are told which Spaces there are, which one is current, " +
   "which nodes are selected on a current canvas and where the user is on a current Timeline, but none of " +
@@ -34,7 +39,7 @@ export const SPACE_READ_DESCRIPTION =
   "read alone. One call may name several " +
   "Spaces; everything it reads together is held to one length, and a Space cut short says where, so read " +
   "its rest with another call. What comes back as this call's result is each Space as it was read: its " +
-  "content, or why it could not be read (a 3D or Motion Space has no content to read; a Space can take " +
+  `content, or why it could not be read (${runsOn === "local" ? "a 3D Space is read with read_scene and a Motion Space has no content to read" : "a 3D or Motion Space has no content to read"}; a Space can take ` +
   "too long to sync, fail, or be gone).";
 
 /** What the stored part keeps of one read Space: what names it and how its read went, no content. */

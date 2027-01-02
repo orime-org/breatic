@@ -10,11 +10,13 @@
  * feed is set; a build that is no release carries none.
  */
 
-import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { createPackage } from "@electron/asar";
+import { describe, it, expect, onTestFinished } from "vitest";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { INTERFACE_LOCALE_CODES } from "@breatic/shared";
-import type { Configuration } from "electron-builder";
+import type { AfterPackContext, BeforeBuildContext, Configuration } from "electron-builder";
 
 import { NEW_WINDOW_ARG } from "@desktop/main/new-window.js";
 import { desktopText } from "@desktop/main/strings.js";
@@ -118,5 +120,33 @@ describe("electron-builder configuration", () => {
   it("names the Windows publisher so an update signed by anyone else is refused", async () => {
     const config = await configFor(SIGNED_WINDOWS);
     expect(config.win?.azureSignOptions?.publisherName).toBe("Orime, Inc.");
+  });
+
+  // inner#2538: electron-builder otherwise looks for them up to the repository's root, whatever the staged manifest names.
+  it("keeps electron-builder from collecting node_modules", async () => {
+    const beforeBuild = (await configFor({})).beforeBuild as (context: BeforeBuildContext) => Promise<boolean>;
+    expect(await beforeBuild({} as BeforeBuildContext)).toBe(false);
+  });
+
+  it("fails a build whose app holds a file that was not staged", async () => {
+    const afterPack = (await configFor({})).afterPack as (context: AfterPackContext) => Promise<void>;
+    const root = mkdtempSync(join(tmpdir(), "packed-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    const write = (path: string): void => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, "x");
+    };
+    const [staged, packed] = [join(root, "staged"), join(root, "packed")];
+    for (const file of ["package.json", "dist/main/index.cjs"]) write(join(staged, file));
+    cpSync(staged, packed, { recursive: true });
+    const pack = async (): Promise<void> => {
+      // A directory of its own each time: the archive reader keeps what it has read by path.
+      const out = mkdtempSync(join(root, "out-"));
+      await createPackage(packed, join(out, "app.asar"));
+      await afterPack({ appOutDir: out, packager: { info: { appDir: staged }, getResourcesDir: (dir: string) => dir } } as unknown as AfterPackContext);
+    };
+    await expect(pack()).resolves.toBeUndefined();
+    write(join(packed, "node_modules", "left", "index.js"));
+    await expect(pack()).rejects.toThrow("node_modules/left/index.js");
   });
 });

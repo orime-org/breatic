@@ -50,7 +50,7 @@ jobs:
       REDIS_COLLAB_URL: redis://localhost:6379/3
       # Where vite preview serves the web app; collab turns away any other origin.
       ALLOWED_ORIGINS: http://localhost:8100
-      # A local Agent's tools are lent only where there is storage; no case reads or writes it.
+      # A local Agent's tools are lent only where there is storage; the case that reads and writes it runs only on a developer's own stack.
       R2_BUCKET: desktop-e2e
       R2_ACCESS_KEY: desktop-e2e
       R2_SECRET_KEY: desktop-e2e

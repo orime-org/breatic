@@ -17,6 +17,7 @@ import {
   taskCreateSchema,
 } from "@shared/schemas/api.js";
 import { REQUEST_SHAPE_PARAMS } from "@shared/api/error-reason.js";
+import { SCENE_OBJECT_NAME_MAX } from "@shared/scene.js";
 
 const base = {
   studioId: "11111111-1111-4111-8111-111111111111",
@@ -435,6 +436,14 @@ describe("chatMessageSchema — the current Space by id and the selected nodes (
     for (const bad of [{ name: "Hero", type: "image" }, { id: "n1", type: "image" }, { id: "n1", name: "Hero" }, { ...hero, id: "" }]) {
       expect(chatMessageSchema.safeParse({ ...message, spaces, current_space_id: "c1", selected_nodes: [bad] }).success).toBe(false);
     }
+  });
+
+  it("takes the objects selected in a current 3D Space, by id and name alone, and in no other Space (inner#2488)", () => {
+    const scene = { id: "s1", name: "Cafe", kind: "3d" as const };
+    const selected = { spaces: [scene, script], selected_objects: [{ id: "o1", name: "Chair".padEnd(SCENE_OBJECT_NAME_MAX, "r"), model: {} }], selected_objects_total: 3 };
+    expect(chatMessageSchema.parse({ ...message, ...selected, current_space_id: "s1" })).toMatchObject({ selected_objects: [{ id: "o1" }], selected_objects_total: 3 });
+    expect(chatMessageSchema.parse({ ...message, ...selected, current_space_id: "s1" }).selected_objects?.[0]).not.toHaveProperty("model");
+    expect(chatMessageSchema.safeParse({ ...message, ...selected, current_space_id: "d1" }).success).toBe(false);
   });
 
   it("refuses a body that still carries the open Space's content, as a request from a page that predates the release", () => {

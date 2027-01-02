@@ -45,7 +45,6 @@ import {
   type NodeType,
 } from "@breatic/shared";
 import { miniToolsFor, type MiniToolMedium } from "@breatic/shared/mini-tools";
-import { SAVE_IMAGE } from "@domain/agent/tools/tool-names.js";
 import { eraseModelLimits } from "@domain/mini-tool/tracking-range.js";
 import { getFullModelConfig } from "@domain/model-catalog/model-catalog.js";
 import { retakeLimits } from "@domain/mini-tool/retake-admission.js";
@@ -853,8 +852,8 @@ export function renderProductGuide(): string {
       "span of seconds of a Timeline; a Timeline reads as its tracks from top to bottom under the names the " +
       "screen shows, each clip with its time, the part of its file it uses, its volume and place, and its state " +
       "while it uploads; while it reads, the reply shows a line reading " +
-      `${quoted(t("chat.tool.step.requestSpace"))}. A Motion Space's or a 3D Space's content ` +
-      "cannot be read, and the Agent is told so. One read takes at most " +
+      `${quoted(t("chat.tool.step.requestSpace"))}. A Motion Space's content ` +
+      "cannot be read, and the Agent is told so; a 3D Space's only a local Agent reads, and it is told which objects the user has selected there, by name. One read takes at most " +
       `${getAgentConfig().space_read_max_chars.toLocaleString("en")} characters in all: a longer document goes as ` +
       "its start, a larger canvas goes in less detail -- nodes without their other settings, then with their " +
       "texts cut short, then by name only, then without their links, and on the largest canvases some nodes are " +
@@ -982,6 +981,10 @@ export function renderProductGuide(): string {
       `use is marked ${quoted(t("localAgents.inUse"))}. More programs are under ${quoted(t("localAgents.others"))} ` +
       `(${quoted(t("localAgents.untried"))}), with a search box. Changing the program keeps ` +
       "every Agent's messages.",
+    "In a 3D Space a local Agent builds the scene itself: it adds, moves, copies and removes objects, poses figures, " +
+      "changes colours, materials and textures, sets up cameras and lights, and looks at the scene to check its own work. It brings in models from the " +
+      "project's folder, makes models by writing code, and generates them with an AI model, which takes credits. It can put a picture of the scene on a " +
+      "Canvas as a reference. What is locked it leaves alone, and a user who can only view the Project cannot have it change anything.",
     "The line at the top of a local Agent's chat names the computer it runs on, " +
       `${quoted(t("chat.local.thisComputer"))} when it is the one in use, and says ` +
       `${quoted(t("chat.local.away"))} while the desktop app is not running there. On that computer the line ends with the ` +
@@ -2298,7 +2301,7 @@ export function renderProductGuide(): string {
       "still in that box. Closing the space's tab clears its undo steps.",
     "",
     "## Proposal cards",
-    "A proposal you make appears in this chat as a card: a summary of a sentence or two; the nodes as chips, one " +
+    "What an online Agent proposes for a Canvas appears in its chat as a card (a local Agent's lands on the Canvas at once, without one): a summary of a sentence or two; the nodes as chips, one " +
       "column per step with arrows between steps in the order they run (nodes of the same step stacked, empty " +
       "nodes drawn dashed), with a | between runs that do not feed each other (a template's text node listing " +
       "its steps is stacked in the step before the node it explains); any finished text in full under its " +
@@ -2395,8 +2398,8 @@ export function renderProductGuide(): string {
       "shots, each with its words and seconds written, and its panel opens on them. The prompt goes into the " +
       "proposal's mode only, so switching mode shows that mode's own box. Where the model has no prompt box, the panel " +
       `shows ${quoted(t("canvas.generatePanel.promptNotUsed"))} in place of the box. The card lists the proposal's marks for that node. ` +
-      "A node holding material the user gave -- a file uploaded in this chat, or a picture saved with " +
-      `${SAVE_IMAGE} -- arrives with it in, and a slot the proposal filled from such a node already holds it in ` +
+      "A node holding material the user gave -- a file uploaded in this chat, or a picture the Agent " +
+      "saved from the web -- arrives with it in, and a slot the proposal filled from such a node already holds it in " +
       "the panel, so there is nothing to pick there; one wired into the reference pool is already @'d in its prompt, " +
       `or in its shot on a node on ${quoted(t("canvas.generatePanel.storyboard.multi"))}. ` +
       `After ${quoted(t("chat.proposal.place"))}, the user generates the nodes in the order the card's arrows run, and waits for each to show its result ` +
@@ -2434,8 +2437,8 @@ export function renderProductGuide(): string {
       "already @'d; it is not @'d in the style prompt above it.",
     "",
     "## Document proposal cards",
-    "A comment, a rewrite or an insert you propose for a document you read appears in this chat as " +
-      "a card: its title; a line naming the document, which for an insert says the content goes into it, " +
+    "A comment, a rewrite or an insert an online Agent proposes for a document it read appears in its chat as " +
+      "a card (a local Agent's lands in the document at once, without one): its title; a line naming the document, which for an insert says the content goes into it, " +
       "followed after a · by the nearest heading at or above the passage, or " +
       `${quoted(t("chat.documentProposal.end"))} for an insert at the end; then the passage. Its row of buttons ` +
       `starts with ${quoted(t("chat.documentProposal.locate"))}, followed by the landing buttons; a button that ` +
@@ -2777,7 +2780,7 @@ export function renderProductGuide(): string {
       `${quoted(t("spaces.threeD.taskList.filterOrigin"))}: ${quoted(t("spaces.threeD.taskList.filterAll"))}, ${quoted(t("spaces.threeD.taskList.originSpace"))} or ${quoted(t("spaces.threeD.taskList.originAgent"))}. ` +
       "The button shows how many filters are on; filters change only your own screen. " +
       `An import row shows the model's name, ${quoted(t("spaces.threeD.taskList.kind"))}, who started it (${quoted(t("spaces.threeD.taskList.you"))} for you, ${quoted(t("spaces.threeD.taskList.member"))} when the name is unknown) and its state: ` +
-      `${quoted(t("spaces.threeD.taskList.running"))} with a percentage while the uploader's page is sending it, ${quoted(t("spaces.threeD.taskList.registering"))}, ` +
+      `${quoted(t("spaces.threeD.taskList.running"))} with a percentage while the uploader's page is sending it (no percentage for a model a local Agent brings in), ${quoted(t("spaces.threeD.taskList.registering"))}, ` +
       `${quoted(t("spaces.threeD.taskList.done"))}, ${quoted(t("spaces.threeD.taskList.failed"))} or ${quoted(t("spaces.threeD.taskList.expired"))} after two hours without an end. ` +
       `Resting the pointer on a cut-off name shows it whole. A finished row has ${quoted(t("spaces.threeD.taskList.place"))}: each press puts one copy on the ground at the centre of your view and selects it, ` +
       "and the panel stays open for the next one; a row that timed out but whose model arrived later has it too. " +
@@ -2797,7 +2800,7 @@ export function renderProductGuide(): string {
       `Any row whose model is in the scene has ${quoted(t("spaces.threeD.taskList.locate"))}, which selects every object placed from it, turns the view so they are all in sight, and keeps the panel open. ` +
       `A row holding a model cannot be removed. A Commenter or Viewer sees the list with no button but ${quoted(t("spaces.threeD.taskList.locate"))}. ` +
       `When there are none it says ${quoted(t("spaces.threeD.taskList.empty"))} The project activity records each import whose file was uploaded, under the model's name; importing a model this studio already has adds no activity entry.`,
-    `A 3D generation you propose appears in this chat as a card headed ${quoted(t("chat.sceneProposal.title"))}: your short reason, the mode (${modeName("t23d")} or ${modeName("i23d")}), ` +
+    `A 3D generation an online Agent proposes appears in its chat as a card headed ${quoted(t("chat.sceneProposal.title"))} (a local Agent's starts at once in the 3D Space it names, without one): its short reason, the mode (${modeName("t23d")} or ${modeName("i23d")}), ` +
       `the model, the estimated credits, the prompt or the input pictures, the main settings (the switches that are on, each switch that is on by default but turned off as its name followed by ${quoted(t("canvas.generatePanel.switchOff"))}, and each choice after its setting's name), and ${quoted(t("chat.sceneProposal.open"))}. ` +
       "The card belongs to no particular Space: pressing it opens the generation dialog in the middle of the screen of the 3D Space in front, filled with the proposal and saying " +
       `${quoted(t("spaces.threeD.generateDialog.descriptionAgent"))} The card itself generates nothing; the user checks the dialog and presses its upward-arrow button. ` +
@@ -3294,8 +3297,8 @@ export function renderProductGuide(): string {
       `under a nested line: pasting or dropping columns there says ${quoted(t("spaces.document.columns.unavailable"))}. ` +
       "Tab and the six dots' indenting work inside a column. Deleting or typing over a selection that runs across " +
       "columns removes only what is selected in each column, and the AI dialog over such a selection takes the " +
-      "whole columns. A rewrite you propose over columns puts their lines one under another, column after column, " +
-      `since Markdown has no columns, and its card adds ${quoted(t("chat.documentProposal.lossy"))}`,
+      "whole columns. A rewrite an Agent proposes over columns puts their lines one under another, column after column, " +
+      `since Markdown has no columns, and the card of an online Agent's adds ${quoted(t("chat.documentProposal.lossy"))}`,
     "",
     "## Document snapshots",
     `A camera button at the top ${end} of the ${quoted(t("spaces.document.versions.title"))} panel (not shown to a Commenter or Viewer), or ` +

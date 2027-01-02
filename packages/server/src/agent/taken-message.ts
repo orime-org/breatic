@@ -80,7 +80,7 @@ export interface TurnHooks {
  * @returns The message.
  */
 export function takenMessageOf(item: QueueItem): TakenMessage {
-  const { spaces, spaces_total: total, current_space_id: currentId, selected_nodes: selected, selected_nodes_total: selectedTotal, timeline_view: view } = item;
+  const { spaces, spaces_total: total, current_space_id: currentId, selected_nodes: selected, selected_nodes_total: selectedTotal, selected_objects: objects, selected_objects_total: objectsTotal, timeline_view: view } = item;
   return {
     id: item.id,
     sentAt: item.sentAt,
@@ -92,6 +92,8 @@ export function takenMessageOf(item: QueueItem): TakenMessage {
       ...(currentId === undefined ? {} : { current_space_id: currentId }),
       ...(selected === undefined ? {} : { selected_nodes: selected }),
       ...(selectedTotal === undefined ? {} : { selected_nodes_total: selectedTotal }),
+      ...(objects === undefined ? {} : { selected_objects: objects }),
+      ...(objectsTotal === undefined ? {} : { selected_objects_total: objectsTotal }),
       ...(view === undefined ? {} : { timeline_view: view }),
     },
     ...(item.time_zone === undefined ? {} : { timeZone: item.time_zone }),

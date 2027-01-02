@@ -749,6 +749,11 @@
         "always": "Toujours autorisé : {detail}",
         "deny": "Non autorisé : {detail}"
       },
+      "cost": {
+        "atLeast": "Crédits : au moins {credits}",
+        "atMost": "Crédits : {credits} au maximum",
+        "leftOut": "Crédits : environ {credits}, plus {count, plural, one {# exécution sans prix} many {# d’exécutions sans prix} other {# exécutions sans prix}}"
+      },
       "step": {
         "command": "Exécuté : {detail}",
         "write": "Écrit : {detail}",
@@ -766,7 +771,10 @@
         "replied": "Réponse à une annotation dans « {space} »",
         "space": "« {space} » créé",
         "undone": "Dernière étape annulée dans « {space} »",
-        "uploaded": "Importé : {detail}"
+        "uploaded": "Importé : {detail}",
+        "imported": "« {detail} » importé dans « {space} »",
+        "generatingModel": "Génération d’un modèle 3D lancée dans « {space} »",
+        "viewed": "« {space} » regardé"
       },
       "ending": {
         "local_signed_out": "{name} n’est pas connecté. Connectez-vous, puis envoyez « poursuis » pour reprendre ici.",

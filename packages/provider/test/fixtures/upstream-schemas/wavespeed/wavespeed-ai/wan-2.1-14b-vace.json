@@ -40,22 +40,6 @@
         "type": "string"
       }
     ],
-    "images": [
-      {
-        "type": "array",
-        "maxItems": 5,
-        "items": {
-          "fields": {
-            "": [
-              {
-                "type": "string"
-              }
-            ]
-          },
-          "required": []
-        }
-      }
-    ],
     "last_image": [
       {
         "type": "string"
@@ -87,6 +71,22 @@
     "prompt": [
       {
         "type": "string"
+      }
+    ],
+    "reference_images": [
+      {
+        "type": "array",
+        "maxItems": 5,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
       }
     ],
     "seed": [

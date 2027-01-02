@@ -64,6 +64,13 @@ describe("a queued message says where the user is on the current Timeline (inner
   });
 });
 
+describe("a queued message names the objects selected in the current 3D Space (inner#2488)", () => {
+  it("keeps them and how many there were", () => {
+    const space = { spaces: [{ id: "s1", name: "Cafe", kind: "3d" as const }], current_space_id: "s1", selected_objects: [{ id: "o1", name: "Chair" }], selected_objects_total: 3 };
+    expect(takenMessageOf({ id: "m1", sentAt: "2027-01-01T00:00:00.000Z", userId: "u1", accessVersion: 0, acceptLanguage: "en", message: "make it red", attached_chips: [], ...space }).space).toEqual(space);
+  });
+});
+
 describe("a queued message keeps only what it was sent with", () => {
   it("leaves the Space empty when the message named no Space", () => {
     const taken = takenMessageOf({

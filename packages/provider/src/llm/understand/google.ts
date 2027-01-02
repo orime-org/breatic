@@ -70,7 +70,7 @@ const usageSchema = z.looseObject({
  */
 function finishOf(reason: string | undefined): FinishReason {
   if (reason === "STOP") return "stop";
-  if (reason === "MAX_TOKENS") return "length";
+  if (reason === "MAX_TOKENS" || reason === "CONTINUATION") return "length";
   return reason !== undefined && BLOCKED.has(reason) ? "content-filter" : "other";
 }
 

@@ -1977,7 +1977,7 @@ models:
         pricing:
           kind: formula
           base_price: 100000
-          formula: '{"total_price": base_price * duration}'
+          formula: '{"total_price": base_price * duration + 60000 * $ceil(get_duration(reference_videos, min=2, max=30, total=30))}'
           discount_rate: 100
   magi-2-reference-to-video:
     rejects:

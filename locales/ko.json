@@ -749,6 +749,11 @@
         "always": "항상 허용함: {detail}",
         "deny": "허용하지 않음: {detail}"
       },
+      "cost": {
+        "atLeast": "최소 {credits} 크레딧",
+        "atMost": "최대 {credits} 크레딧",
+        "leftOut": "약 {credits} 크레딧, 가격 미정 {count}건"
+      },
       "step": {
         "command": "실행함: {detail}",
         "write": "작성함: {detail}",
@@ -766,7 +771,10 @@
         "replied": "‘{space}’의 주석에 답글을 남김",
         "space": "‘{space}’ 만듦",
         "undone": "‘{space}’에서 한 마지막 단계를 실행 취소함",
-        "uploaded": "업로드함: {detail}"
+        "uploaded": "업로드함: {detail}",
+        "imported": "‘{space}’에 ‘{detail}’ 가져옴",
+        "generatingModel": "‘{space}’에서 3D 모델 생성 시작됨",
+        "viewed": "‘{space}’ 화면을 확인함"
       },
       "ending": {
         "local_signed_out": "{name}에 로그인되어 있지 않습니다. 로그인한 뒤 ‘계속’이라고 보내면 이어서 진행합니다.",

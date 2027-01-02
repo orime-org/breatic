@@ -51,7 +51,7 @@ const LONG_TERM: ReadonlyArray<readonly [string, string]> = [
   ["src/data/yjs/scene-document.ts", "applySceneCommand"],
   ["src/data/yjs/scene-session.ts", "historyStep"],
   ["src/data/yjs/history-step.ts", "copyRedone"],
-  ["src/data/yjs/history-step.ts", "trial"],
+  ["src/data/yjs/history-step.ts", "onCopy"],
 ];
 
 /**

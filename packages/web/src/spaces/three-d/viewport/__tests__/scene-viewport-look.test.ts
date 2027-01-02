@@ -218,6 +218,20 @@ describe('the parts the page exposes for inspection (inner#1693)', () => {
   });
 });
 
+describe('A still of a scene that is not on screen (inner#2488)', () => {
+  it('says while a part picture is on its way', async () => {
+    const picture = '11111111-1111-4111-8111-11111111111a';
+    let arrive: (texture: Texture) => void = () => undefined;
+    const cache = { size: vi.fn(async () => ({ width: 64, height: 64, type: 'png' })), release: vi.fn(), acquire: vi.fn(() => new Promise<Texture>((resolve) => { arrive = resolve; })) };
+    const onLookPictures = vi.fn();
+    await open(props({ objects: [{ ...BOX, look: { 0: { map: picture } } }], lookTextures: cache as never, onLookPictures } as Partial<SceneViewportRuntimeProps>), '#969696');
+    expect(onLookPictures).toHaveBeenLastCalledWith(BOX.id, { loading: true, retry: false, over: false, shown: [] });
+    await vi.waitFor(() => expect(cache.acquire).toHaveBeenCalled());
+    arrive(new Texture());
+    await vi.waitFor(() => expect(onLookPictures).toHaveBeenLastCalledWith(BOX.id, { retry: false, over: false, shown: [picture] }));
+  });
+});
+
 describe('Retry (inner#1693 design 6.2)', () => {
   it('loads a part picture again that failed to load, and shows it', async () => {
     const picture = '11111111-1111-4111-8111-11111111111a';

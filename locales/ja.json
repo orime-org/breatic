@@ -749,6 +749,11 @@
         "always": "常に許可しました：{detail}",
         "deny": "許可しませんでした：{detail}"
       },
+      "cost": {
+        "atLeast": "{credits} クレジット以上",
+        "atMost": "最大 {credits} クレジット",
+        "leftOut": "約 {credits} クレジット、ほか {count} 件は価格未定"
+      },
       "step": {
         "command": "{detail} を実行しました",
         "write": "{detail} を書き込みました",
@@ -766,7 +771,10 @@
         "replied": "「{space}」の注釈に返信しました",
         "space": "「{space}」を作成しました",
         "undone": "「{space}」での最後のステップを元に戻しました",
-        "uploaded": "{detail} をアップロードしました"
+        "uploaded": "{detail} をアップロードしました",
+        "imported": "「{space}」に「{detail}」をインポートしました",
+        "generatingModel": "「{space}」で 3D モデルの生成を開始しました",
+        "viewed": "「{space}」の画面を見ました"
       },
       "ending": {
         "local_signed_out": "{name}にサインインしていません。サインインしてから「続けて」と送信すると、続きから始めます。",

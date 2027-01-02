@@ -32,14 +32,14 @@ const keyPlan = vi.fn<(projectId: string) => Promise<KeyPlan>>();
 vi.mock('@web/data/api/byok', () => ({ byokApi: { keyPlan: (projectId: string) => keyPlan(projectId) } }));
 
 import { setLocale, t } from '@breatic/shared';
-import type { MiniToolPlannedRequest, VideoToolDraftById, VideoToolId } from '@breatic/shared/mini-tools';
+import type { MiniToolPlannedRequest, VideoToolDraft, VideoToolDraftById, VideoToolId } from '@breatic/shared/mini-tools';
 import type { KeyPlan } from '@web/data/api/byok';
 import { miniToolsApi } from '@web/data/api/mini-tools';
 import { formatCreditAmount } from '@web/lib/format-credit-amount';
 import { VideoToolPanelContainer, type VideoToolPresentation } from '../video/VideoToolPanelContainer';
 import { createVideoToolDraft } from '../video/video-tool-edit';
 import { CanvasContext } from '../../canvas-context';
-import { addEdge, addNode, nodeDataMap, readNodes, type CanvasNodeView } from '@web/data/yjs/canvas-space';
+import { addEdge, addNode, getCanvasUndoManager, nodeDataMap, readNodes, type CanvasNodeView } from '@web/data/yjs/canvas-space';
 import { commitVideoToolDraft, readVideoToolDraft } from '@web/data/yjs/video-tool-drafts';
 import { docName, getDoc, destroyDoc } from '@web/data/yjs/manager';
 import { canvasSessions } from '@web/stores/canvas-session';
@@ -180,6 +180,24 @@ describe('extract frames while the selected version waits', () => {
     const again = readVideoToolDraft(getDoc(docName.canvasSpace(projectId, spaceId)), nodeId, 'video.extract-frames', REF);
     // The presented mediaTime 1 s is grid frame 2 at 2 fps (frames-split §4.3).
     expect(again.state === 'supported' && (again.draft as VideoToolDraftById['video.extract-frames']).params).toMatchObject({ mode: 'current', frameIndex: 2 });
+  });
+  it('leaves a draft as it opened when the camera menu opens the tool, and counts as an edit in a draft the user has changed', () => {
+    const doc = getDoc(docName.canvasSpace(projectId, spaceId));
+    const held = (): VideoToolDraft => nodeDataMap(doc, nodeId)!.get('miniToolDraft:video.extract-frames') as VideoToolDraft;
+    mount('video.extract-frames', facts(true), { frameMode: 'first' });
+    expect(held().params).toMatchObject({ mode: 'first' });
+    expect(held().revision).toBe(held().draftId);
+
+    fireEvent.click(screen.getByTestId('video-frame-mode-last'));
+    const { revision, draftId } = held();
+    expect(revision).not.toBe(draftId);
+    const undo = getCanvasUndoManager(doc, docName.canvasSpace(projectId, spaceId));
+    const steps = undo.undoStack.length;
+    undo.stopCapturing();
+    act(() => canvasSessions.of(spaceId).getState().setMiniToolParam('frameMode', 'current'));
+    expect(held().params).toMatchObject({ mode: 'current' });
+    expect(held().revision).not.toBe(draftId);
+    expect(undo.undoStack).toHaveLength(steps + 1);
   });
 });
 

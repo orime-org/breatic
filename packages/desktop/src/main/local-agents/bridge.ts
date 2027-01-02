@@ -203,7 +203,7 @@ export function localAgentHandlers<E>(deps: BridgeDeps<E>): Record<string, Handl
     "agent-host:say": host(z.tuple([Id, z.string()]), (_event, runId, text) => runs.say(runId, text)),
     "agent-host:stop": host(z.tuple([Id]), (_event, runId) => runs.stop(runId)),
     "agent-host:answer": host(z.tuple([Id, Id, z.enum(LOCAL_ASK_OPTIONS)]), (_event, runId, askId, option) => runs.answer(runId, askId, option)),
-    "agent-host:tool-result": host(z.tuple([Id, Id, z.object({ text: z.string(), error: z.boolean().default(false) })]), (_event, runId, callId, result) => runs.toolResult(runId, callId, result)),
+    "agent-host:tool-result": host(z.tuple([Id, Id, z.object({ text: z.string(), error: z.boolean().default(false), png: z.base64().optional() })]), (_event, runId, callId, result) => runs.toolResult(runId, callId, result)),
     "agent-host:give-bytes": host(z.tuple([Project, z.object({ id: Id, name: z.string().max(1000), last: z.boolean() }), z.instanceof(Uint8Array).nullable()]), async (_event, project, file, bytes) => {
       if (bytes === null) {
         await drop(file.id);

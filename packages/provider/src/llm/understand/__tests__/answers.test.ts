@@ -18,6 +18,7 @@ describe("Google's understand answers at the edges of their shape", () => {
   it("names the blocked and cut answers as the AI SDK does", () => {
     expect(googleUnderstand.read({ candidates: [{ finishReason: "SAFETY" }] })).toMatchObject({ finishReason: "content-filter" });
     expect(googleUnderstand.read({ candidates: [{ finishReason: "MAX_TOKENS" }] })).toMatchObject({ finishReason: "length" });
+    expect(googleUnderstand.read({ candidates: [{ finishReason: "CONTINUATION" }] })).toMatchObject({ finishReason: "length" });
     expect(googleUnderstand.read({ candidates: [] })).toEqual({ text: "", finishReason: "other" });
     expect(googleUnderstand.read({ promptFeedback: { blockReason: null } })).toEqual({ text: "", finishReason: "other" });
     expect(googleUnderstand.read({ promptFeedback: { blockReason: "OTHER" } })).toEqual({ text: "", finishReason: "content-filter" });

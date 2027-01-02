@@ -48,7 +48,7 @@ const DIRECTOR_WIRE = { monitorRefreshMs: 200, maxLights: 16, wheelCommitMs: 400
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.projectAuthService.loadProjectRole.mockResolvedValue("viewer");
-  getSceneConfig.mockReturnValue({ scale_sensitivity: 0.025, import: IMPORT_CONFIG, capture: CAPTURE_CONFIG, director: DIRECTOR_CONFIG });
+  getSceneConfig.mockReturnValue({ scale_sensitivity: 0.025, import: IMPORT_CONFIG, capture: CAPTURE_CONFIG, model_script: { timeout_ms: 60000 }, director: DIRECTOR_CONFIG });
 });
 
 describe("3D Space project read routes", () => {
@@ -70,6 +70,7 @@ describe("3D Space project read routes", () => {
         maxPictureHeaderBytes: 67108864,
       },
       capture: { longEdgePx: 2048, minFramePx: 120, canvasSyncTimeoutMs: 10000 },
+      modelScriptTimeoutMs: 60000,
       director: DIRECTOR_WIRE,
     } });
     expect(mocks.projectAuthService.loadProjectRole).toHaveBeenCalledWith("user-1", PROJECT);
@@ -87,7 +88,7 @@ describe("3D Space project read routes", () => {
       max_texture_edge: 4096,
       max_texture_bytes: 100663296,
       max_picture_header_bytes: 33554432,
-    }, capture: { long_edge_px: 1024, min_frame_px: 80, canvas_sync_timeout_ms: 5000 }, director: DIRECTOR_CONFIG });
+    }, capture: { long_edge_px: 1024, min_frame_px: 80, canvas_sync_timeout_ms: 5000 }, model_script: { timeout_ms: 9000 }, director: DIRECTOR_CONFIG });
 
     const response = await createApp().request(`/api/v1/projects/${PROJECT}/three-d/config`, { headers: AUTH });
 
@@ -106,6 +107,7 @@ describe("3D Space project read routes", () => {
         maxPictureHeaderBytes: 33554432,
       },
       capture: { longEdgePx: 1024, minFramePx: 80, canvasSyncTimeoutMs: 5000 },
+      modelScriptTimeoutMs: 9000,
       director: DIRECTOR_WIRE,
     } });
     expect(getSceneConfig).toHaveBeenCalledTimes(1);

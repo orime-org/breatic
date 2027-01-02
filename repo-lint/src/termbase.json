@@ -5262,6 +5262,7 @@
     "keys": [
       "activity.type.assetUploadedModel",
       "canvas.nodePlaceholder.3d",
+      "chat.local.step.generatingModel",
       "spaces.sizeCap.noticeOver",
       "spaces.sizeCap.over",
       "spaces.threeD.generateDialog.descriptionBlank",
@@ -25880,6 +25881,7 @@
       "chat.proposal.totalAtLeast",
       "chat.proposal.totalAtMost",
       "chat.proposal.totalLeftOut",
+      "chat.local.cost.leftOut",
       "localAgents.needsPackages",
       "model-catalog:switchHints.happywan-image-to-video.prime",
       "model-catalog:switchHints.happywan-motion-control.prime",
@@ -26006,6 +26008,21 @@
       ]
     },
     "exceptIn": {
+      "zh-CN": [
+        "chat.local.cost.leftOut"
+      ],
+      "zh-TW": [
+        "chat.local.cost.leftOut"
+      ],
+      "ja": [
+        "chat.local.cost.leftOut"
+      ],
+      "ko": [
+        "chat.local.cost.leftOut"
+      ],
+      "th": [
+        "chat.local.cost.leftOut"
+      ],
       "ru": [
         "server.credit.agent_tools_need_credits"
       ],

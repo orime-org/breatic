@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 import * as React from 'react';
-import { Euler, Quaternion } from 'three';
 import { SceneObjectValuesSchema, isSceneLight, isSceneModelFile, type SceneImportLimits, type SceneLook, type SceneObject } from '@breatic/shared';
 import { formatDecimal } from '@web/lib/format-decimal';
 import { parseDecimal } from '@web/lib/parse-decimal';
@@ -15,6 +14,7 @@ import { useContentStable } from '@web/lib/use-content-stable';
 import { cn } from '@web/lib/utils';
 import { Button } from '@web/components/ui/button';
 import { Switch } from '@web/components/ui/switch';
+import { degreesOf, rotationOf } from '@web/spaces/three-d/rotation-degrees';
 import { POSE_PRESETS, POSE_PRESET_NAMES } from '@web/spaces/three-d/viewport/pose-presets';
 import type { SceneSkeletonState } from '@web/spaces/three-d/viewport/scene-viewport-props';
 import type { SceneLookPictures, SceneLookReport } from '@web/spaces/three-d/viewport/scene-look-runtime';
@@ -104,8 +104,7 @@ function listed(values: readonly number[]): string {
  * @throws {never} Never.
  */
 function inspectorGeometry(object: SceneObject): Record<'position' | 'rotation' | 'scale', readonly number[]> {
-  const euler = new Euler().setFromQuaternion(new Quaternion().fromArray(object.rotation), 'XYZ');
-  return { position: object.position, rotation: [euler.x, euler.y, euler.z].map((value) => value * 180 / Math.PI), scale: object.scale };
+  return { position: object.position, rotation: degreesOf(object.rotation), scale: object.scale };
 }
 
 /**
@@ -165,10 +164,8 @@ export const SceneInspector = React.memo(function SceneInspector({ session, snap
     const current = readObjects().find((object) => object.id === id);
     if (!current) return false;
     if (field === 'rotation') {
-      const euler = new Euler().setFromQuaternion(new Quaternion().fromArray(current.rotation), 'XYZ');
-      const angles = [euler.x, euler.y, euler.z]; angles[axis] = value * Math.PI / 180;
-      const rotation = new Quaternion().setFromEuler(new Euler(angles[0], angles[1], angles[2], 'XYZ')).normalize().toArray();
-      return session.execute({ type: 'patch', patches: [{ id, rotation }] }).ok;
+      const angles = degreesOf(current.rotation); angles[axis] = value;
+      return session.execute({ type: 'patch', patches: [{ id, rotation: rotationOf(angles) }] }).ok;
     }
     const vector = [...current[field]] as [number, number, number]; vector[axis] = value;
     return session.execute({ type: 'patch', patches: [{ id, [field]: vector }] }).ok;

@@ -12,6 +12,7 @@ import {
   PANEL_EDITOR_PARAM,
   promptPlainText,
   proposalMarkSegments,
+  dialogueSpeakers,
   slotEdgesInto,
   STAND_IN_ON,
   standInOf,
@@ -663,7 +664,10 @@ export function placeProposal(
           // each shot.
           const fragment = getPromptFragment(projectId, spaceId, id, mode);
           if (fragment && node.prompt) writeProposalPrompt(fragment, node.prompt, mentionOf);
-          if (fragment && node.lines) writeDialogueLines(fragment, node.lines, mentionOf);
+          if (fragment && node.lines) {
+            const names = dialogueSpeakers(catalog && catalogEntryOf(catalog, node.model ?? ''), node.params ?? {}).map(({ speaker }) => speaker);
+            writeDialogueLines(fragment, node.lines, names, mentionOf);
+          }
           if (node.shots) {
             const shotFragments = setStoryboardShots(projectId, spaceId, id, node.shots.map((shot) => shot.duration));
             node.shots.forEach((shot, k) => {

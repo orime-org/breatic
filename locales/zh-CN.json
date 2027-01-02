@@ -749,6 +749,11 @@
         "always": "你设为一直允许：{detail}",
         "deny": "你没有允许：{detail}"
       },
+      "cost": {
+        "atLeast": "至少 {credits} 积分",
+        "atMost": "最多 {credits} 积分",
+        "leftOut": "约 {credits} 积分，另有 {count} 个未定价"
+      },
       "step": {
         "command": "运行了 {detail}",
         "write": "写了 {detail}",
@@ -766,7 +771,10 @@
         "replied": "回复了「{space}」里的批注",
         "space": "创建了「{space}」",
         "undone": "撤销了在「{space}」的上一步",
-        "uploaded": "上传了 {detail}"
+        "uploaded": "上传了 {detail}",
+        "imported": "在「{space}」导入了「{detail}」",
+        "generatingModel": "开始在「{space}」里生成 3D 模型",
+        "viewed": "看了「{space}」的画面"
       },
       "ending": {
         "local_signed_out": "{name} 没有登录。登录后发送「继续」，它会接着做。",

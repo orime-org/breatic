@@ -20,6 +20,7 @@ const IMPORT_DEFAULTS = {
 const IMPORT_FIELDS = Object.keys(IMPORT_DEFAULTS) as (keyof typeof IMPORT_DEFAULTS)[];
 const CAPTURE_DEFAULTS = { long_edge_px: 2048, min_frame_px: 120, canvas_sync_timeout_ms: 10000 };
 const CAPTURE_FIELDS = Object.keys(CAPTURE_DEFAULTS) as (keyof typeof CAPTURE_DEFAULTS)[];
+const MODEL_SCRIPT_DEFAULTS = { timeout_ms: 60000 };
 const DIRECTOR_DEFAULTS = { monitor_refresh_ms: 200, max_lights: 16, wheel_commit_ms: 400, shadow_map_px: 2048, point_shadow_map_px: 512, shadow_ground_reach: 3 };
 const DIRECTOR_BIAS_DEFAULTS = { shadow_bias: -0.0005, shadow_normal_bias: 0.02, point_shadow_bias: -0.002, point_shadow_normal_bias: 0.02 };
 const DIRECTOR_FIELDS = Object.keys(DIRECTOR_DEFAULTS) as (keyof typeof DIRECTOR_DEFAULTS)[];
@@ -27,17 +28,17 @@ const DIRECTOR_FIELDS = Object.keys(DIRECTOR_DEFAULTS) as (keyof typeof DIRECTOR
 describe("3D scene runtime configuration", () => {
   it("loads the shipped uniform-scale sensitivity and caches a frozen value", () => {
     const config = getSceneConfig();
-    expect(config).toEqual({ scale_sensitivity: 0.01, import: IMPORT_DEFAULTS, capture: CAPTURE_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS } });
+    expect(config).toEqual({ scale_sensitivity: 0.01, import: IMPORT_DEFAULTS, capture: CAPTURE_DEFAULTS, model_script: MODEL_SCRIPT_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS } });
     expect(getSceneConfig()).toBe(config);
     expect(Object.isFrozen(config)).toBe(true);
   });
 
   it("uses the approved default when the YAML field is absent", () => {
-    expect(sceneConfigSchema.parse({})).toEqual({ scale_sensitivity: 0.01, import: IMPORT_DEFAULTS, capture: CAPTURE_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS } });
+    expect(sceneConfigSchema.parse({})).toEqual({ scale_sensitivity: 0.01, import: IMPORT_DEFAULTS, capture: CAPTURE_DEFAULTS, model_script: MODEL_SCRIPT_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS } });
   });
 
   it.each([0.001, 0.01, 0.1, 1])("accepts a positive sensitivity of %s", (value) => {
-    expect(sceneConfigSchema.parse({ scale_sensitivity: value })).toEqual({ scale_sensitivity: value, import: IMPORT_DEFAULTS, capture: CAPTURE_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS } });
+    expect(sceneConfigSchema.parse({ scale_sensitivity: value })).toEqual({ scale_sensitivity: value, import: IMPORT_DEFAULTS, capture: CAPTURE_DEFAULTS, model_script: MODEL_SCRIPT_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS } });
   });
 
   it.each([0, -0.01, NaN, Infinity, -Infinity, "0.01", null])(
@@ -69,7 +70,7 @@ describe("scene model import budgets", () => {
     };
 
     expect(sceneConfigSchema.parse({ scale_sensitivity: 0.025, import: configured })).toEqual({
-      scale_sensitivity: 0.025, import: configured, capture: CAPTURE_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS },
+      scale_sensitivity: 0.025, import: configured, capture: CAPTURE_DEFAULTS, model_script: MODEL_SCRIPT_DEFAULTS, director: { ...DIRECTOR_DEFAULTS, ...DIRECTOR_BIAS_DEFAULTS },
     });
   });
 

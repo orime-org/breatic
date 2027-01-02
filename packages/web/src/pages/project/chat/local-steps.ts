@@ -38,13 +38,15 @@ export function localStepKind(name: string): LocalToolKind | null {
   return kind in KINDS ? (kind as LocalToolKind) : null;
 }
 
-/** Where a change a local Agent made is, as the reply keeps it: the Space, and the nodes when it is on a canvas. */
+/** Where a local Agent changed or looked at something, as the reply keeps it: the Space, and the nodes when it is on a canvas. */
 export interface LandedStep {
   spaceId: string;
   nodeIds?: string[];
-  /** How many of them were not on the canvas before. */
+  /** The name of a model brought in. */
+  file?: string;
+  /** How many of the nodes were not on the canvas before. */
   placed?: number;
-  /** The nodes generate, at these estimates. */
+  /** The nodes, or a 3D model, generate at these estimates; empty when no credits are charged. */
   generating?: ProposalPrice[];
 }
 
@@ -58,10 +60,14 @@ const STEPS: Readonly<Record<LocalToolKind, Pick<ChatLocalStep, 'mark' | 'key'>>
   other: { mark: 'run', key: 'chat.local.step.other' },
 };
 
-/** What each tool of ours that changes a Space reads as. */
+/** What each tool of ours that works in one Space reads as. */
 const CHANGES: Readonly<Record<string, Pick<ChatLocalStep, 'mark' | 'key'>>> = {
   propose_canvas_action: { mark: 'canvas', key: 'chat.local.step.placed' },
   propose_document_edit: { mark: 'edit', key: 'chat.local.step.edited' },
+  edit_scene: { mark: 'edit', key: 'chat.local.step.edited' },
+  import_model: { mark: 'edit', key: 'chat.local.step.imported' },
+  propose_scene_generation: { mark: 'generate', key: 'chat.local.step.generatingModel' },
+  view_scene: { mark: 'read', key: 'chat.local.step.viewed' },
   move_or_rename_nodes: { mark: 'canvas', key: 'chat.local.step.arranged' },
   reply_to_annotation: { mark: 'edit', key: 'chat.local.step.replied' },
   create_space: { mark: 'edit', key: 'chat.local.step.space' },
@@ -112,7 +118,7 @@ export function localStepLine(name: string, { input, output, failed }: { input: 
   const { landed, spaces, file } = output as { landed?: LandedStep; spaces?: Array<{ name?: string }>; file?: string };
   if (landed !== undefined && CHANGES[name] !== undefined) {
     const step = landed.placed === 0 ? { mark: 'canvas' as const, key: 'chat.local.step.edited' } : CHANGES[name];
-    return { ...step, params: { count: landed.placed ?? landed.nodeIds?.length ?? 0, generating: landed.generating === undefined ? 'no' : 'yes' }, landed };
+    return { ...step, params: { count: landed.placed ?? landed.nodeIds?.length ?? 0, generating: landed.generating === undefined ? 'no' : 'yes', ...(landed.file === undefined ? {} : { detail: landed.file }) }, landed };
   }
   if (Array.isArray(spaces)) {
     const names = spaces.flatMap((space) => (typeof space.name === 'string' ? [space.name] : []));
