@@ -6,9 +6,10 @@
  * enterprise conversion from pro or team, holding its current round, the
  * billing service's receipt for that round and the round's alert mail.
  *
- * Every statement that changes a row's status names it by `conversion_key`,
- * which never changes; a sweep that waited for a receipt's row lock re-checks
- * `status = 'pending'` afterwards and skips a row the receipt already moved.
+ * A receipt and a retry change a row's status by `conversion_key`, which never
+ * changes, under its row lock; the sweep moves every pending row past its
+ * deadline in one update, and a row it waited on re-checks `status = 'pending'`
+ * afterwards, so a row a receipt already moved is skipped.
  */
 
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
