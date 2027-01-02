@@ -451,6 +451,7 @@ export * as transferExpiryService from "@domain/project/transfer-expiry.service.
 export * as deadlineSweepService from "@domain/sweep/deadline-sweep.service.js";
 export { readDatabaseClock } from "@domain/sweep/database-clock.repo.js";
 export { remindExpiringMemberships, buildMembershipExpiringMail } from "@domain/membership/expiry-reminder.service.js";
+export { applyRenewalStopReceipt, openNextRenewalStopRound, openRenewalStop, readRenewalStop, sweepRenewalStops } from "@domain/membership/renewal-stop.service.js";
 export { mintShareToken } from "@domain/request/share-token.js";
 
 // ── Presentation pins (inner#1306 §7.15) ──
