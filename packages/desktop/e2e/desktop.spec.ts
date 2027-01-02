@@ -822,27 +822,27 @@ test("a local Agent works in the Project with the program on this computer, and 
   }
 });
 
-test("a local Agent builds a 3D scene with a model it wrote, sees it, and takes a step back (inner#2488)", async () => {
+for (const withLamp of [false, true]) test(`a local Agent builds a 3D scene, sees it, and takes a step back${withLamp ? ", with a model it wrote and a picture it kept" : ""} (inner#2488)`, async () => {
   test.skip(process.platform === "win32", "the stand-in program is a script, which Windows does not start as a program");
+  test.skip(withLamp && !!process.env.CI, "CI has no storage to send the model and the picture to");
   test.setTimeout(240_000);
   const project = `Scene ${randomBytes(4).toString("hex")}`;
   const folder = join(homedir(), "Breatic", project);
   const app = await launch(freshData(), standInPrograms().env);
   try {
     const { page } = await makeLocalAgent(app, project, folder);
-    await page.getByTestId("chat-composer-box").fill("Build a scene of a cafe");
+    await page.getByTestId("chat-composer-box").fill(`Build a scene of a cafe${withLamp ? " with a lamp" : ""}`);
     await page.getByTestId("chat-composer-send").click();
     const ending = page.getByTestId("local-ending");
     await expect.poll(async () => existsSync(join(folder, "scene.json")) || (await ending.count()) > 0, { timeout: 150_000 }).toBe(true);
     expect(await ending.allTextContents()).toEqual([]);
 
-    const { lamp, kept, names } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")) as { lamp: { min: number[]; max: number[] }; kept?: string; names: string[] };
-    expect(lamp.min[1]).toBeCloseTo(0, 2);
-    expect(lamp.max[1]).toBeCloseTo(1.95, 2);
+    const { lamp, kept, names } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")) as { lamp: { min: number[]; max: number[] } | false; kept?: string; names: string[] };
+    expect(lamp && [lamp.min[1], lamp.max[1]].map((height) => Number(height!.toFixed(2)))).toEqual(withLamp && [0, 1.95]);
     // The picture it kept for a canvas has an address.
-    expect(kept).toMatch(/^https?:/);
+    if (withLamp) expect(kept).toMatch(/^https?:/);
     // The figure it deleted is back.
-    expect(names.sort()).toEqual(["Guest", "Lamp", "Table", "Wide"]);
+    expect(names.sort()).toEqual(["Guest", ...(withLamp ? ["Lamp"] : []), "Table", "Wide"]);
     // The red table top, drawn in a window nobody sees.
     const reds = await page.evaluate(async (png) => {
       const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
@@ -855,8 +855,8 @@ test("a local Agent builds a 3D scene with a model it wrote, sees it, and takes 
     }, readFileSync(join(folder, "scene.png"), "base64"));
     expect(reds).toBeGreaterThan(0.01);
 
-    for (const line of ["Created “Cafe”", "Imported “Lamp” into “Cafe”", "Edited “Cafe”", "Looked at “Cafe”"]) await expect(page.getByText(line).first()).toBeVisible();
-    await page.getByTestId("local-step").filter({ hasText: "Imported “Lamp”" }).getByRole("button", { name: "Show" }).click();
+    for (const line of ["Created “Cafe”", ...(withLamp ? ["Imported “Lamp” into “Cafe”"] : []), "Edited “Cafe”", "Looked at “Cafe”"]) await expect(page.getByText(line).first()).toBeVisible();
+    await page.getByTestId("local-step").filter({ hasText: "Edited “Cafe”" }).first().getByRole("button", { name: "Show" }).click();
     await expect(page.getByTestId("scene-left-menu")).toBeVisible({ timeout: 30_000 });
 
     // "This" is what is selected in the scene.

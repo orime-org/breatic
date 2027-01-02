@@ -6,9 +6,11 @@
  * Stands in for Claude Code in the local Agent's case (inner#2487): signed in,
  * and in each turn it makes a Space with the tool it is lent, writes a file in
  * the folder it runs in and says what it was told. Told to wait, it never
- * finishes; told to build a scene, it makes a model with code, sets it up,
- * looks at it, and takes its last step back (inner#2488), and answers what the
- * tools said as JSON.
+ * finishes; told to build a scene, it sets it up, looks at it and takes its last
+ * step back (inner#2488), and leaves what the tools said in scene.json and
+ * scene.png; told of a lamp, it also makes one with code and keeps the picture,
+ * which both go to storage. Told "Make this red", it leaves the message in
+ * told.json.
  */
 
 import { writeFileSync } from "node:fs";
@@ -55,28 +57,29 @@ export default function lamp() {
 
 /**
  * Build a small scene the way a program does.
+ * @param withLamp - Whether it also makes a lamp with code and keeps the picture, which needs storage.
  * @returns What came back on the way.
  */
-async function buildScene() {
+async function buildScene(withLamp) {
   const json = async (name, input) => JSON.parse((await call(name, input)).text);
   const { space_id } = await json("create_space", { type: "3d", name: "Cafe" });
-  writeFileSync("lamp.js", LAMP);
-  const lamp = await json("import_model", { space_id, path: "lamp.js", name: "Lamp" });
+  if (withLamp) writeFileSync("lamp.js", LAMP);
+  const lamp = withLamp && await json("import_model", { space_id, path: "lamp.js", name: "Lamp" });
   await call("edit_scene", { space_id, changes: [
     { do: "add", what: "box", as: "table", name: "Table", scale: [1.6, 0.7, 0.8] },
     { do: "look", id: "table", part: "0", color: "#aa3322" },
-    { do: "add", what: "model", model: lamp.model, name: "Lamp", position: [1.5, 0, 0] },
+    ...(lamp ? [{ do: "add", what: "model", model: lamp.model, name: "Lamp", position: [1.5, 0, 0] }] : []),
     { do: "add", what: "figure", as: "guest", name: "Guest", position: [-1.5, 0, 0] },
     { do: "pose", id: "guest", preset: "wave" },
     { do: "add", what: "camera", name: "Wide", position: [0, 1.6, 6], lookAt: [0, 0.9, 0], focalLength: 35 },
   ] });
   const built = await json("read_scene", { space_id });
-  const { text: looked, picture } = await call("view_scene", { space_id, camera_id: built.objects.find(({ name }) => name === "Wide").id, keep: true });
+  const { text: looked, picture } = await call("view_scene", { space_id, camera_id: built.objects.find(({ name }) => name === "Wide").id, keep: withLamp });
   writeFileSync("scene.png", Buffer.from(picture, "base64"));
   await call("edit_scene", { space_id, changes: [{ do: "delete", ids: [built.objects.find(({ name }) => name === "Guest").id] }] });
   await call("undo_last_step", {});
   const after = await json("read_scene", { space_id });
-  return { lamp: lamp.box, kept: /Saved as (\S+)\.$/.exec(looked)?.[1], names: after.objects.map(({ name }) => name) };
+  return { lamp: lamp && lamp.box, kept: /Saved as (\S+)\.$/.exec(looked)?.[1], names: after.objects.map(({ name }) => name) };
 }
 
 createInterface({ input: process.stdin }).on("line", async (line) => {
@@ -92,7 +95,7 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
       return;
     }
     if (JSON.stringify(message).includes("Build a scene")) {
-      writeFileSync("scene.json", JSON.stringify(await buildScene()));
+      writeFileSync("scene.json", JSON.stringify(await buildScene(JSON.stringify(message).includes("lamp"))));
       say({ type: "result", is_error: false, result: "" });
       return;
     }
