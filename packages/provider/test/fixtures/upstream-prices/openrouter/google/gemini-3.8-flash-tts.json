@@ -3,9 +3,9 @@
   "price": {
     "provider_slug": "google-ai-studio",
     "pricing": {
-      "prompt": "0.0000005",
-      "completion": "0.000009",
-      "discount": 0.5
+      "prompt": "0.000001",
+      "completion": "0.000018",
+      "discount": 0
     }
   }
 }
