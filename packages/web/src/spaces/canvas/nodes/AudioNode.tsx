@@ -24,8 +24,8 @@ interface AudioNodeProps {
 
 /**
  * Audio node — renders the unified {@link MediaPlayer} (native `<audio>` +
- * a decorative waveform that doubles as the scrubber + transport controls,
- * zero third-party player dependency).
+ * the waveform drawn from the audio's peaks file + transport controls, with the
+ * seek in the control row).
  * @param root0 - Audio node props.
  * @param root0.data - Audio node payload (asset URL).
  * @param root0.selected - Whether the node is selected, driving the selection ring.

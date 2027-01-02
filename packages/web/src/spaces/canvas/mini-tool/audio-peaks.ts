@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
 /**
- * Read an audio source's peaks file for the cut band (inner#1305 §4.4).
+ * Read an audio source's peaks file for the cut band and the audio player's waveform (inner#1305 §4.4, inner#2060).
  *
  * The file sits beside the audio in storage, written by the media container
  * after the audio registered, so it may not be there yet.

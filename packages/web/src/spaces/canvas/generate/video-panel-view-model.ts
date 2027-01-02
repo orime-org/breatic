@@ -16,7 +16,8 @@
 import type { OutputCount } from '@breatic/shared';
 import { outputCountOf } from '@web/spaces/canvas/generate/output-count';
 import {
-  applyForces,
+  applyForcesInMode,
+  missingSources,
   effectiveShots,
   referenceKinds,
   referencePool,
@@ -368,7 +369,11 @@ export function buildVideoPanelViewModel(input: {
   const storyboard = current ? storyboardSpec(current.params, mode) : undefined;
   // The gateway's params as the run can have them first, so a draft the run cannot have forces nothing; then the
   // model's forced values, as the server and the worker apply them (a draft holds 480p).
-  const forced = applyForces(current?.forces ?? [], withGatewayParams(current, style.params, input.keyPlan));
+  const forced = applyForcesInMode(
+    current?.forces ?? [],
+    withGatewayParams(current, style.params, input.keyPlan),
+    current ? missingSources(current, mode, {}) : [],
+  );
 
   return {
     outputCount: outputCountOf(nodes.find((n) => n.id === nodeId)?.data, current?.outputs_per_run),

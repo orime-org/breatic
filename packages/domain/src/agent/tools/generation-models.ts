@@ -9,6 +9,7 @@ import { tool, type Tool } from "ai";
 import { z } from "zod";
 
 import {
+  applyForcesInMode,
   CAMERA_COMMANDS_PER_BRACKET,
   cameraCommandBracket,
   formatCredits,
@@ -221,7 +222,8 @@ function entryWords(kind: WayKind, entry: Entry, box: string): string {
 /**
  * The vendor limits a model's line states: one per field, measure, `per` and bound, the tightest, which holds whatever else
  * the run sets (Mureka's 1,024 characters with lyrics and 2,000 without read as 1,024); none on a param this mode does
- * not take or the shots fill, whose cap the shots sentence states; none the catalog's own character cap already states.
+ * not take or the shots fill, whose cap the shots sentence states; no maximum of the prompt's characters beside the
+ * catalog's own cap, whose lower one at some settings (MAGI-2's 8,000 below 1080p) the model's guide tells.
  * @param model - The model.
  * @returns The limits to state.
  * @throws {never} Never.
@@ -231,7 +233,7 @@ export function listedLimits(model: Pick<PricedModelInfo, "params" | "inputLimit
   for (const limit of model.inputLimits ?? []) {
     const param = model.params[limit.field];
     if (limit.field !== "prompt" && (param === undefined || param.fromStoryboard === true)) continue;
-    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max !== undefined && limit.max === model.maxInputChars) continue;
+    if (limit.field === "prompt" && limit.measure === "characters" && limit.per === undefined && limit.max !== undefined && model.maxInputChars !== undefined) continue;
     const key = `${limit.field} ${limit.measure} ${limit.per ?? ""} ${limit.max === undefined ? "min" : "max"}`;
     const held = tightest.get(key);
     if (held === undefined || strictness(limit) < strictness(held)) tightest.set(key, limit);
@@ -439,6 +441,18 @@ function takenParams(model: ModelInfo, nodeType: GenerationNodeType, mode: strin
 }
 
 /**
+ * What a run of a model costs in the mode it is listed for: a value the mode's inputs hold once filled (MAGI-2's 1080p
+ * with a last frame) is priced in place of the one asked.
+ * @param model - The model, as the mode lists it.
+ * @param params - The params asked.
+ * @returns The estimate, or undefined for a run no upstream here prices.
+ * @throws {Error} When a pricing formula does not produce a finite price.
+ */
+function priceInMode(model: ModelInfo, params: Record<string, unknown>): Promise<CreditEstimate | undefined> {
+  return estimateModelCredits(model.name, { params: applyForcesInMode(model.forces ?? [], params, model.needs).params });
+}
+
+/**
  * For each setting whose value moves the model's price, the value it is
  * lowest at, every other setting at its default; a tie goes to the value the
  * caller keeps (a template's, else the model's default), so a setting already
@@ -455,7 +469,7 @@ export async function lowestValues(model: ModelInfo, kept: Record<string, unknow
       // ponytail: a range is probed at its ends only, which holds while range prices only rise or fall;
       // probe every step across it if a model's price ever dips inside one.
       const options = spec.options ?? (spec.min !== undefined && spec.max !== undefined ? [spec.min, spec.max] : []);
-      const credits = await Promise.all(options.map(async (value) => (await estimateModelCredits(model.name, { params: { [name]: value } }))?.credits));
+      const credits = await Promise.all(options.map(async (value) => (await priceInMode(model, { [name]: value }))?.credits));
       const known = credits.filter((one): one is number => one !== undefined);
       if (new Set(known).size <= 1) return [];
       const lowest = Math.min(...known);
@@ -531,7 +545,7 @@ async function filledPrice(model: ModelInfo, kept: Record<string, unknown>): Pro
     if (spec.filledBySource !== true) continue;
     const params = { ...kept, [param]: spec.type === "list" ? ["wired 1"] : "wired" };
     if (provider().followedRun(model.name, params) === undefined) continue;
-    const price = await estimateModelCredits(model.name, { params });
+    const price = await priceInMode(model, params);
     return price && { param, price };
   }
   return undefined;
@@ -548,11 +562,11 @@ async function priceModel(model: ModelInfo, lowestAt: Record<string, unknown>, t
   const priceFilled = await filledPrice(model, taken?.kept ?? {});
   const marked = { ...model, ...(Object.keys(lowestAt).length > 0 && { lowestAt }), ...(priceFilled !== undefined && { priceFilled }) };
   if (taken === undefined) {
-    const price = await estimateModelCredits(model.name, { params: {} });
+    const price = await priceInMode(model, {});
     return price === undefined ? marked : { ...marked, price };
   }
   const { kept, rejected } = taken;
-  const price = await estimateModelCredits(model.name, { params: kept });
+  const price = await priceInMode(model, kept);
   const named = rejected.length === 0 ? {} : { rejected };
   if (price === undefined) return { ...marked, ...named };
   return Object.keys(kept).length === 0 ? { ...marked, price, ...named } : { ...marked, price, atParams: true as const, ...named };

@@ -80,6 +80,7 @@ export const assetsApi = {
    * @param params.objectId - The 3D object a part picture is for.
    * @param params.part - That object's part.
    * @param params.startMap - The part's picture when the upload started, or null for none.
+   * @param params.pose - The figures a pose image was drawn from.
    * @param signal - Cancellation belonging to this authorization request.
    * @returns The opened upload, the existing asset to reuse, or the open
    *   that failed.
@@ -108,6 +109,7 @@ export const assetsApi = {
       ...(params.objectId !== undefined && { object_id: params.objectId }),
       ...(params.part !== undefined && { part: params.part }),
       ...(params.startMap !== undefined && { start_map: params.startMap }),
+      ...(params.pose !== undefined && { pose: params.pose }),
     }, { ...NO_CLIENT_TIMEOUT, ...(signal !== undefined && { signal }) });
   },
 

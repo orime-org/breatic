@@ -165,7 +165,7 @@ describe('a Generate press refused with 413 (E03, E04)', () => {
     await pressAndFail();
 
     const expected = t('server.error.payload_too_large', { limit: '2 MiB' });
-    expect(vi.mocked(toast.error).mock.calls).toEqual([[expected]]);
+    expect(vi.mocked(toast.error).mock.calls.map(([message]) => message)).toEqual([expected]);
     expect(expected).toContain('2 MiB');
   });
 });

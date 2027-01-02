@@ -12,7 +12,7 @@
 import { and, desc, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, inList } from "@breatic/core";
 import { nodeHistory, projects, studios } from "@breatic/core";
-import { redactText, type AssetMediaFacts, type DraftInfo, type NodeHistoryEntity, type NodeMediaNumbers } from "@breatic/shared";
+import { redactText, type AssetMediaFacts, type DraftInfo, type NodeHistoryEntity, type NodeMediaNumbers, type PoseScene } from "@breatic/shared";
 
 /**
  * Read successful history provenance in immutable-id order for backfill.
@@ -34,7 +34,7 @@ export interface NodeCopy {
   /** A medium's address, or a text node's words. */
   content: string;
   thumbnailUrl?: string;
-  metadata?: { draft?: DraftInfo };
+  metadata?: { draft?: DraftInfo; pose?: PoseScene };
   /** The media numbers it landed with; none for words. */
   media?: NodeMediaNumbers;
 }

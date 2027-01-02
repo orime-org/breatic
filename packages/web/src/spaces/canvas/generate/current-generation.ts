@@ -12,7 +12,8 @@
  */
 
 import {
-  applyForces,
+  applyForcesInMode,
+  missingSources,
   paramsForMode,
   RELAXED_MODERATION,
   type GenerationNodeType,
@@ -46,6 +47,8 @@ export interface CurrentGeneration {
   readonly params: Record<string, unknown>;
   /** The settings that run at another value than the chosen one, at the value they run at. */
   readonly forced?: Record<string, unknown>;
+  /** Set when it goes out with relaxed moderation, which `params` leaves out. */
+  readonly relaxed?: true;
 }
 
 const MODE_OPTIONS: Readonly<Record<GenerationNodeType, readonly { value: string }[]>> = {
@@ -62,7 +65,7 @@ const MODE_OPTIONS: Readonly<Record<GenerationNodeType, readonly { value: string
  * @param firstVoiceOf - The first voice of a model's list, which the audio
  *   panel sends when nobody picked one; undefined when it is not known.
  * @param keyPlan - Whose key the Project's runs use: a draft is one on our gateway alone (inner#2410). Undefined when
- *   it was not read, and a draft is then off, as on the panels.
+ *   it was not read: a draft is then off, and relaxed moderation as the node holds it, as on the panels.
  * @returns The generation in effect, or null when the catalog is missing or
  *   serves nothing for this type.
  */
@@ -82,9 +85,9 @@ export function currentGeneration(
   if (!entry) return null;
   // As the run sends them: the side of a stand-in not in use and its switch
   // stay behind, and so do params declared for other modes. Relaxed moderation
-  // stays behind too: the Agent is never offered it (inner#2376), and the
-  // node's stored data still carries it.
-  const { [RELAXED_MODERATION]: _relaxed, ...params } = paramsForMode(
+  // stays behind too: the Agent is never offered it (inner#2376), so that a
+  // run has it is said beside the params.
+  const own = paramsForMode(
     wireParams(
       entry,
       kind === 'audio'
@@ -95,9 +98,11 @@ export function currentGeneration(
     entry.params,
     mode,
   );
-  const running = applyForces(entry.forces ?? [], withGatewayParams(entry, params, keyPlan)).params;
+  const { [RELAXED_MODERATION]: _switch, ...params } = own;
+  const relaxed = withGatewayParams(entry, own, keyPlan)[RELAXED_MODERATION] === true;
+  const running = applyForcesInMode(entry.forces ?? [], withGatewayParams(entry, params, keyPlan), missingSources(entry, mode, {})).params;
   const forced = Object.entries(running).filter(([key, value]) => value !== params[key]);
-  return { mode, model: entry.name, params, ...(forced.length > 0 ? { forced: Object.fromEntries(forced) } : {}) };
+  return { mode, model: entry.name, params, ...(forced.length > 0 ? { forced: Object.fromEntries(forced) } : {}), ...(relaxed && { relaxed }) };
 }
 
 /**

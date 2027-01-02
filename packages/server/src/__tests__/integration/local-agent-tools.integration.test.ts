@@ -223,6 +223,14 @@ describe("watching a video for a local Agent", () => {
     expect(await left(lotId!)).toBeLessThan(1000);
   });
 
+  it("warns of what the balance could not cover, which the studio then owes (inner#1444)", async () => {
+    const { call, lotId } = await working(0.01);
+    await call("understand_media", { input });
+    expect(await left(lotId!)).toBe(0);
+    expect(logged).toContainEqual({ level: "warn", event: "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt" });
+    expect(logged.filter(({ level }) => level === "error")).toEqual([]);
+  });
+
   it("is not done with nothing in the balance", async () => {
     const { call } = await working();
     const { status, data } = await call("understand_media", { input });

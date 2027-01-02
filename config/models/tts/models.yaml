@@ -3470,6 +3470,11 @@ models:
         type: "list"
         max_items: 1
         accepts: "image"
+        max_bytes: 10000000
+        min_side: 300
+        max_side: 6000
+        max_ratio: 2.5
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/seed-audio-1-5"]
         optional: true
         fill: "pool"
         mention: "@Image{n}"
@@ -3479,6 +3484,9 @@ models:
         type: "list"
         max_items: 3
         accepts: "audio"
+        containers: ["wav", "mp3"]
+        max_bytes: 15000000
+        limits_source: ["https://docs.byteplus.com/en/docs/modelark/seed-audio-1-5"]
         optional: true
         fill: "pool"
         mention: "@Audio {n}"
@@ -5093,6 +5101,9 @@ models:
         description: "Source audio"
         default: null
         accepts: "audio"
+        containers: ["mp3", "m4a", "wav"]
+        max_bytes: 20000000
+        limits_source: ["https://platform.minimax.io/docs/api-reference/voice-cloning-clone.md"]
         fill: "canvas"
       custom_voice_id:
         description: "Id for the cloned voice"

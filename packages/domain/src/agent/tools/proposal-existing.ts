@@ -22,6 +22,7 @@ import {
   OUTPUT_COUNT_TASK_TYPES,
   outputCountFor,
   PANEL_EDITOR_PARAM,
+  RELAXED_MODERATION,
   markedSegments,
   readRecordOf,
   runsOnRun,
@@ -66,6 +67,8 @@ export interface ExistingView {
    * it holds; undefined for any other node. A limit the node breaks as it stands is the run's to report (inner#2039).
    */
   standing: (index: number) => StandingNode | undefined;
+  /** The address of the file an existing node holds when the proposal's generations run; undefined when it holds none, or its next one is not made yet. */
+  fileOf: (index: number) => string | undefined;
   /** The canvas the proposal goes to. */
   canvas: { spaceId: string; spaceName: string };
 }
@@ -171,7 +174,8 @@ function cutFieldsReplaced(node: SentNode, read: ReadCanvasNode, sung: boolean):
 /**
  * A read generation's params a proposal is checked with: the ones the user
  * sets, without the ones the canvas fills from wired nodes, which the read
- * holds as their addresses, and a draft its runs do not make off (inner#2496).
+ * holds as their addresses, a draft its runs do not make off (inner#2496), and the relaxed moderation they go out with
+ * on (inner#2512).
  * @param read - The node as read.
  * @returns The params.
  * @throws {never} Never.
@@ -182,7 +186,7 @@ function ownParamsRead(read: ReadCanvasNode): Record<string, unknown> {
   const reachable = modelsForMode(read.type as Exclude<ProposalNode["type"], "text">, generation.mode);
   const declared = reachable.available ? (reachable.models.find((m) => m.name === generation.model)?.params ?? {}) : {};
   const own = Object.fromEntries(Object.entries(generation.params).filter(([name]) => declared[name]?.filledBySource !== true));
-  return read.draftOff === true ? { ...own, draft: false } : own;
+  return { ...own, ...(read.draftOff === true && { draft: false }), ...(read.relaxed === true && { [RELAXED_MODERATION]: true }) };
 }
 
 /**
@@ -266,6 +270,17 @@ function sings(sent: Sent, index: number): boolean {
 }
 
 /**
+ * The address a slot holds its pick by: the pick itself, or its `url` in a slot that keeps its cover too.
+ * @param held - What the slot stores.
+ * @returns The address, or undefined when it holds none.
+ * @throws {never} Never.
+ */
+function addressIn(held: unknown): string | undefined {
+  const url = typeof held === "object" && held !== null && "url" in held ? held.url : held;
+  return typeof url === "string" ? url : undefined;
+}
+
+/**
  * The material a generation on the canvas holds beside what the proposal
  * brings it: what its slots hold, and the nodes its own words still @.
  * @param sent - What the model sent.
@@ -273,10 +288,11 @@ function sings(sent: Sent, index: number): boolean {
  * @param read - The node as read.
  * @param mentioned - The ids of the nodes its own words still @.
  * @param reads - The nodes read, by id.
+ * @param madeAgain - The ids of the nodes the proposal generates again, whose files are not made yet.
  * @returns The material.
  * @throws {never} Never.
  */
-function heldSources(sent: Sent, index: number, read: ReadCanvasNode, mentioned: readonly string[], reads: ReadonlyMap<string, ReadCanvasNode>): HeldSource[] {
+function heldSources(sent: Sent, index: number, read: ReadCanvasNode, mentioned: readonly string[], reads: ReadonlyMap<string, ReadCanvasNode>, madeAgain: ReadonlySet<string>): HeldSource[] {
   const node = sent.nodes[index] as SentNode;
   const generation = read.generation;
   if (generation === undefined) return [];
@@ -284,11 +300,11 @@ function heldSources(sent: Sent, index: number, read: ReadCanvasNode, mentioned:
   const slots = Object.entries(generation.slots?.[node.mode ?? generation.mode] ?? {}).flatMap(([into, value]): HeldSource[] =>
     node.fills?.[into] !== undefined || brought.some((edge) => edge.into === into)
       ? []
-      : (Array.isArray(value) ? value : [value]).map(() => ({ into, kind: undefined })));
+      : (Array.isArray(value) ? value : [value]).map((held) => ({ into, kind: undefined, url: addressIn(held) })));
   // The read names what any of its boxes @; which box it runs is known only when it holds one.
   const oneBox = (node.mode ?? generation.mode) === generation.mode && Object.keys(generation.promptsByMode ?? {}).length <= 1 && generation.heldShots === undefined;
   const wired = new Set(brought.map((edge) => sent.nodes[edge.fromIndex]?.existing));
-  return [...slots, ...mentioned.filter((id) => !wired.has(id)).map((id) => ({ into: "pool", kind: oneBox ? reads.get(id)?.type : undefined }))];
+  return [...slots, ...mentioned.filter((id) => !wired.has(id)).map((id) => ({ into: "pool", kind: oneBox ? reads.get(id)?.type : undefined, url: madeAgain.has(id) ? undefined : reads.get(id)?.content }))];
 }
 
 /**
@@ -572,6 +588,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
     const read = readAt.get(index);
     return read === undefined ? node : judgedNode(node, read, fed.has(index));
   });
+  const madeAgain = new Set([...runs].flatMap((index) => readAt.get(index)?.id ?? []));
   const wordsRead = new Set(
     [...readAt.keys()].filter((index) => {
       const node = sent.nodes[index];
@@ -595,7 +612,7 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
             sentParams,
             ...(lyrics === undefined ? {} : { lyrics }),
             ...(mentioned === undefined ? {} : { mentioned }),
-            sources: heldSources(sent, index, read, own, reads),
+            sources: heldSources(sent, index, read, own, reads, madeAgain),
           }]];
       })),
       removed,
@@ -620,10 +637,11 @@ export function planExisting(sent: Sent, readCanvases: readonly ReadCanvas[]): E
             sentParams: new Set(),
             ...(lyrics === undefined ? {} : { lyrics }),
             mentioned: new Set(),
-            sources: heldSources(alone, index, read, Object.keys(read.mentions ?? {}), reads),
+            sources: heldSources(alone, index, read, Object.keys(read.mentions ?? {}), reads, new Set()),
           },
         };
       },
+      fileOf: (index) => (runs.has(index) ? undefined : readAt.get(index)?.content),
       canvas: { spaceId: canvas.spaceId, spaceName: canvas.spaceName },
     },
   };

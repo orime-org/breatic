@@ -25,6 +25,7 @@ import {
   AGENT_ROLE_PROMPT_MAX_CHARS,
   CHAT_MESSAGE_MAX_CHARS,
   MAX_SPACES_PER_PROJECT,
+  POSE_MAX_FIGURES,
   SCENE_LOOK_MAX_PARTS,
   SCENE_POSE_MAX_KEYS,
   TIMELINE_MAX_GAIN,
@@ -72,6 +73,7 @@ const INDEX: readonly { group: string; sections: readonly (readonly [name: strin
       ["Filling a node", "putting text, pictures, video or sound into a node"],
       ["Node menus", "a node's right-click menu and toolbar, the menus for a group or several nodes, looking around a VR image and saving views of it, and annotating a picture, video or sound and mentioning members there"],
       ["Recording sound", "recording from the microphone into a sound node, and what to do when the microphone cannot be used"],
+      ["Pose images", "posing people and animals into a picture that pictures and videos then follow"],
       ["Notes", "sticky notes on the canvas, and mentioning members in them"],
       ["Moving around the canvas", "panning, zooming, tidying up the whole canvas, selecting, copying and pasting"],
       ["Generating", "running a generation, tasks on a node, multi-shot"],
@@ -470,6 +472,7 @@ function templateMenuLine(type: GenerationNodeType, node: string): string {
 export function renderProductGuide(): string {
   // Read here, when the guide is rendered, so the cap said is the one served.
   const joinCap = getMiniToolsConfig().join_max_clips;
+  const poseCap = POSE_MAX_FIGURES;
   const sampleProgram = "Claude Code";
   // The transition type that is no transition, as its menu names it (inner#2384).
   const cut = quoted(t("canvas.miniTool.videoUI.transitionCut"));
@@ -1140,6 +1143,7 @@ export function renderProductGuide(): string {
       `height ${quoted(t("canvas.emptyImage.height"))}) and ${quoted(t("canvas.emptyImage.sections.color"))} ` +
       "with a set of swatches and a custom colour; the round button with an upward arrow replaces the picture " +
       "with a blank one of that size and colour, and the X or Esc closes the panel without a change.",
+    `- On a picture node, ${quoted(t("canvas.nodeMenu.pose"))}: a panel under the node to pose people and animals in, described in the Pose images section.`,
     `- ${quoted(t("canvas.nodeMenu.history"))}: a panel listing what the node has held, each content once ` +
       `(the pictures one run of ${quoted(t("canvas.miniTool.image.layers.label"))} or ${quoted(t("canvas.miniTool.image.series.label"))} ` +
       "made are one entry, which shows the first; it is the one the node holds, whichever picture shows, for as long " +
@@ -1337,6 +1341,36 @@ export function renderProductGuide(): string {
       `${quoted(t("canvas.record.deniedTitle"))} (it has not been allowed in the browser or in the system's settings; the panel says where), ` +
       `${quoted(t("canvas.record.missingTitle"))} (none is connected; once one is, it opens by itself) or ${quoted(t("canvas.record.unavailableTitle"))} (another app may be using it; another microphone can be picked there, and it opens at once). ` +
       `${quoted(t("canvas.record.unloadedTitle"))} means the page has to be refreshed first, which ${quoted(t("applicationError.reload"))} there does.`,
+    "",
+    "## Pose images",
+    `Right-click a picture node, empty or not, and choose ${quoted(t("canvas.nodeMenu.pose"))}: a panel headed ${quoted(t("canvas.pose.title"))} opens under the ` +
+      "node, where people and animals are posed and drawn into a picture for later pictures and videos to follow. It takes no credits.",
+    "- The white picture is where they stand. Drag a body to move it, or press one to choose it: round handles then show at a person's head, neck, hands, " +
+      "elbows, knees and feet, or at an animal's head, shoulders, tail, legs and feet, and dragging one bends that part without changing its length. The square at the frame's " +
+      `top-right corner makes the whole figure larger or smaller. Under the picture are ratio buttons and the width ${quoted(t("canvas.emptyImage.width"))} ` +
+      `and height ${quoted(t("canvas.emptyImage.height"))} in pixels.`,
+    `- ${quoted(t("canvas.pose.addPerson"))} and ${quoted(t("canvas.pose.addAnimal"))} (${quoted(t("canvas.pose.kinds.dog"))}, ${quoted(t("canvas.pose.kinds.cat"))} or ${quoted(t("canvas.pose.kinds.horse"))}) ` +
+      `put one more in. The list under them holds everyone, the one in front on top, each called by its kind and a number, such as ${quoted(t("canvas.pose.kinds.person"))} and 1; ` +
+      `it says ${quoted(t("canvas.pose.empty"))} when there is nobody. A row's buttons name themselves on hover: ${quoted(t("canvas.pose.forward"))}, ${quoted(t("canvas.pose.backward"))}, ` +
+      `${quoted(t("spaces.threeD.duplicate"))} and ${quoted(t("spaces.threeD.delete"))}. Past the most one picture holds, adding says ${quoted(t("canvas.pose.full", { max: poseCap }))}.`,
+    `- Below the list are the settings of the chosen one, or ${quoted(t("canvas.pose.choose"))} while none of them is chosen. ${quoted(t("canvas.pose.pose"))} has ready poses to start ` +
+      `from: ${quoted(t("spaces.threeD.pose.stand"))}, ${quoted(t("spaces.threeD.pose.sit"))}, ${quoted(t("spaces.threeD.pose.walk"))}, ${quoted(t("canvas.pose.preset.run"))}, ` +
+      `${quoted(t("canvas.pose.preset.squat"))}, ${quoted(t("canvas.pose.preset.kneel"))}, ${quoted(t("spaces.threeD.pose.lie"))} and ${quoted(t("spaces.threeD.pose.wave"))} for a person; a dog or a cat has ` +
+      `the first four and ${quoted(t("canvas.pose.preset.lieAnimal"))}, and a horse has the same with ${quoted(t("canvas.pose.preset.rear"))} in place of sitting. ` +
+      `${quoted(t("canvas.pose.facing"))} is ${quoted(t("canvas.pose.facings.front"))}, ${quoted(t("canvas.pose.facings.back"))}, ${quoted(t("canvas.pose.facings.left"))} or ${quoted(t("canvas.pose.facings.right"))}, ` +
+      `and the button beside it, ${quoted(t("canvas.pose.flip"))} on hover, mirrors the pose. A person also has ${quoted(t("canvas.pose.gender"))} (${quoted(t("canvas.pose.female"))} or ` +
+      `${quoted(t("canvas.pose.male"))}), ${quoted(t("canvas.pose.age"))} (${quoted(t("canvas.pose.ages.child"))}, ${quoted(t("canvas.pose.ages.teen"))}, ${quoted(t("canvas.pose.ages.adult"))} or ` +
+      `${quoted(t("canvas.pose.ages.elder"))}) and a ${quoted(t("canvas.pose.height"))} slider; everyone has a ${quoted(t("canvas.pose.build"))} slider, from ${quoted(t("canvas.pose.builds.slim"))} ` +
+      `through ${quoted(t("canvas.pose.builds.ordinary"))} and ${quoted(t("canvas.pose.builds.sturdy"))} to ${quoted(t("canvas.pose.builds.heavy"))}. Fingers and faces are not posed here: ` +
+      "say them in the prompt.",
+    "- While the panel is open, undo and redo act on the poses only, whether by the keys, the two arrows at the panel's top or the two on the canvas. " +
+      "Delete takes the chosen one out and Cmd+D or Ctrl+D copies it; neither touches the node.",
+    `- The round button with an upward arrow draws the picture into this node, whose old picture stays in its ${quoted(t("canvas.nodeMenu.history"))}; a locked node ` +
+      "refuses it and the panel stays open with the poses. The X or Esc closes the panel without a change. Opened again on a pose image, the panel has everyone " +
+      "as they were; on any other picture it starts with one person standing.",
+    "- To use it, connect it into a picture or video node and mention it with @ in the prompt. The colours only tell the parts of a body apart, so what the " +
+      "picture means is written out in words, sent ahead of the prompt by itself; hovering the mention or its chip shows the picture with those words " +
+      `under it, headed ${quoted(t("canvas.pose.note"))}. They go only with a mention: picked into a slot such as a first frame, a pose image is sent as a plain picture.`,
     "",
     "## Notes",
     `${quoted(t("menu.item.comment"))} (a speech bubble) in the ${start} menu leaves a note on the canvas: press it, ` +
@@ -1677,7 +1711,8 @@ export function renderProductGuide(): string {
       "saying what it does; while it is on, its name is in the settings pill's summary like any other setting. On HappyWan, " +
       `picking 4K turns Prime on and holds it there (${quoted(t("canvas.generatePanel.force.prime_4k"))}), and picking HDR under ` +
       `${quoted(t("canvas.generatePanel.param.dynamic_range"))}, right under the resolution, holds the resolution at 4K (${quoted(t("canvas.generatePanel.force.hdr_4k"))}), ` +
-      "so Prime is on as well; a held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
+      `so Prime is on as well; on MAGI-2, a mode with an end frame holds the resolution at 1080p (${quoted(t("canvas.generatePanel.force.last_frame_1080p"))}). ` +
+      "A held setting is dimmed and says which one holds it, with a lock, on the row of its name. Some " +
       `picture and video models end with ${quoted(t("canvas.generatePanel.param.relaxed_moderation"))}, off unless the ` +
       "user turns it on, which loosens the model's content moderation and can change the price. Only a Project whose " +
       "Studio Admin's account has a signed enterprise agreement can turn it on; for anyone else the switch is dimmed, " +

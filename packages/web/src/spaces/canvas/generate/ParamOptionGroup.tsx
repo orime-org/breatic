@@ -75,7 +75,7 @@ const WIDE_CHAR = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]/g
  * @param label - The label.
  * @returns Its characters, a wide one counted twice.
  */
-function labelWidth(label: string): number {
+export function labelWidth(label: string): number {
   return label.replace(WIDE_CHAR, '$&$&').length;
 }
 

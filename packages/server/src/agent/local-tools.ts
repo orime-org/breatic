@@ -26,9 +26,10 @@ import {
   PROPOSE_DOCUMENT_EDIT,
   PROPOSE_SCENE_GENERATION,
   RECORD_TOOL_NAMES,
+  shortfallLine,
   UNDERSTAND_MEDIA,
 } from "@breatic/domain";
-import { parseCreditDecimal, t, type LocalLentTool, type localToolCallSchema } from "@breatic/shared";
+import { t, type LocalLentTool, type localToolCallSchema } from "@breatic/shared";
 import { asSchema, InvalidToolInputError } from "ai";
 import type { z } from "zod";
 import { agentMemoryFor } from "@server/agent/agent-memory.js";
@@ -131,12 +132,8 @@ async function charge(run: LocalRun, usage: ReturnType<typeof createUsageRecorde
     amount: credits,
     description: "Agent chat",
   });
-  if (outcome && parseCreditDecimal(outcome.shortfall) > 0n) {
-    logger.error(
-      { userId, projectId, runId, studioId: outcome.studioId, charged: outcome.charged, shortfall: outcome.shortfall },
-      "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required",
-    );
-  }
+  const short = shortfallLine(outcome);
+  if (short !== null) logger[short.level]({ userId, projectId, runId, ...short.fields }, short.message);
   return credits;
 }
 

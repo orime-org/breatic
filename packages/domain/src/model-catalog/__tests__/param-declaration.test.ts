@@ -15,6 +15,9 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { assertParamDeclarations } from "../param-declaration.js";
 import { fixtureUsage, slotsOf } from "./fixture-catalog.js";
 
+/** A page a limit is written on. */
+const PAGE = "https://vendor.example/docs";
+
 /**
  * One model with the parameters a case wants to hold up.
  * @param params - The parameter declarations under test.
@@ -50,9 +53,45 @@ describe("a parameter declaration", () => {
     expect(() =>
       assertParamDeclarations(
         "audio",
-        modelWith({ audio: { fill: "tool", accepts: "audio", max_total_duration: 1800, max_bytes: 536_870_912 } }, "enhance"),
+        modelWith({ audio: { fill: "tool", accepts: "audio", max_total_duration: 1800, max_bytes: 536_870_912, limits_source: [PAGE] } }, "enhance"),
       ),
     ).not.toThrow();
+  });
+
+  describe("the limits it sets on a file (inner#2134)", () => {
+    const image = { fill: "canvas", accepts: "image", containers: ["jpg", "png"], max_bytes: 1, min_side: 1, max_side: 2, min_pixels: 1, max_pixels: 4, max_ratio: 2.5, limits_source: [PAGE] };
+    const load = (params: Record<string, unknown>) => (): void => assertParamDeclarations("video", modelWith(params));
+
+    it("passes every limit a picture, a video and an audio can have", () => {
+      expect(load({
+        image,
+        video: { ...image, accepts: "video", containers: ["mp4", "mov"], sizes: [[1280, 720]] },
+        audio: { fill: "canvas", accepts: "audio", containers: ["mp3", "m4a"], max_bytes: 1, limits_source: [PAGE] },
+      })).not.toThrow();
+    });
+
+    it.each([
+      ["no page they are written on", { ...image, limits_source: undefined }, /limits_source/],
+      ["a page that is no https address", { ...image, limits_source: ["the docs"] }, /limits_source/],
+      ["a least side above the largest", { ...image, min_side: 3 }, /min_side/],
+      ["fewest pixels above the most", { ...image, min_pixels: 5 }, /min_pixels/],
+      ["a format no file of ours is in", { ...image, containers: ["jpeg"] }, /jpeg/],
+      ["fixed sizes on a picture", { ...image, sizes: [[1, 1]] }, /sizes/],
+      ["a frame on an audio", { fill: "canvas", accepts: "audio", max_side: 2, limits_source: [PAGE] }, /max_side/],
+      ["nothing it takes", { ...image, fill: "panel", accepts: undefined }, /accepts/],
+    ])("is refused with %s", (_case, declared, said) => {
+      expect(load({ image: declared })).toThrow(said);
+    });
+
+    it("is refused on a slot whose files travel in a pool, whose own limits hold for them", () => {
+      expect(load({ images: { ...image, fill: "pool", type: "list", mention: "image {n}" }, style_images: { ...image, type: "list", joins: "images", prompt_note: "{list}" } })).toThrow(/style_images.*joins/s);
+    });
+
+    it("is refused where a picture would be remade beside its mask, which would no longer lie on it", () => {
+      const mask = { fill: "tool", accepts: "image" };
+      expect(load({ image: { fill: "tool", accepts: "image", min_side: 2, limits_source: [PAGE] }, mask_image: mask })).not.toThrow();
+      expect(load({ image: { fill: "tool", accepts: "image", max_side: 2, limits_source: [PAGE] }, mask_image: mask })).toThrow(/mask_image/);
+    });
   });
 
   it("lets only a switch say that it runs another model", () => {
@@ -741,6 +780,21 @@ describe("the loader refuses what these checks refuse", () => {
     );
     const mod = await import("../model-catalog.js");
     expect(() => mod.getFullModelConfig("video")).toThrow(/flip-flop.*(b_on_with_a|b_off_when_on)/s);
+  });
+
+  // inner#2512: a forced value may wait on an input being filled, whose values nobody lists.
+  it("loads a forced value that waits on an input being filled, and refuses that condition anywhere else", async () => {
+    const frame = ["      end_frame:", '        fill: "canvas"', '        accepts: "image"', "        default: null"];
+    const force = ["      - id: b_on_with_frame", "        when: { filled: end_frame }", "        set: { b: true }", "        lock: true"];
+    vi.resetModules();
+    vi.doMock("node:fs", () => fsWith(forcedModel("framed", [...frame, ...switchParam("b", false)], force)));
+    expect((await import("../model-catalog.js")).getFullModelConfig("video").models[0]?.forces).toEqual([
+      { id: "b_on_with_frame", when: { filled: "end_frame" }, set: { b: true }, lock: true },
+    ]);
+    vi.resetModules();
+    vi.doMock("node:fs", () => fsWith(forcedModel("gated", [...frame, ...switchParam("b", false), "        when: { filled: end_frame }"], force)));
+    const mod = await import("../model-catalog.js");
+    expect(() => mod.getFullModelConfig("video")).toThrow(/gated\.b/s);
   });
 
   it("loads the three forced values Tripo H3.1 declares, in their order", async () => {

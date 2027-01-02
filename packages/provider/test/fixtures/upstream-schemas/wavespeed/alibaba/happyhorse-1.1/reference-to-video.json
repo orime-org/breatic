@@ -26,7 +26,12 @@
         "default": 5
       }
     ],
-    "images": [
+    "prompt": [
+      {
+        "type": "string"
+      }
+    ],
+    "reference_images": [
       {
         "type": "array",
         "maxItems": 9,
@@ -40,11 +45,6 @@
           },
           "required": []
         }
-      }
-    ],
-    "prompt": [
-      {
-        "type": "string"
       }
     ],
     "resolution": [
@@ -65,7 +65,7 @@
     ]
   },
   "required": [
-    "images",
-    "prompt"
+    "prompt",
+    "reference_images"
   ]
 }

@@ -1034,3 +1034,30 @@ describe('the style slot on the video panel (inner#828)', () => {
     expect(vm.params.style_images).toBeUndefined();
   });
 });
+
+describe('a model that ends on a last frame at one resolution (inner#2512)', () => {
+  const framed = makeModel('framed', {
+    mode: ['i2v', 'first_last'],
+    params: {
+      resolution: { description: '', values: ['540p', '1080p'], default: '1080p', fill: 'panel' },
+      end_image: { description: '', default: null, accepts: 'image', modes: ['first_last'], fill: 'canvas' },
+    },
+    forces: [{ id: 'last_frame_1080p', when: { filled: 'end_image' }, set: { resolution: '1080p' }, lock: true }],
+  });
+  const vmIn = (mode: VideoGenMode): ReturnType<typeof buildVm> => buildVm({
+    nodeId: 'n', mode, models: [framed],
+    nodes: [node('n', 'video', videoView({ mode, model: 'framed', paramsByModel: { framed: { resolution: '540p' } } }))],
+  });
+
+  it('locks the resolution in the first-last mode before a frame is picked', () => {
+    const vm = vmIn('first_last');
+    expect(vm.params).toEqual({ resolution: '1080p', end_image: null });
+    expect(vm.lockedBy.resolution).toMatchObject({ id: 'last_frame_1080p' });
+  });
+
+  it('leaves the resolution to the user in the image mode', () => {
+    const vm = vmIn('i2v');
+    expect(vm.params).toEqual({ resolution: '540p', end_image: null });
+    expect(vm.lockedBy).toEqual({});
+  });
+});

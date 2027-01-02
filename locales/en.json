@@ -253,9 +253,6 @@
       "invalidParam": "\"{name}\" has a value this tool does not take.",
       "foreignSource": "This file cannot be processed.",
       "sourceTooLong": "{by, select, way {This way} other {This tool}} takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
-      "sourceTooLarge": "{by, select, way {This way} other {This tool}} takes files up to {size}.",
-      "sourceFrameTooLarge": "{by, select, way {This way} other {This tool}} takes video up to {width} × {height}.",
-      "sourceFormat": "{by, select, way {This way} other {This tool}} takes only {formats} files.",
       "resultTooLarge": "This picture is too large to enlarge that many times.",
       "clipsTooLarge": "These clips are too large to join together.",
       "joinClipCount": "A join takes 2 to {max} clips.",
@@ -318,16 +315,24 @@
       "not_configured": "{model} is not set up on this deployment: it needs {envVars}.",
       "upstream_not_bound": "{model} is not offered through {upstream}.",
       "input_limit": {
-        "characters_max": "{model} takes at most {max, number} characters in {field}.",
-        "characters_min": "{model} needs at least {min, number} characters in {field}.",
-        "line_characters_max": "{model} takes at most {max, number} characters in each line of {field}.",
-        "item_characters_max": "{model} takes at most {max, number} characters in each of {field}.",
-        "lines_max": "{model} takes at most {max, number} lines in {field}.",
-        "chinese_characters_max": "{model} takes at most {max, number} Chinese characters in {field}.",
-        "bytes_max": "{model} takes at most {max, number} bytes in {field} (a Chinese, Japanese or Korean character counts as 3, an English letter as 1).",
-        "seconds_max": "{model} takes at most {max, plural, one {# second} other {# seconds}} of {field} per call.",
-        "seconds_min": "{model} needs at least {min, plural, one {# second} other {# seconds}} of {field} per call.",
-        "unsupported": "{model} can’t take this run as set up. Change the settings or pick another model.",
+        "characters_max": "{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} characters in {field}.",
+        "characters_min": "{by, select, way {This way} tool {This tool} other {{model}}} needs at least {min, number} characters in {field}.",
+        "line_characters_max": "{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} characters in each line of {field}.",
+        "item_characters_max": "{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} characters in each of {field}.",
+        "lines_max": "{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} lines in {field}.",
+        "chinese_characters_max": "{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} Chinese characters in {field}.",
+        "bytes_max": "{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} bytes in {field} (a Chinese, Japanese or Korean character counts as 3, an English letter as 1).",
+        "seconds_max": "{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, plural, one {# second} other {# seconds}} of {field} per call.",
+        "seconds_min": "{by, select, way {This way} tool {This tool} other {{model}}} needs at least {min, plural, one {# second} other {# seconds}} of {field} per call.",
+        "media_format": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} takes only {formats} files. This one is {actual}.",
+        "media_bytes_max": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} takes files up to {max}. This one is {actual}.",
+        "media_side_max": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} pixels on each side. This one is {actual}.",
+        "media_side_min": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} needs at least {min, number} pixels on each side. This one is {actual}.",
+        "media_pixels_max": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, number} pixels in all (width × height). This one is {actual}.",
+        "media_pixels_min": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} needs at least {min, number} pixels in all (width × height). This one is {actual}.",
+        "media_ratio_max": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} takes a long side up to {max, number} times the short side. This one is {actual}.",
+        "media_sizes": "{field}: {by, select, way {This way} tool {This tool} other {{model}}} takes only these sizes: {sizes}. This one is {actual}.",
+        "unsupported": "{by, select, way {This way can’t take this run as set up. Change the settings or pick another way.} tool {This tool can’t take this run as set up. Change the settings.} other {{model} can’t take this run as set up. Change the settings or pick another model.}}",
         "relaxed_moderation": "With Relaxed Moderation on, {model} doesn’t support the current {field} setting. Change it, or turn off Relaxed Moderation."
       },
       "input_field": {
@@ -337,7 +342,9 @@
         "style": "the style",
         "video": "the video",
         "audio": "the audio",
-        "source_audio": "the recording"
+        "source_audio": "the recording",
+        "reference_image": "Reference picture",
+        "style_image": "Style picture"
       }
     },
     "document": {
@@ -964,6 +971,7 @@
       "lock": "Lock node",
       "unlock": "Unlock node",
       "resetEmpty": "Reset to empty image",
+      "pose": "Make pose image",
       "history": "History",
       "annotate": "Annotations",
       "snapshot": "Save snapshot",
@@ -1452,6 +1460,7 @@
       "force": {
         "draft_480p": "Draft fixes it at 480p",
         "hdr_4k": "HDR is made at 4K",
+        "last_frame_1080p": "An end frame needs 1080p",
         "prime_4k": "4K needs Prime"
       }
     },
@@ -1513,6 +1522,101 @@
         "ratio": "Ratio",
         "resolution": "Resolution",
         "color": "Color"
+      }
+    },
+    "pose": {
+      "title": "Pose image",
+      "addPerson": "Add person",
+      "addAnimal": "Add animal",
+      "forward": "Bring forward",
+      "backward": "Send backward",
+      "empty": "No people or animals yet",
+      "choose": "Click a person or animal to adjust it",
+      "full": "One picture holds at most {max}",
+      "pose": "Pose",
+      "facing": "Facing",
+      "flip": "Flip left to right",
+      "gender": "Gender",
+      "female": "Female",
+      "male": "Male",
+      "age": "Age",
+      "height": "Height",
+      "build": "Build",
+      "preset": {
+        "run": "Run",
+        "squat": "Squat",
+        "kneel": "Kneel",
+        "rear": "Rear up",
+        "lieAnimal": "Lie down"
+      },
+      "facings": {
+        "front": "Front",
+        "back": "Back",
+        "left": "Left",
+        "right": "Right"
+      },
+      "ages": {
+        "child": "Child",
+        "teen": "Teen",
+        "adult": "Adult",
+        "elder": "Elder"
+      },
+      "builds": {
+        "slim": "Slim",
+        "ordinary": "Ordinary",
+        "sturdy": "Sturdy",
+        "heavy": "Heavy"
+      },
+      "kinds": {
+        "person": "Person",
+        "dog": "Dog",
+        "cat": "Cat",
+        "horse": "Horse"
+      },
+      "note": "Sent to the model with the picture",
+      "words": {
+        "image": "{image} is a pose diagram, there only to show the composition and the poses. {people, select, yes {Each colored human figure in it stands for one real person. The colors only tell body parts apart (gray torso, blue right arm, red left arm, green right leg, purple left leg{animals, select, yes {; on an animal, the front legs take the arm colors} other {}}) and have nothing to do with skin or clothes, and the white is not the background either; choose the clothes and their colors anew from the prompt and the scene, both sleeves in the same color and both trouser legs in the same color.} other {The colors only tell body parts apart (gray torso, blue right front leg, red left front leg, green right hind leg, purple left hind leg) and have nothing to do with the coat, and the white is not the background either.}} {several, select, yes {From left to right there are {count}: {figures}} other {It shows {figures}}}. Follow the picture for positions, poses, facing, heights and builds.{people, select, yes { Where the prompt says who the people are, how old they are or what they wear, follow the prompt.} other {}}",
+        "person": "{who}, about {height} tall{build, select, slim {, slim build} sturdy {, sturdy build} heavy {, heavy build} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, slim build} sturdy {, sturdy build} heavy {, heavy build} other {}}, {pose}, {facing}",
+        "nth": "number {n}, {figure}",
+        "between": "; ",
+        "placed": "{pose}, with the hands and feet exactly where the picture puts them",
+        "placedAnimal": "{pose}, with the legs exactly where the picture puts them",
+        "drawn": "in the pose the picture shows",
+        "who": {
+          "femaleChild": "a little girl",
+          "femaleTeen": "a teenage girl",
+          "femaleAdult": "an adult woman",
+          "femaleElder": "an elderly woman",
+          "maleChild": "a little boy",
+          "maleTeen": "a teenage boy",
+          "maleAdult": "an adult man",
+          "maleElder": "an elderly man",
+          "dog": "a dog",
+          "cat": "a cat",
+          "horse": "a horse"
+        },
+        "pose": {
+          "stand": "standing",
+          "sit": "sitting on a chair or stool",
+          "walk": "walking",
+          "run": "running",
+          "squat": "squatting",
+          "kneel": "kneeling",
+          "lie": "lying down",
+          "wave": "waving",
+          "sitAnimal": "sitting",
+          "lieAnimal": "lying down",
+          "rear": "rearing up with the front legs in the air"
+        },
+        "facing": {
+          "front": "facing the camera",
+          "back": "with the back to the camera, face not visible",
+          "left": "side view, facing left",
+          "right": "side view, facing right",
+          "lieLeft": "seen from the side, face up, head on the right of the picture",
+          "lieRight": "seen from the side, face up, head on the left of the picture"
+        }
       }
     },
     "history": {
@@ -2043,9 +2147,6 @@
         "sourceTooLargeToExpand": "This picture is already as large as Expand can make it.",
         "ratioTooLarge": "Larger than Expand can make this picture",
         "sourceTooLong": "{by, select, way {This way} other {This tool}} takes {kind, select, video {video} other {audio}} up to {amount} {unit, select, seconds {seconds} other {minutes}} long.",
-        "sourceTooLarge": "{by, select, way {This way} other {This tool}} takes files up to {size}.",
-        "sourceFrameTooLarge": "{by, select, way {This way} other {This tool}} takes video up to {width} × {height}.",
-        "sourceFormat": "{by, select, way {This way} other {This tool}} takes only {formats} files.",
         "noUsableFactor": "This picture is already too large for this way to enlarge.",
         "joinClips": "Clips · joined in order, drag to reorder",
         "joinCrossfadeCap": "Up to {cap} s: half the shortest clip ({shortest} s)",
@@ -4435,6 +4536,7 @@
     "loading": "Loading...",
     "clipboardError": "Could not copy",
     "nextPageError": "The next page did not load.",
+    "partUnavailable": "This part didn't load. Refresh the page and try again.",
     "pageUnavailable": {
       "message": "This page didn't load.",
       "action": "Refresh"
@@ -5110,6 +5212,7 @@
         "errorDuplicate": "Some files have the same path. Choose a collection without conflicts.",
         "errorUpload": "The model could not be uploaded. Try again.",
         "errorLoad": "The model could not be loaded. Try again.",
+        "unavailable": "Import didn't load. Refresh the page and try again.",
         "limit": {
           "input": "Selected files total {actual} MiB; the limit is {allowed} MiB.",
           "files": "{actual} files; the limit is {allowed}.",

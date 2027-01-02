@@ -16,6 +16,7 @@ import {
   type ReferenceUsabilityContext,
   type ReferenceRefusal,
 } from '@breatic/shared';
+import { referenceNote } from '@web/spaces/canvas/generate/reference-mention';
 import { getNodeIcon } from '@web/spaces/canvas/lib/node-icon';
 import { HoverPreview } from '@web/spaces/canvas/nodes/_shared/HoverPreview';
 import { useCanvasContext } from '@web/spaces/canvas/canvas-context';
@@ -205,6 +206,7 @@ export const ReferenceRail = React.memo(function ReferenceRail({
               text={ref.textContent}
               alt={ref.sourceNodeName}
               emptyHint={emptyHint}
+              note={referenceNote(ref)}
               followCanvas
             >
               <Button

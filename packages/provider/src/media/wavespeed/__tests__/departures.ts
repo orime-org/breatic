@@ -29,7 +29,7 @@ export const DEPARTURES: Readonly<Record<string, { rename?: Record<string, strin
   "wan-3.0-image-to-video": { rename: { enable_audio: "generate_audio" } },
   "wan-3.0-reference-to-video": { rename: { enable_audio: "generate_audio" } },
   // Alibaba documents no prompt of several shots for HappyHorse 1.1, so the catalog no longer takes shots for it (inner#2444).
-  "happyhorse-1.1-reference-to-video": { omit: ["shots"] },
+  "happyhorse-1.1-reference-to-video": { omit: ["shots"], rename: { images: "reference_images" } },
   "elevenlabs-v3": { omit: ["similarity"] },
   "sfx-1.6-text-to-audio": { omit: ["ambience", "double_output"] },
   // compose_from is the panel's choice between references and a melody, not a WaveSpeed field; the worker before provider forwarded it under its own name.
@@ -87,14 +87,17 @@ export const ADDED_AFTER_FREEZE: Readonly<Record<string, readonly string[]>> = {
   "gpt-image-2.6-flare-text-to-image": ["aspect_ratio", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-sunburst-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
   "gpt-image-2.6-flare-edit": ["aspect_ratio", "images", "quality", "resolution", "complexity", "background_mode"],
-  // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082); their bodies are checked in `kling-v4.0-flash.test.ts`
-  // and `magi-2.test.ts`.
+  // Kling 4.0 Flash and MAGI-2, added after the freeze (inner#2082), and MAGI-2.5 (inner#2512); their bodies are checked in
+  // `kling-v4.0-flash.test.ts` and `magi-2.test.ts`.
   "kling-v4.0-flash-text-to-video": ["aspect_ratio", "duration"],
   "kling-v4.0-flash-image-to-video": ["aspect_ratio", "duration", "image"],
   "kling-v4.0-flash-reference-to-video": ["aspect_ratio", "duration", "keep_original_sound", "images", "videos"],
   "magi-2-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
   "magi-2-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
   "magi-2-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
+  "magi-2.5-text-to-video": ["aspect_ratio", "duration", "generate_audio"],
+  "magi-2.5-image-to-video": ["aspect_ratio", "duration", "generate_audio", "image", "end_image"],
+  "magi-2.5-reference-to-video": ["aspect_ratio", "duration", "generate_audio", "audios", "images", "videos"],
   // Seed Audio 1.5, added after the freeze (inner#2082); its bodies are checked in `seed-audio-1.5.test.ts`.
   "seed-audio-1.5": ["duration", "speed"],
   "seed-audio-1.5-video-to-audio": ["video", "audios"],
@@ -176,11 +179,11 @@ export const REPRICED: Readonly<Record<string, (run: Run, before: number) => num
   // https://wavespeed.ai/models/google/nano-banana-2/edit: 0.5k $0.045, 1k $0.07, 2k $0.105, 4k $0.14, at 10% off.
   "nano-banana-2-relight": (r) => nanoBananaEdit(r),
   "nano-banana-2-quick-edit": (r) => nanoBananaEdit(r),
-  // https://wavespeed.ai/models/bytedance/seedance-2.5/talking-avatar: per audio second, 480p $0.22, 720p $0.44,
+  // https://wavespeed.ai/models/bytedance/seedance-2.5/talking-avatar: per audio second, 480p $0.18, 720p $0.36,
   // "rounded up to whole seconds, with a 4-second minimum and a 120-second maximum", at 10% off.
   "seedance-2.5-talking-avatar": (r) => {
     const seconds = Math.max(4, Math.min(Math.ceil(r.durations?.audio?.[0] ?? 0), 120));
-    return seconds * (r.params.resolution === "480p" ? 0.22 : 0.44) * TEN_PERCENT_OFF;
+    return seconds * (r.params.resolution === "480p" ? 0.18 : 0.36) * TEN_PERCENT_OFF;
   },
   // inner#2440: Wan 3.0 went from 5% off to 10%, its video edit from full price to 10% off.
   "wan-3.0-text-to-video": (_r, before) => (before / 0.95) * TEN_PERCENT_OFF,

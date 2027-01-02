@@ -253,9 +253,6 @@
       "invalidParam": "“{name}” มีค่าที่เครื่องมือนี้ไม่รองรับ",
       "foreignSource": "ประมวลผลไฟล์นี้ไม่ได้",
       "sourceTooLong": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับ{kind, select, video {วิดีโอ} other {เสียง}}ที่ยาวได้สูงสุด {amount} {unit, select, seconds {วินาที} other {นาที}}",
-      "sourceTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับไฟล์ขนาดสูงสุด {size}",
-      "sourceFrameTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับวิดีโอขนาดสูงสุด {width} × {height}",
-      "sourceFormat": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับเฉพาะไฟล์รูปแบบ {formats}",
       "resultTooLarge": "รูปภาพนี้ใหญ่เกินกว่าจะขยายตามจำนวนเท่าที่เลือก",
       "clipsTooLarge": "คลิปเหล่านี้ใหญ่เกินกว่าจะรวมกันได้",
       "joinClipCount": "รวมคลิปได้ครั้งละ 2 ถึง {max} คลิป",
@@ -318,16 +315,24 @@
       "not_configured": "ระบบนี้ยังไม่ได้ตั้งค่า {model} ต้องมี {envVars}",
       "upstream_not_bound": "{model} ไม่มีให้ใช้ผ่าน {upstream}",
       "input_limit": {
-        "characters_max": "{model} รับ{field}ได้สูงสุด {max, number} อักขระ",
-        "characters_min": "{model} ต้องมี{field}อย่างน้อย {min, number} อักขระ",
-        "line_characters_max": "{model} รับ{field}ได้สูงสุดบรรทัดละ {max, number} อักขระ",
-        "item_characters_max": "{model} รับ{field}ได้สูงสุดรายการละ {max, number} อักขระ",
-        "lines_max": "{model} รับ{field}ได้สูงสุด {max, number} บรรทัด",
-        "chinese_characters_max": "{model} รับ{field}ได้สูงสุด {max, number} อักขระจีน",
-        "bytes_max": "{model} รับ{field}ได้สูงสุด {max, number} ไบต์ (อักขระจีน ญี่ปุ่น หรือเกาหลีนับเป็น 3 ไบต์ ส่วนอักษรอังกฤษนับเป็น 1 ไบต์)",
-        "seconds_max": "{model} รับ{field}ได้สูงสุด {max} วินาทีต่อการเรียกใช้หนึ่งครั้ง",
-        "seconds_min": "{model} ต้องมี{field}อย่างน้อย {min} วินาทีต่อการเรียกใช้หนึ่งครั้ง",
-        "unsupported": "{model} รันตามที่ตั้งไว้ไม่ได้ เปลี่ยนการตั้งค่าหรือเลือกโมเดลอื่น",
+        "characters_max": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับ{field}ได้สูงสุด {max, number} อักขระ",
+        "characters_min": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}ต้องมี{field}อย่างน้อย {min, number} อักขระ",
+        "line_characters_max": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับ{field}ได้สูงสุดบรรทัดละ {max, number} อักขระ",
+        "item_characters_max": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับ{field}ได้สูงสุดรายการละ {max, number} อักขระ",
+        "lines_max": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับ{field}ได้สูงสุด {max, number} บรรทัด",
+        "chinese_characters_max": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับ{field}ได้สูงสุด {max, number} อักขระจีน",
+        "bytes_max": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับ{field}ได้สูงสุด {max, number} ไบต์ (อักขระจีน ญี่ปุ่น หรือเกาหลีนับเป็น 3 ไบต์ ส่วนอักษรอังกฤษนับเป็น 1 ไบต์)",
+        "seconds_max": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับ{field}ได้สูงสุด {max} วินาทีต่อการเรียกใช้หนึ่งครั้ง",
+        "seconds_min": "{by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}ต้องมี{field}อย่างน้อย {min} วินาทีต่อการเรียกใช้หนึ่งครั้ง",
+        "media_format": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับเฉพาะไฟล์รูปแบบ {formats} ไฟล์นี้เป็น {actual}",
+        "media_bytes_max": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับไฟล์ขนาดสูงสุด {max} ไฟล์นี้มีขนาด {actual}",
+        "media_side_max": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับความกว้างและความสูงด้านละไม่เกิน {max, number} พิกเซล ไฟล์นี้มีขนาด {actual}",
+        "media_side_min": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}ต้องการความกว้างและความสูงด้านละอย่างน้อย {min, number} พิกเซล ไฟล์นี้มีขนาด {actual}",
+        "media_pixels_max": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับจำนวนพิกเซลรวม (กว้าง × สูง) ไม่เกิน {max, number} ไฟล์นี้มีขนาด {actual}",
+        "media_pixels_min": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}ต้องการจำนวนพิกเซลรวม (กว้าง × สูง) อย่างน้อย {min, number} ไฟล์นี้มีขนาด {actual}",
+        "media_ratio_max": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับด้านยาวได้ไม่เกิน {max, number} เท่าของด้านสั้น ไฟล์นี้มีขนาด {actual}",
+        "media_sizes": "{field}: {by, select, way {วิธีนี้} tool {เครื่องมือนี้} other {{model} }}รับเฉพาะขนาดเหล่านี้: {sizes} ไฟล์นี้มีขนาด {actual}",
+        "unsupported": "{by, select, way {วิธีนี้รันตามที่ตั้งไว้ไม่ได้ เปลี่ยนการตั้งค่าหรือเลือกวิธีอื่น} tool {เครื่องมือนี้รันตามที่ตั้งไว้ไม่ได้ เปลี่ยนการตั้งค่า} other {{model} รันตามที่ตั้งไว้ไม่ได้ เปลี่ยนการตั้งค่าหรือเลือกโมเดลอื่น}}",
         "relaxed_moderation": "เมื่อเปิดการกลั่นกรองแบบผ่อนปรน {model} ไม่รองรับการตั้งค่า{field}ปัจจุบัน เปลี่ยนการตั้งค่านี้หรือปิดการกลั่นกรองแบบผ่อนปรน"
       },
       "input_field": {
@@ -337,7 +342,9 @@
         "style": "สไตล์",
         "video": "วิดีโอ",
         "audio": "เสียง",
-        "source_audio": "เสียงบันทึก"
+        "source_audio": "เสียงบันทึก",
+        "reference_image": "รูปภาพอ้างอิง",
+        "style_image": "รูปภาพสไตล์"
       }
     },
     "document": {
@@ -964,6 +971,7 @@
       "lock": "ล็อกโหนด",
       "unlock": "ปลดล็อกโหนด",
       "resetEmpty": "รีเซ็ตเป็นรูปภาพว่าง",
+      "pose": "ทำรูปภาพท่าทาง",
       "history": "ประวัติ",
       "annotate": "โน้ต",
       "snapshot": "บันทึกสแนปช็อต",
@@ -1452,6 +1460,7 @@
       "force": {
         "draft_480p": "วิดีโอร่างใช้ได้เฉพาะ 480p",
         "hdr_4k": "HDR ใช้ได้เฉพาะ 4K",
+        "last_frame_1080p": "เฟรมสุดท้ายใช้ได้เฉพาะ 1080p",
         "prime_4k": "4K ต้องใช้ Prime"
       }
     },
@@ -1513,6 +1522,101 @@
         "ratio": "อัตราส่วน",
         "resolution": "ความละเอียด",
         "color": "สี"
+      }
+    },
+    "pose": {
+      "title": "รูปภาพท่าทาง",
+      "addPerson": "เพิ่มคน",
+      "addAnimal": "เพิ่มสัตว์",
+      "forward": "เลื่อนมาข้างหน้า",
+      "backward": "เลื่อนไปข้างหลัง",
+      "empty": "ยังไม่มีคนหรือสัตว์",
+      "choose": "คลิกคนหรือสัตว์เพื่อปรับ",
+      "full": "หนึ่งรูปภาพใส่ได้สูงสุด {max}",
+      "pose": "ท่าทาง",
+      "facing": "ทิศทาง",
+      "flip": "พลิกซ้ายขวา",
+      "gender": "เพศ",
+      "female": "หญิง",
+      "male": "ชาย",
+      "age": "อายุ",
+      "height": "ส่วนสูง",
+      "build": "รูปร่าง",
+      "preset": {
+        "run": "วิ่ง",
+        "squat": "นั่งยอง",
+        "kneel": "คุกเข่า",
+        "rear": "ยกขาหน้า",
+        "lieAnimal": "หมอบ"
+      },
+      "facings": {
+        "front": "ด้านหน้า",
+        "back": "ด้านหลัง",
+        "left": "ซ้าย",
+        "right": "ขวา"
+      },
+      "ages": {
+        "child": "เด็ก",
+        "teen": "วัยรุ่น",
+        "adult": "ผู้ใหญ่",
+        "elder": "ผู้สูงอายุ"
+      },
+      "builds": {
+        "slim": "ผอม",
+        "ordinary": "ปกติ",
+        "sturdy": "ล่ำ",
+        "heavy": "อ้วน"
+      },
+      "kinds": {
+        "person": "คน",
+        "dog": "สุนัข",
+        "cat": "แมว",
+        "horse": "ม้า"
+      },
+      "note": "ส่งให้โมเดลพร้อมรูปภาพ",
+      "words": {
+        "image": "{image} เป็นแผนภาพท่าทาง ใช้บอกองค์ประกอบภาพและท่าทางเท่านั้น {people, select, yes {หุ่นคนสีแต่ละตัวแทนคนจริงหนึ่งคน สีใช้แยกส่วนของร่างกายเท่านั้น (ลำตัวสีเทา แขนขวาสีน้ำเงิน แขนซ้ายสีแดง ขาขวาสีเขียว ขาซ้ายสีม่วง{animals, select, yes { ส่วนขาหน้าของสัตว์ใช้สีเดียวกับแขน} other {}}) ไม่เกี่ยวกับผิวหรือเสื้อผ้า และพื้นสีขาวก็ไม่ใช่พื้นหลัง ให้ออกแบบแบบและสีของเสื้อผ้าใหม่ตามพรอมต์และฉาก แขนเสื้อสองข้างสีเดียวกันและขากางเกงสองข้างสีเดียวกัน} other {สีใช้แยกส่วนของร่างกายเท่านั้น (ลำตัวสีเทา ขาหน้าขวาสีน้ำเงิน ขาหน้าซ้ายสีแดง ขาหลังขวาสีเขียว ขาหลังซ้ายสีม่วง) ไม่เกี่ยวกับสีขน และพื้นสีขาวก็ไม่ใช่พื้นหลัง}} {several, select, yes {จากซ้ายไปขวามีทั้งหมด {count}: {figures}} other {ในรูปภาพคือ{figures}}} ให้วาดตำแหน่ง ท่าทาง ทิศทาง ส่วนสูง และรูปร่างตามรูปภาพ{people, select, yes { ถ้าพรอมต์บอกไว้ว่าคนเป็นใคร อายุเท่าไร หรือสวมอะไร ให้ยึดตามพรอมต์} other {}}",
+        "person": "{who} สูงประมาณ {height}{build, select, slim { รูปร่างผอม} sturdy { รูปร่างล่ำ} heavy { รูปร่างอ้วน} other {}} {pose} {facing}",
+        "animal": "{who}{build, select, slim { รูปร่างผอม} sturdy { รูปร่างล่ำ} heavy { รูปร่างอ้วน} other {}} {pose} {facing}",
+        "nth": "ตัวที่ {n} {figure}",
+        "between": "; ",
+        "placed": "{pose} ตำแหน่งมือและเท้าให้ตรงตามรูปภาพ",
+        "placedAnimal": "{pose} ตำแหน่งขาให้ตรงตามรูปภาพ",
+        "drawn": "ท่าทางตามรูปภาพ",
+        "who": {
+          "femaleChild": "เด็กหญิง",
+          "femaleTeen": "เด็กสาววัยรุ่น",
+          "femaleAdult": "ผู้หญิงวัยผู้ใหญ่",
+          "femaleElder": "หญิงสูงอายุ",
+          "maleChild": "เด็กชาย",
+          "maleTeen": "เด็กหนุ่มวัยรุ่น",
+          "maleAdult": "ผู้ชายวัยผู้ใหญ่",
+          "maleElder": "ชายสูงอายุ",
+          "dog": "สุนัข",
+          "cat": "แมว",
+          "horse": "ม้า"
+        },
+        "pose": {
+          "stand": "ยืนอยู่",
+          "sit": "นั่งบนเก้าอี้หรือม้านั่ง",
+          "walk": "กำลังเดิน",
+          "run": "กำลังวิ่ง",
+          "squat": "นั่งยอง",
+          "kneel": "คุกเข่า",
+          "lie": "นอนอยู่",
+          "wave": "โบกมือ",
+          "sitAnimal": "นั่งอยู่",
+          "lieAnimal": "หมอบอยู่",
+          "rear": "ยกขาหน้าขึ้นยืนด้วยขาหลัง"
+        },
+        "facing": {
+          "front": "หันหน้าเข้าหากล้อง",
+          "back": "หันหลังให้กล้อง มองไม่เห็นใบหน้า",
+          "left": "ด้านข้าง หันไปทางซ้ายของรูปภาพ",
+          "right": "ด้านข้าง หันไปทางขวาของรูปภาพ",
+          "lieLeft": "มองจากด้านข้าง หงายใบหน้าขึ้น ศีรษะอยู่ทางขวาของรูปภาพ",
+          "lieRight": "มองจากด้านข้าง หงายใบหน้าขึ้น ศีรษะอยู่ทางซ้ายของรูปภาพ"
+        }
       }
     },
     "history": {
@@ -2043,9 +2147,6 @@
         "sourceTooLargeToExpand": "รูปภาพนี้ใหญ่เท่าที่ขยายได้แล้ว",
         "ratioTooLarge": "ใหญ่เกินกว่าที่จะขยายรูปภาพนี้ได้",
         "sourceTooLong": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับ{kind, select, video {วิดีโอ} other {เสียง}}ที่ยาวได้สูงสุด {amount} {unit, select, seconds {วินาที} other {นาที}}",
-        "sourceTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับไฟล์ขนาดสูงสุด {size}",
-        "sourceFrameTooLarge": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับวิดีโอขนาดสูงสุด {width} × {height}",
-        "sourceFormat": "{by, select, way {วิธีนี้} other {เครื่องมือนี้}}รับเฉพาะไฟล์รูปแบบ {formats}",
         "noUsableFactor": "รูปภาพนี้ใหญ่เกินกว่าจะขยายด้วยวิธีนี้แล้ว",
         "joinClips": "คลิป · รวมตามลำดับ ลากเพื่อจัดลำดับใหม่",
         "joinCrossfadeCap": "สูงสุด {cap} วินาที ซึ่งเป็นครึ่งหนึ่งของคลิปที่สั้นที่สุด ({shortest} วินาที)",
@@ -4435,6 +4536,7 @@
     "loading": "กำลังโหลด…",
     "clipboardError": "คัดลอกไม่สำเร็จ",
     "nextPageError": "โหลดหน้าถัดไปไม่สำเร็จ",
+    "partUnavailable": "โหลดส่วนนี้ไม่สำเร็จ รีเฟรชหน้าแล้วลองอีกครั้ง",
     "pageUnavailable": {
       "message": "โหลดหน้านี้ไม่สำเร็จ",
       "action": "รีเฟรช"
@@ -5110,6 +5212,7 @@
         "errorDuplicate": "บางไฟล์มีเส้นทางซ้ำกัน เลือกชุดไฟล์ที่ไม่ซ้ำกัน",
         "errorUpload": "อัปโหลดโมเดลไม่สำเร็จ ลองอีกครั้ง",
         "errorLoad": "โหลดโมเดลไม่สำเร็จ ลองอีกครั้ง",
+        "unavailable": "โหลดเครื่องมือนำเข้าไม่สำเร็จ รีเฟรชหน้าแล้วลองอีกครั้ง",
         "limit": {
           "input": "ไฟล์ที่เลือกรวม {actual} MiB ขีดจำกัดคือ {allowed} MiB",
           "files": "มี {actual} ไฟล์ ขีดจำกัดคือ {allowed} ไฟล์",

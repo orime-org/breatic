@@ -5,8 +5,8 @@
  * The wire between the media container and the Worker (#209 + #210, §4.2).
  *
  * The answer is `multipart/form-data`: `meta` names streams and duration;
- * optional `cover`, `preview`, `peaks` and `agentPicture` files carry a PNG,
- * WebP, JSON peaks and model-readable JPEG respectively. An optional `upright`
+ * optional `cover`, `preview`, `peaks`, `agentPicture` and `modelAudio` files
+ * carry a PNG, WebP, JSON peaks, model-readable JPEG and MP3 respectively. An optional `upright`
  * part says how turning the picture ended when the run was asked to turn it.
  *
  * Both halves live in one file because they are one agreement. The container
@@ -22,6 +22,7 @@
 
 import { NOTHING_FOUND } from "@ingest/media-metadata.js";
 import type { AgentPictureSpec } from "@shared/upload/agent-picture-types.js";
+import type { ModelAudioSpec } from "@shared/upload/model-audio-types.js";
 import type { UprightOrder, UprightOutcome } from "@ingest/upright-run.js";
 import type { ProbeReport } from "@ingest/media-metadata.js";
 import {
@@ -58,6 +59,8 @@ export interface RollOrder extends UprightOrder {
 export interface ProbeRequest {
   /** Static JPEG to generate independently of the display preview. */
   agentPicture?: AgentPictureSpec;
+  /** MP3 to make of an audio object its model does not take as it is (inner#2134). */
+  modelAudio?: ModelAudioSpec;
   /** Where to read the object, which is a hostname the Worker intercepts. */
   objectUrl: string;
   /** Whether to lift a cover frame, decided from the ticket's content type. */
@@ -97,6 +100,8 @@ export interface ProbeRequest {
 export interface ProbeAnswer {
   /** A static model-readable JPEG, independent from the WebP preview. */
   agentPicture: Uint8Array | null;
+  /** The MP3, when one was asked for and made. */
+  modelAudio: Uint8Array | null;
   report: ProbeReport;
   /** The cover frame, when one was lifted. */
   cover: Uint8Array | null;
@@ -122,12 +127,13 @@ export interface ProbeAnswer {
  * @returns The response the container sends.
  */
 export function buildProbeAnswer(report: ProbeReport, made: Partial<Omit<ProbeAnswer, "report" | "answered">> = {}): Response {
-  const { agentPicture = null, upright = null, coverMissed = false, cover = null, preview = null, peaks = null } = made;
+  const { agentPicture = null, modelAudio = null, upright = null, coverMissed = false, cover = null, preview = null, peaks = null } = made;
   const form = new FormData();
   form.set("meta", JSON.stringify(report));
   if (agentPicture !== null) {
     form.set("agentPicture", new File([agentPicture], "agent-picture.jpg", { type: "image/jpeg" }));
   }
+  if (modelAudio !== null) form.set("modelAudio", new File([modelAudio], "model-audio.mp3", { type: "audio/mpeg" }));
   if (upright !== null) form.set("upright", JSON.stringify(upright));
   if (coverMissed) form.set("coverMissed", "true");
   if (cover !== null) {
@@ -166,6 +172,7 @@ function isProbeReport(parsed: unknown): parsed is ProbeReport {
 /** An answer that could not be read, which is what no answer reads as. */
 export const UNREAD_ANSWER: ProbeAnswer = Object.freeze({
   agentPicture: null,
+  modelAudio: null,
   report: NOTHING_FOUND,
   cover: null,
   coverMissed: false,
@@ -218,6 +225,7 @@ export async function readProbeAnswer(
   return {
     report: parsed,
     agentPicture: await pictureBytesOf(form),
+    modelAudio: await bytesOf(form, "modelAudio"),
     cover: await bytesOf(form, "cover"),
     coverMissed: form.has("coverMissed"),
     preview: await bytesOf(form, "preview"),

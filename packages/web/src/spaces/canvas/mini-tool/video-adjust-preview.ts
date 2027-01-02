@@ -18,6 +18,7 @@ import {
   type AdjustVideo,
   type PreviewFrame,
 } from '@web/spaces/canvas/mini-tool/adjust-export';
+import { reportMiniToolFailure } from '@web/spaces/canvas/mini-tool/report-failure';
 import type { MediaSurfaceBinding, VideoPresentationSource } from '@web/spaces/canvas/video-presentation/types';
 
 /** How long playback is watched before it is judged to keep up, in milliseconds. */
@@ -82,6 +83,7 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
   let zoom = 1;
   let shown: Size | null = null;
   let failed = false;
+  let reported = false;
   /** How many times the preview is halved to keep up with playback. */
   let halvings = 0;
   let pace: { at: number; from: number; frames: number } | null = null;
@@ -126,9 +128,12 @@ export function createVideoAdjustPreview(options: VideoAdjustPreviewOptions): Vi
       if (taken === null) return;
       drawHeldFrame(runtime, held, video, taken.preview, value, taken.seed, target);
       show(taken.preview.frame);
-    } catch {
+    } catch (err) {
       // Not tried again at every frame: each try may make a WebGL context, and a page has few.
       failed = true;
+      // Once a preview: every move of a slider tries again.
+      if (!reported) reportMiniToolFailure(err, 'video.adjust', 'preview');
+      reported = true;
       show(null);
     }
   }

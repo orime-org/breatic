@@ -3,7 +3,7 @@
 
 /**
  * Audio whose peaks were just written (#1580). The Project page hears the `asset-peaks:ready` message on its meta
- * document and names the audio's address here; a cut band waiting for that audio's waveform reads its peaks again.
+ * document and names the audio's address here; a cut band or an audio player waiting for that audio's waveform reads its peaks again.
  */
 
 type Listener = (audioUrl: string) => void;

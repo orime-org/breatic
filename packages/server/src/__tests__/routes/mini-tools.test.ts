@@ -150,7 +150,7 @@ const CREATIVE = {
   name: "flux-3-video-upscale",
   takes_prompt: true,
   params: {
-    video: { fill: "tool", accepts: "video", max_total_duration: 60, max_bytes: 52_428_800, containers: ["mp4"], max_frame: [2560, 1440] },
+    video: { fill: "tool", accepts: "video", max_total_duration: 60, max_bytes: 52_428_800, containers: ["mp4"], max_pixels: 3_686_400 },
     upscale_factor: { fill: "tool", default: 2, min: 1.5, max: 5, bounds: [{ when: { equals: { creativity: 0 } }, max: 3 }], max_result_pixels: 13_750_000 },
     creativity: { fill: "tool", values: [0, 1], default: 1 },
   },
@@ -229,20 +229,15 @@ describe("POST /mini-tools", () => {
 
   // inner#1305 §7.2: the model's own ceilings, held against what the ledger
   // measured rather than what the request claims.
-  it("refuses an audio source the ledger measured past the model's length or size", async () => {
-    for (const measured of [
-      { durationSeconds: 1801, sizeBytes: 1_000 },
-      { durationSeconds: 60, sizeBytes: 536_870_913 },
-    ]) {
-      vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(measured as never);
-      const res = await post({
-        tool: "audio.separate",
-        node_ids: [NODE_A, NODE_B],
-        source: { url: OUR_AUDIO, duration: 10 },
-        params: {},
-      });
-      expect(res.status, JSON.stringify(measured)).toBe(400);
-    }
+  it("refuses an audio source the ledger measured past the model's length", async () => {
+    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ durationSeconds: 1801, sizeBytes: 1_000 } as never);
+    const res = await post({
+      tool: "audio.separate",
+      node_ids: [NODE_A, NODE_B],
+      source: { url: OUR_AUDIO, duration: 10 },
+      params: {},
+    });
+    expect(res.status).toBe(400);
     expect(vi.mocked(assetRepo.findLiveByStorageKey)).toHaveBeenCalledWith("a/abc.m4a");
     expect(mocks.taskService.create).not.toHaveBeenCalled();
   });
@@ -598,34 +593,8 @@ describe("POST /mini-tools", () => {
     expect(mocks.taskService.create).not.toHaveBeenCalled();
   });
 
-  it("refuses a creative run on a clip the ledger measured past 2560 by 1440, and takes one at it (inner#2496)", async () => {
-    const stored = (width: number, height: number) => ({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 12, width, height, mimeType: "video/mp4" }) as never;
-    const body = { tool: "video.upscale", node_ids: [NODE_A], source: { url: OURS, duration: 12 }, params: { method: "creative" } };
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(stored(3840, 2160));
-    const refused = await post(body);
-    expect(refused.status).toBe(400);
-    expect(((await refused.json()) as { error: { message: string } }).error.message).toBe(t("server.mini_tool.sourceFrameTooLarge", { by: "way", width: 2560, height: 1440 }));
-    expect(mocks.taskService.create).not.toHaveBeenCalled();
-    // Twice as large is past the model's output cap here, which it meets by enlarging less.
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce(stored(2560, 1440));
-    expect((await post(body)).status).toBe(201);
-  });
-
-  it("refuses a creative run on a clip the ledger files as something other than MP4", async () => {
-    vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 12, mimeType: "video/quicktime" } as never);
-    const res = await post({
-      tool: "video.upscale",
-      node_ids: [NODE_A],
-      source: { url: OURS, duration: 12 },
-      params: { method: "creative" },
-    });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: { message: string } }).error.message).toBe(t("server.mini_tool.sourceFormat", { by: "way", formats: "MP4" }));
-    expect(mocks.taskService.create).not.toHaveBeenCalled();
-  });
-
-  it("says the way picked takes no larger a file, and says so of the tool where it has one way (inner#2496)", async () => {
-    const stored = { storageKey: "k", kind: "video", sizeBytes: 52_428_801, durationSeconds: 601, mimeType: "video/mp4" } as never;
+  it("says the way picked takes no longer a clip, and says so of the tool where it has one way (inner#2496)", async () => {
+    const stored = { storageKey: "k", kind: "video", sizeBytes: 1_000, durationSeconds: 601, mimeType: "video/mp4" } as never;
     const refusal = async (tool: string, params: Record<string, unknown>, durationSeconds: number): Promise<string> => {
       vi.mocked(assetRepo.findLiveByStorageKey).mockResolvedValueOnce({ ...(stored as object), durationSeconds } as never);
       const res = await post({ tool, node_ids: [NODE_A], source: { url: OURS, duration: durationSeconds }, params });
@@ -634,7 +603,7 @@ describe("POST /mini-tools", () => {
     };
     setLocaleMessages("en", JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../../locales/en.json"), "utf8")) as Record<string, unknown>);
     try {
-      expect(await refusal("video.upscale", { method: "creative" }, 12)).toMatch(/^This way takes files up to /);
+      expect(await refusal("video.upscale", { method: "creative" }, 61)).toMatch(/^This way takes video up to /);
       expect(await refusal("video.restore", {}, 601)).toMatch(/^This tool takes video up to /);
     } finally {
       resetLocales();

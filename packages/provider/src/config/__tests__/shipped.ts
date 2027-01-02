@@ -41,10 +41,11 @@ export function shipped(): ProviderConfigInput {
 /** Our catalog's files, below `config/models/`. */
 const CATALOG_FILES = ["image/models.yaml", "video/models.yaml", "audio/models.yaml", "tts/models.yaml", "three_d/models.yaml"] as const;
 
-/** A catalog condition: the switch that must be on and the values params must hold; every part given must hold. */
+/** A catalog condition: the switch that must be on, the values params must hold and the input that must be filled; every part given must hold. */
 export interface CatalogGate {
   flag_on?: string;
   equals?: Record<string, unknown>;
+  filled?: string;
 }
 
 /** A range that replaces a number param's own while its condition holds; an end it leaves out is the param's own. */
@@ -84,6 +85,8 @@ interface ResolvableParam {
  */
 export function gateHolds(when: CatalogGate, params: Readonly<Record<string, unknown>>): boolean {
   if (when.flag_on !== undefined && params[when.flag_on] !== true) return false;
+  const input = when.filled === undefined ? true : params[when.filled];
+  if (input === undefined || input === null || input === "" || (Array.isArray(input) && input.length === 0)) return false;
   return Object.entries(when.equals ?? {}).every(([key, value]) => params[key] === value);
 }
 

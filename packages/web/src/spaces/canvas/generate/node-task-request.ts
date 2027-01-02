@@ -416,7 +416,8 @@ function withMarkers(
     markers.set(marker, id);
     const old = addressOf(node);
     if (old !== undefined) markerOfOld.set(old, marker);
-    byId.set(id, { ...node, data: { ...node.data, content: marker } } as NodeRef);
+    // The figures of the old picture go with it (inner#1827).
+    byId.set(id, { ...node, data: { ...node.data, content: marker, pose: undefined } } as NodeRef);
   }
   // A slot holds a copy of what was picked into it, which a pick keeps however its source changes. A copy of a
   // step's old result that an edge from that step brings takes the step's new one, as the marker in its content does.

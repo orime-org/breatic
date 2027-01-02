@@ -32,6 +32,8 @@ import {
 } from '@web/features/reference-mention/reference-mention-local-input';
 import { REFERENCE_MENTION_NODE } from '@web/features/reference-mention/mention-node';
 import type { ReferenceRailItem } from '@web/spaces/canvas/generate/derive-references';
+import { freshScene } from '@web/spaces/canvas/pose/pose-figure';
+import { poseWords } from '@web/spaces/canvas/pose/pose-words';
 import { resetPreviewRecords } from '@web/lib/preview-src';
 import { CASE_NAMES, CASE_SEARCHES } from '@web/test-utils/case-search';
 import { ownDirection } from '@web/test-utils/own-direction';
@@ -1095,6 +1097,19 @@ describe('serializePromptText — backend prompt string with text-chip substitut
       expect(serializePromptText(editor, [imageRef])).toBe(
         'draw  next to  ',
       );
+    } finally {
+      editor.destroy();
+    }
+  });
+
+  it('opens with what a pose image means, as the prompt read without an editor does (inner#1827)', () => {
+    const editor = seededEditor();
+    try {
+      const pose = freshScene();
+      expect(serializePromptText(editor, [textRef, { ...imageRef, pose }], '\n\n', { img: '@image1' })).toBe(
+        `${poseWords(pose, '@image1')}\n\ndraw a red panda on a bike next to @image1 `,
+      );
+      expect(serializePromptText(editor, [textRef, { ...imageRef, pose }])).toBe('draw a red panda on a bike next to  ');
     } finally {
       editor.destroy();
     }

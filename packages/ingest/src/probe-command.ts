@@ -13,6 +13,7 @@
 
 import { AUDIO_PEAK_RATE } from "@shared/audio-peaks.js";
 import type { AgentPictureSpec } from "@shared/upload/agent-picture-types.js";
+import type { ModelAudioSpec } from "@shared/upload/model-audio-types.js";
 import type { LongMediaJobRequest } from "@shared/media/long-media-job-types.js";
 
 import { RGB_8_BIT, readableTag, shownFilters } from "@ingest/shown-picture.js";
@@ -493,6 +494,28 @@ export function agentPictureArgs(spec: AgentPictureSpec): string[] {
     `.jpg[Q=${spec.quality},keep=none,background=255]`,
     String(spec.longEdge), "--height", String(spec.longEdge), "--size", "down",
     "--output-profile", "srgb",
+  ];
+}
+
+/**
+ * Encode an object's sound as an MP3 that plays exactly as long as it, since an audio is often cut to just a model's
+ * shortest or longest. It is written to a file because its header, filled in at the end, holds the length without the
+ * silence the encoder adds.
+ * @param objectUrl - Where the container reads the object.
+ * @param spec - The bitrate.
+ * @param durationSeconds - How long the object plays, when known for certain.
+ * @param path - Where the MP3 is written.
+ * @returns The ffmpeg arguments.
+ * @throws {never} Never.
+ */
+export function modelAudioArgs(objectUrl: string, spec: ModelAudioSpec, durationSeconds: number | null, path: string): string[] {
+  return [
+    "-v", "error", "-nostdin", "-y",
+    "-protocol_whitelist", protocolsFor("object"),
+    "-i", objectUrl,
+    "-map", "0:a:0", "-map_metadata", "-1",
+    ...(durationSeconds === null ? [] : ["-t", durationSeconds.toFixed(6)]),
+    "-ar", "44100", "-c:a", "libmp3lame", "-b:a", `${spec.kbps}k`, "-f", "mp3", path,
   ];
 }
 

@@ -41,7 +41,7 @@ import type {
   OutputCount,
 } from '@breatic/shared';
 import { videoToolNodeAssetUrls } from '@web/data/video-tool-node-data';
-import { draftInfoSchema, withCurrentModelNames, type DraftInfo } from '@breatic/shared';
+import { draftInfoSchema, poseSceneOf, withCurrentModelNames, type DraftInfo, type PoseScene } from '@breatic/shared';
 
 /** The 6 content modalities that own a renderable payload. */
 export type Modality = 'text' | 'image' | 'audio' | 'video' | '3d' | 'web';
@@ -224,6 +224,8 @@ export interface ImageNodeView extends ContentNodeViewBase, RunResultsView {
    */
   width?: number;
   height?: number;
+  /** The figures of a pose image (inner#1827). */
+  pose?: PoseScene;
 }
 
 export interface AudioNodeView extends ContentNodeViewBase, RunResultsView {
@@ -461,17 +463,20 @@ export function toNodeView(fields: CanvasNodeFields): TypedNodeView | null {
   switch (type) {
     case 'text':
       return { type: 'text', data: { ...contentCommon } };
-    case 'image':
+    case 'image': {
+      const pose = poseSceneOf(data.pose);
       return {
         type: 'image',
         data: {
           content: data.content,
           width: data.mediaWidth,
           height: data.mediaHeight,
+          ...(pose !== undefined && { pose }),
           ...runResultsOf(data),
           ...contentCommon,
         },
       };
+    }
     case 'audio':
       return { type: 'audio', data: { content: data.content, duration: data.duration, ...runResultsOf(data), ...contentCommon } };
     case 'video':

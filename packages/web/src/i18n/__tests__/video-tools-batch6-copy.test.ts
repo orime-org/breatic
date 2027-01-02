@@ -51,8 +51,8 @@ const RESTORED: readonly (readonly [string, string, readonly string[]])[] = [
   ['server.mini_tool.transparentSource', 'This tool doesn\'t work on videos with transparency.', []],
   ['server.mini_tool.expandTooLong', 'Expand takes videos up to {max} s long.', ['max']],
   ['server.mini_tool.expandTooLarge', 'The expanded video can be at most {max} px on its long side. Make the frame smaller.', ['max']],
-  ['server.model.input_limit.seconds_max', '{model} takes at most {max, plural, one {# second} other {# seconds}} of {field} per call.', ['model', 'max', 'field']],
-  ['server.model.input_limit.seconds_min', '{model} needs at least {min, plural, one {# second} other {# seconds}} of {field} per call.', ['model', 'min', 'field']],
+  ['server.model.input_limit.seconds_max', '{by, select, way {This way} tool {This tool} other {{model}}} takes at most {max, plural, one {# second} other {# seconds}} of {field} per call.', ['model', 'max', 'field']],
+  ['server.model.input_limit.seconds_min', '{by, select, way {This way} tool {This tool} other {{model}}} needs at least {min, plural, one {# second} other {# seconds}} of {field} per call.', ['model', 'min', 'field']],
   ['server.model.input_field.video', 'the video', []],
   ['server.model.input_field.audio', 'the audio', []],
 ];

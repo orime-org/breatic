@@ -26,6 +26,7 @@ export * as creditLotInvalidationService from "@domain/credit/creditLotInvalidat
 export * as creditLotRepo from "@domain/credit/creditLot.repo.js";
 export { activityOf, CHARGE_DESCRIPTIONS, taskChargeDescription, textToolChargeDescription } from "@domain/credit/charge-activity.js";
 export { modelDisplayName } from "@domain/credit/model-display-name.js";
+export { shortfallLine, type ShortfallLine } from "@domain/credit/shortfall-line.js";
 export * as creditHoldService from "@domain/credit/creditHold.service.js";
 export * as runHoldService from "@domain/credit/run-hold.service.js";
 export * as spendLimitRepo from "@domain/credit/spendLimit.repo.js";
@@ -312,6 +313,7 @@ export type { Instructions } from "@domain/agent/instructions.js";
 export * as modelCatalog from "@domain/model-catalog/model-catalog.js";
 export { estimateModelCredits, estimateTaskCredits, inputRefusalFor, llmServability, sendsUntakenPrompt, servability, violatesSourceRequirementForModel, violatesReferenceCountForModel, violatesTextLengthForModel, MIN_TASK_CREDIT_COST, getFullModelConfig, type Servability } from "@domain/model-catalog/model-catalog.js";
 export type { ReferenceCountViolation } from "@domain/model-catalog/reference-count.js";
+export { sourceFactsOf } from "@domain/model-catalog/source-facts.js";
 export type { FullModalityConfig, FullModelEntry, FullParamSpec } from "@domain/model-catalog/model-catalog.js";
 // Which upstream a model runs on in this deployment. One rule, two callers:
 // the worker sends the generation, the voice endpoint lists voices in that

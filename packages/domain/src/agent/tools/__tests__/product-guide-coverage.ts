@@ -43,6 +43,7 @@ export const REASONS = {
   OLD_REPLIES: "Drawn only on replies stored before the feature that replaced it; nothing new shows it.",
   ONE_TEMPLATE_GOAL: "The name of a template that is the only one of its goal in every panel; the goal row stands for it, so the name is never drawn.",
   MOTION_NOT_OFFERED: "Shown only by a way to make a Motion Space, which the web does not offer for now (inner#2246).",
+  MODEL_WORDS: "One piece of the words sent to the model with a pose image, which the user reads whole on hover; the guide says they are sent.",
   AGENT_TERMS: "Read only into the Agent's system prompt, which lists Breatic's things by their names on screen; no screen draws it by this key.",
 } as const;
 
@@ -116,6 +117,16 @@ const TOOL_NAME_PREFIXES: Readonly<Record<string, Described>> = Object.fromEntri
     .map((prefix) => [nodeNamePrefixKey(prefix), { described: /a node a mini-tool makes is named with a word for what the tool did/ }]),
 );
 
+/** The pieces of the words a pose image is sent with (inner#1827). */
+const POSE_WORDS: Readonly<Record<string, Excluded>> = Object.fromEntries(
+  [
+    "image", "person", "animal", "nth", "between", "placed", "placedAnimal", "drawn",
+    ...["femaleChild", "femaleTeen", "femaleAdult", "femaleElder", "maleChild", "maleTeen", "maleAdult", "maleElder", "dog", "cat", "horse"].map((who) => `who.${who}`),
+    ...["stand", "sit", "walk", "run", "squat", "kneel", "lie", "wave", "sitAnimal", "lieAnimal", "rear"].map((pose) => `pose.${pose}`),
+    ...["front", "back", "left", "right", "lieLeft", "lieRight"].map((facing) => `facing.${facing}`),
+  ].map((piece) => [`canvas.pose.words.${piece}`, { excluded: REASONS.MODEL_WORDS }]),
+);
+
 /** Names of a value picked in a mini-tool: the equalizer's and compressor's presets, the flips and the pan reading, like the reverb's rooms (inner#2384). */
 const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
   ...[...Object.keys(EQ_PRESETS), "custom"].map((preset) => [eqPresetKey(preset), { excluded: REASONS.FILLS_A_VALUE }]),
@@ -131,6 +142,7 @@ const AUDIO_PRESETS: Readonly<Record<string, Excluded>> = Object.fromEntries([
 export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   ...TOOL_NAME_PREFIXES,
   ...AUDIO_PRESETS,
+  ...POSE_WORDS,
   // Recording into a sound node (inner#1697).
   "canvas.record.deniedWeb": { described: /the panel says where/ },
   "canvas.record.deniedMac": { described: /the panel says where/ },
@@ -707,8 +719,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.panel.slotTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.miniTool.panel.sourceTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "canvas.miniTool.panel.outputsNote": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "canvas.miniTool.panel.sourceTooLarge": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "canvas.miniTool.panel.sourceFrameTooLarge": { described: /on another clip pressing the upward-arrow button says why/ },
   "canvas.miniTool.panel.sourceChanged": { described: /the crop, range and turns go back to their start, the expand frame goes back over the picture, and anything drawn or written on it is cleared/ },
   "canvas.miniTool.panel.sourceChangedByPeer": { described: /the crop, range and turns go back to their start, the expand frame goes back over the picture, and anything drawn or written on it is cleared/ },
   "canvas.miniTool.panel.drawingEmpty": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -736,7 +746,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "canvas.miniTool.image.upscale.note.detail": { described: /with a line under the settings saying what the picked way does/ },
   "canvas.miniTool.image.upscale.note.natural": { described: /with a line under the settings saying what the picked way does/ },
   "canvas.miniTool.image.upscale.note.lossless": { described: /with a line under the settings saying what the picked way does/ },
-  "canvas.miniTool.panel.sourceFormat": { described: /on another clip pressing the upward-arrow button says why/ },
   "canvas.miniTool.image.inpaint.prompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.image.sketch.prompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
   "canvas.miniTool.image.expand.prompt": { excluded: REASONS.SAYS_WHAT_TO_TYPE },
@@ -1733,6 +1742,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "common.mediaViewer.close": { excluded: REASONS.SCREEN_READER, look: /an X at the top right of the screen closes it/ },
   "common.mediaViewer.loadFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "common.pageUnavailable.action": { excluded: REASONS.SAYS_TRY_AGAIN },
+  "common.partUnavailable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "common.pageUnavailable.message": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "consent.banner.text": { excluded: REASONS.CONSENT },
   "consent.banner.privacy": { excluded: REASONS.CONSENT },
@@ -1935,6 +1945,14 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.model.input_limit.bytes_max": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_limit.seconds_max": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_limit.seconds_min": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_format": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_bytes_max": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_side_max": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_side_min": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_pixels_max": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_pixels_min": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_ratio_max": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_limit.media_sizes": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_limit.unsupported": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_limit.relaxed_moderation": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.prompt": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -1944,6 +1962,8 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.model.input_field.video": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.audio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.model.input_field.source_audio": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_field.reference_image": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "server.model.input_field.style_image": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.canvas.voices_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.three_d.model_not_offered": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.three_d.prompt_required": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -2087,9 +2107,6 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "server.membership.unavailable": { excluded: REASONS.DEPLOYMENT },
   "server.mini_tool.foreignSource": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.sourceTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "server.mini_tool.sourceTooLarge": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "server.mini_tool.sourceFrameTooLarge": { excluded: REASONS.SAYS_WHAT_HAPPENED },
-  "server.mini_tool.sourceFormat": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.resultTooLarge": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.runTooLong": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "server.mini_tool.clipsTooLarge": { excluded: REASONS.SAYS_WHAT_HAPPENED },
@@ -2343,6 +2360,7 @@ export const NOT_QUOTED: Readonly<Record<string, Described | Excluded>> = {
   "spaces.threeD.importModel.retry": { excluded: REASONS.SAYS_TRY_AGAIN },
   "spaces.threeD.importModel.previewFailed": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.threeD.importModel.errorLoad": { excluded: REASONS.SAYS_WHAT_HAPPENED },
+  "spaces.threeD.importModel.unavailable": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.threeD.importModel.errorUpload": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.threeD.importModel.errorMissing": { excluded: REASONS.SAYS_WHAT_HAPPENED },
   "spaces.threeD.importModel.errorEntry": { excluded: REASONS.SAYS_WHAT_HAPPENED },

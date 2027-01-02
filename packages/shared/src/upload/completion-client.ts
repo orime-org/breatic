@@ -10,6 +10,7 @@
  */
 
 import type { AgentPictureSpec } from "@shared/upload/agent-picture-types.js";
+import type { ModelAudioSpec } from "@shared/upload/model-audio-types.js";
 import { readPagesAnswerSchema, type ReadPagesAnswer, type ReadPagesRequest } from "@shared/agent/read-pages.js";
 import {
   completionPullResponseSchema,
@@ -380,17 +381,18 @@ export async function cancelPageReadAtIngest(
 }
 
 /**
- * Start an Agent media read under its request id (inner#2072).
+ * Start a media read under its request id (inner#2072): an Agent's, or the worker's for a copy of a run's file (inner#2134).
  * A turn that stops meanwhile cancels the read once it is under way, so the start itself always completes.
  * @param baseUrl - The ingest Worker's base address.
  * @param secret - The shared secret.
  * @param request - The read.
  * @param request.requestId - Names the read; a repeat meets the first.
- * @param request.waiter - The turn's inbox.
+ * @param request.waiter - The turn's inbox, or the worker's job.
  * @param request.storageKey - The object to read.
  * @param request.contentType - What the object is stored as.
  * @param request.deadlineAt - When the read runs out, epoch ms.
  * @param request.agentPicture - The Agent JPEG to make, when one is wanted.
+ * @param request.modelAudio - The MP3 copy to make, when one is wanted.
  * @param request.retentionMs - How long the Worker keeps the request's record and message.
  * @returns Nothing, once the read is under way.
  * @throws {UploadHttpError} 409 when its deadline passed, or when the route failed.
@@ -405,6 +407,7 @@ export async function startMediaReadAtIngest(
     contentType: string;
     deadlineAt: number;
     agentPicture?: AgentPictureSpec;
+    modelAudio?: ModelAudioSpec;
     retentionMs?: number;
   },
 ): Promise<void> {
@@ -438,7 +441,7 @@ export async function readMediaReadAtIngest(
 }
 
 /**
- * The numbers and the JPEG's facts a media read's record holds.
+ * The numbers and the facts of the JPEG or the MP3 a media read's record holds.
  * @param record - The record.
  * @returns Them, once done.
  * @throws {ReadRequestRunning} When it is still running.

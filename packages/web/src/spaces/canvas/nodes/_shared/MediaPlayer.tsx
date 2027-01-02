@@ -217,7 +217,7 @@ function useOriginalCover(url: string | undefined): CoverOutcome {
  * render identically across browsers; volume lives in a click-popover vertical
  * slider so it never eats the control-bar width. Video controls overlay the
  * picture bottom (the video fills the node); audio controls sit below the
- * decorative {@link Waveform}, which doubles as the seek surface. Every
+ * {@link Waveform}, which draws the audio's own shape from its peaks file. Every
  * interactive control carries `nodrag` so ReactFlow does not hijack drags,
  * and the sliders carry `nokey` so arrow keys move the playhead or volume
  * rather than the node.
@@ -710,7 +710,7 @@ export function MediaPlayer({
         data-testid='media-element'
         className='sr-only'
       />
-      <DirectionRegion dir='ltr'><Waveform progress={p.progress} /></DirectionRegion>
+      <DirectionRegion dir='ltr'><Waveform src={src} progress={p.progress} /></DirectionRegion>
       <DirectionRegion
         dir='ltr'
         data-testid='controls'

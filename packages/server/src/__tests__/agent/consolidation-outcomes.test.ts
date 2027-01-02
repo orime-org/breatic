@@ -697,19 +697,21 @@ describe("a consolidation whose bill could not be settled", () => {
 describe("decimal shortfall consumption", () => {
   it("M20 keeps a zero decimal shortfall silent", async () => {
     vi.mocked(logger.error).mockClear();
+    vi.mocked(logger.warn).mockClear();
     chargeOnce.mockResolvedValueOnce({ billed: true, charged: "7.000000", shortfall: "0.000000", studioId: "s", lotIds: [] });
     await consolidate();
     expect(chargeOnce).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => message === "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required")).toEqual([]);
+    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => String(message).startsWith("CREDIT_SHORTFALL_AFTER_COMPLETION"))).toEqual([]);
+    expect(vi.mocked(logger.warn).mock.calls.filter(([, message]) => String(message).startsWith("CREDIT_SHORTFALL_AFTER_COMPLETION"))).toEqual([]);
   });
 
-  it("M20 preserves a one-micro-credit shortfall in the application log", async () => {
-    vi.mocked(logger.error).mockClear();
+  it("M20 preserves a one-micro-credit shortfall as a warning, which the error monitor is not sent", async () => {
+    vi.mocked(logger.warn).mockClear();
     chargeOnce.mockResolvedValueOnce({ billed: true, charged: "6.999999", shortfall: "0.000001", studioId: "s", lotIds: [] });
     await consolidate();
     expect(chargeOnce).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logger.error).mock.calls.filter(([, message]) => message === "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required")).toEqual([
-      [expect.objectContaining({ userId: USER, conversationId: CONVERSATION, studioId: "s", charged: "6.999999", shortfall: "0.000001" }), "CREDIT_SHORTFALL_AFTER_COMPLETION — manual reconciliation required"],
+    expect(vi.mocked(logger.warn).mock.calls.filter(([, message]) => message === "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt")).toEqual([
+      [expect.objectContaining({ userId: USER, conversationId: CONVERSATION, studioId: "s", charged: "6.999999", shortfall: "0.000001" }), "CREDIT_SHORTFALL_AFTER_COMPLETION — recorded as the studio's debt"],
     ]);
   });
 });

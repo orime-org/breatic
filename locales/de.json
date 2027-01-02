@@ -253,9 +253,6 @@
       "invalidParam": "„{name}“ hat einen Wert, den dieses Werkzeug nicht unterstützt.",
       "foreignSource": "Diese Datei kann nicht verarbeitet werden.",
       "sourceTooLong": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet {kind, select, video {Videos} other {Audios}} bis zu einer Länge von {amount} {unit, select, seconds {Sekunden} other {Minuten}}.",
-      "sourceTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Dateien bis {size}.",
-      "sourceFrameTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Videos bis {width} × {height}.",
-      "sourceFormat": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet nur Dateien in diesen Formaten: {formats}.",
       "resultTooLarge": "Dieses Bild ist zu groß, um es so stark zu vergrößern.",
       "clipsTooLarge": "Diese Clips sind zu groß, um sie zusammenzufügen.",
       "joinClipCount": "Zusammenfügen lassen sich 2 bis {max} Clips.",
@@ -318,16 +315,24 @@
       "not_configured": "{model} ist auf dieser Installation nicht eingerichtet. Es fehlt: {envVars}.",
       "upstream_not_bound": "{model} wird nicht über {upstream} angeboten.",
       "input_limit": {
-        "characters_max": "{model} nimmt für {field} höchstens {max, number} Zeichen an.",
-        "characters_min": "{model} benötigt für {field} mindestens {min, number} Zeichen.",
-        "line_characters_max": "{model} nimmt für {field} höchstens {max, number} Zeichen pro Zeile an.",
-        "item_characters_max": "{model} nimmt für {field} höchstens {max, number} Zeichen pro Eintrag an.",
-        "lines_max": "{model} nimmt für {field} höchstens {max, number} Zeilen an.",
-        "chinese_characters_max": "{model} nimmt für {field} höchstens {max, number} chinesische Zeichen an.",
-        "bytes_max": "{model} nimmt für {field} höchstens {max, number} Byte an (ein chinesisches, japanisches oder koreanisches Zeichen zählt als 3, ein lateinischer Buchstabe als 1).",
-        "seconds_max": "{model} nimmt für {field} höchstens {max, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf an.",
-        "seconds_min": "{model} benötigt für {field} mindestens {min, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf.",
-        "unsupported": "{model} kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle ein anderes Modell.",
+        "characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeichen an.",
+        "characters_min": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} benötigt für {field} mindestens {min, number} Zeichen.",
+        "line_characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeichen pro Zeile an.",
+        "item_characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeichen pro Eintrag an.",
+        "lines_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Zeilen an.",
+        "chinese_characters_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} chinesische Zeichen an.",
+        "bytes_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, number} Byte an (ein chinesisches, japanisches oder koreanisches Zeichen zählt als 3, ein lateinischer Buchstabe als 1).",
+        "seconds_max": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt für {field} höchstens {max, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf an.",
+        "seconds_min": "{by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} benötigt für {field} mindestens {min, plural, one {# Sekunde} other {# Sekunden}} pro Aufruf.",
+        "media_format": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt nur Dateien in diesen Formaten an: {formats}. Diese Datei ist {actual}.",
+        "media_bytes_max": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt Dateien bis {max} an. Diese Datei hat {actual}.",
+        "media_side_max": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt höchstens {max, number} Pixel pro Seite an. Diese Datei hat {actual}.",
+        "media_side_min": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} braucht mindestens {min, number} Pixel pro Seite. Diese Datei hat {actual}.",
+        "media_pixels_max": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt insgesamt höchstens {max, number} Pixel (Breite × Höhe) an. Diese Datei hat {actual}.",
+        "media_pixels_min": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} braucht insgesamt mindestens {min, number} Pixel (Breite × Höhe). Diese Datei hat {actual}.",
+        "media_ratio_max": "{field}: Bei {by, select, way {dieser Methode} tool {diesem Werkzeug} other {{model}}} darf die lange Seite höchstens das {max, number}-Fache der kurzen sein. Diese Datei hat {actual}.",
+        "media_sizes": "{field}: {by, select, way {Diese Methode} tool {Dieses Werkzeug} other {{model}}} nimmt nur diese Größen an: {sizes}. Diese Datei hat {actual}.",
+        "unsupported": "{by, select, way {Diese Methode kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle eine andere Methode.} tool {Dieses Werkzeug kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen.} other {{model} kann diese Ausführung mit diesen Einstellungen nicht übernehmen. Ändere die Einstellungen oder wähle ein anderes Modell.}}",
         "relaxed_moderation": "Wenn die Gelockerte Moderation eingeschaltet ist, unterstützt {model} die aktuelle Einstellung für „{field}“ nicht. Ändere sie oder schalte die Gelockerte Moderation aus."
       },
       "input_field": {
@@ -337,7 +342,9 @@
         "style": "den Stil",
         "video": "das Video",
         "audio": "das Audio",
-        "source_audio": "die Aufnahme"
+        "source_audio": "die Aufnahme",
+        "reference_image": "Referenzbild",
+        "style_image": "Stilreferenzbild"
       }
     },
     "document": {
@@ -964,6 +971,7 @@
       "lock": "Knoten sperren",
       "unlock": "Knoten entsperren",
       "resetEmpty": "Auf leeres Bild zurücksetzen",
+      "pose": "Posenbild anlegen",
       "history": "Verlauf",
       "annotate": "Anmerkungen",
       "snapshot": "Snapshot speichern",
@@ -1452,6 +1460,7 @@
       "force": {
         "draft_480p": "Durch „Entwurf“ auf 480p festgelegt",
         "hdr_4k": "Durch HDR auf 4K festgelegt",
+        "last_frame_1080p": "Durch den Endframe auf 1080p festgelegt",
         "prime_4k": "4K braucht Prime"
       }
     },
@@ -1513,6 +1522,101 @@
         "ratio": "Seitenverhältnis",
         "resolution": "Auflösung",
         "color": "Farbe"
+      }
+    },
+    "pose": {
+      "title": "Posenbild",
+      "addPerson": "Person hinzufügen",
+      "addAnimal": "Tier hinzufügen",
+      "forward": "Nach vorn",
+      "backward": "Nach hinten",
+      "empty": "Noch keine Personen oder Tiere",
+      "choose": "Klicke auf eine Person oder ein Tier, um es anzupassen",
+      "full": "Ein Bild fasst höchstens {max}",
+      "pose": "Pose",
+      "facing": "Blickrichtung",
+      "flip": "Seitlich spiegeln",
+      "gender": "Geschlecht",
+      "female": "Weiblich",
+      "male": "Männlich",
+      "age": "Alter",
+      "height": "Körpergröße",
+      "build": "Körperbau",
+      "preset": {
+        "run": "Rennen",
+        "squat": "Hocken",
+        "kneel": "Knien",
+        "rear": "Aufbäumen",
+        "lieAnimal": "Liegen"
+      },
+      "facings": {
+        "front": "Vorne",
+        "back": "Hinten",
+        "left": "Links",
+        "right": "Rechts"
+      },
+      "ages": {
+        "child": "Kind",
+        "teen": "Teenager",
+        "adult": "Erwachsen",
+        "elder": "Alt"
+      },
+      "builds": {
+        "slim": "Schlank",
+        "ordinary": "Normal",
+        "sturdy": "Kräftig",
+        "heavy": "Dick"
+      },
+      "kinds": {
+        "person": "Person",
+        "dog": "Hund",
+        "cat": "Katze",
+        "horse": "Pferd"
+      },
+      "note": "Wird mit dem Bild an das Modell gesendet",
+      "words": {
+        "image": "{image} ist eine Posenskizze, die nur den Bildaufbau und die Posen zeigt. {people, select, yes {Jede farbige menschliche Figur darin steht für einen echten Menschen. Die Farben unterscheiden nur die Körperteile (grauer Rumpf, blauer rechter Arm, roter linker Arm, grünes rechtes Bein, violettes linkes Bein{animals, select, yes {; bei Tieren haben die Vorderbeine die Farben der Arme} other {}}) und haben nichts mit Haut oder Kleidung zu tun, und auch das Weiß ist nicht der Hintergrund; gestalte Stil und Farben der Kleidung passend zu Prompt und Szene neu, beide Ärmel in derselben Farbe und beide Hosenbeine in derselben Farbe.} other {Die Farben unterscheiden nur die Körperteile (grauer Rumpf, blaues rechtes Vorderbein, rotes linkes Vorderbein, grünes rechtes Hinterbein, violettes linkes Hinterbein) und haben nichts mit dem Fell zu tun, und auch das Weiß ist nicht der Hintergrund.}} {several, select, yes {Von links nach rechts sind es {count}: {figures}} other {Zu sehen ist {figures}}}. Halte dich bei Positionen, Posen, Blickrichtungen, Körpergrößen und Körperbau an das Bild.{people, select, yes { Wo der Prompt sagt, wer die Personen sind, wie alt sie sind oder was sie tragen, gilt der Prompt.} other {}}",
+        "person": "{who}, etwa {height} groß{build, select, slim {, schlanker Körperbau} sturdy {, kräftiger Körperbau} heavy {, dicker Körperbau} other {}}, {pose}, {facing}",
+        "animal": "{who}{build, select, slim {, schlanker Körperbau} sturdy {, kräftiger Körperbau} heavy {, dicker Körperbau} other {}}, {pose}, {facing}",
+        "nth": "Nummer {n}, {figure}",
+        "between": "; ",
+        "placed": "{pose}, Hände und Füße genau dort, wo das Bild sie zeigt",
+        "placedAnimal": "{pose}, Beine genau dort, wo das Bild sie zeigt",
+        "drawn": "in der Pose, die das Bild zeigt",
+        "who": {
+          "femaleChild": "ein kleines Mädchen",
+          "femaleTeen": "ein Mädchen im Teenageralter",
+          "femaleAdult": "eine erwachsene Frau",
+          "femaleElder": "eine alte Frau",
+          "maleChild": "ein kleiner Junge",
+          "maleTeen": "ein Junge im Teenageralter",
+          "maleAdult": "ein erwachsener Mann",
+          "maleElder": "ein alter Mann",
+          "dog": "ein Hund",
+          "cat": "eine Katze",
+          "horse": "ein Pferd"
+        },
+        "pose": {
+          "stand": "stehend",
+          "sit": "auf einem Stuhl oder Hocker sitzend",
+          "walk": "gehend",
+          "run": "rennend",
+          "squat": "hockend",
+          "kneel": "kniend",
+          "lie": "liegend",
+          "wave": "winkend",
+          "sitAnimal": "sitzend",
+          "lieAnimal": "liegend",
+          "rear": "sich mit erhobenen Vorderbeinen aufbäumend"
+        },
+        "facing": {
+          "front": "der Kamera zugewandt",
+          "back": "mit dem Rücken zur Kamera, Gesicht nicht sichtbar",
+          "left": "Seitenansicht, zum linken Bildrand gewandt",
+          "right": "Seitenansicht, zum rechten Bildrand gewandt",
+          "lieLeft": "von der Seite gesehen, Gesicht nach oben, Kopf rechts im Bild",
+          "lieRight": "von der Seite gesehen, Gesicht nach oben, Kopf links im Bild"
+        }
       }
     },
     "history": {
@@ -2043,9 +2147,6 @@
         "sourceTooLargeToExpand": "Dieses Bild ist bereits so groß, wie es mit „Erweitern“ werden kann.",
         "ratioTooLarge": "Größer, als „Erweitern“ dieses Bild machen kann",
         "sourceTooLong": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet {kind, select, video {Videos} other {Audios}} bis zu einer Länge von {amount} {unit, select, seconds {Sekunden} other {Minuten}}.",
-        "sourceTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Dateien bis {size}.",
-        "sourceFrameTooLarge": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet Videos bis {width} × {height}.",
-        "sourceFormat": "{by, select, way {Diese Methode} other {Dieses Werkzeug}} verarbeitet nur Dateien in diesen Formaten: {formats}.",
         "noUsableFactor": "Dieses Bild ist für diese Art der Vergrößerung bereits zu groß.",
         "joinClips": "Clips · werden der Reihe nach zusammengefügt, zum Umordnen ziehen",
         "joinCrossfadeCap": "Bis zu {cap} s: die Hälfte des kürzesten Clips ({shortest} s)",
@@ -4435,6 +4536,7 @@
     "loading": "Wird geladen…",
     "clipboardError": "Kopieren nicht möglich",
     "nextPageError": "Die nächste Seite konnte nicht geladen werden.",
+    "partUnavailable": "Dieser Bereich wurde nicht geladen. Lade die Seite neu und versuche es erneut.",
     "pageUnavailable": {
       "message": "Diese Seite wurde nicht geladen.",
       "action": "Neu laden"
@@ -5110,6 +5212,7 @@
         "errorDuplicate": "Einige Dateien haben denselben Pfad. Wähle eine Zusammenstellung ohne Konflikte.",
         "errorUpload": "Das Modell konnte nicht hochgeladen werden. Versuche es erneut.",
         "errorLoad": "Das Modell konnte nicht geladen werden. Versuche es erneut.",
+        "unavailable": "Der Import wurde nicht geladen. Lade die Seite neu und versuche es erneut.",
         "limit": {
           "input": "Die ausgewählten Dateien haben zusammen {actual} MiB; das Limit liegt bei {allowed} MiB.",
           "files": "{actual} Dateien; das Limit liegt bei {allowed}.",

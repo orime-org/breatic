@@ -175,7 +175,7 @@ const CHANGER: ModelEntry = {
   display_name: 'Chatterbox',
   takes_prompt: false,
   params: {
-    source_audio: { description: '', default: null, fill: 'canvas', accepts: 'audio' },
+    source_audio: { description: '', default: null, fill: 'canvas', accepts: 'audio', max_bytes: 50_000_000 },
     audio: { description: '', default: null, fill: 'canvas', accepts: 'audio', optional: true },
   },
 };
@@ -782,7 +782,7 @@ describe('AudioGeneratePanelContainer — submitting', () => {
     // The refusal is worked out off the render path, once the rules have loaded.
     await new Promise((resolve) => setTimeout(resolve, 300));
     fireEvent.click(screen.getByTestId('generate-audio-execute'));
-    expect(toast.warning).toHaveBeenCalledWith('Capped TTS takes at most 5 characters in the text.', expect.anything());
+    expect(toast.warning).toHaveBeenCalledWith('Capped TTS takes at most 5 characters in the text.', expect.objectContaining({ duration: 8000 }));
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -1104,7 +1104,7 @@ describe('AudioGeneratePanelContainer — the music modes', () => {
     // The refusal is worked out off the render path, once the rules have loaded.
     await new Promise((resolve) => setTimeout(resolve, 300));
     fireEvent.click(screen.getByTestId('generate-audio-execute'));
-    expect(toast.warning).toHaveBeenCalledWith('Mureka V9.5 Song takes at most 20 characters in the lyrics.', expect.anything());
+    expect(toast.warning).toHaveBeenCalledWith('Mureka V9.5 Song takes at most 20 characters in the lyrics.', expect.objectContaining({ duration: 8000 }));
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -1174,6 +1174,17 @@ describe('AudioGeneratePanelContainer — the music modes', () => {
       expect(params?.source_audio).toBe('https://x/line.mp3');
       expect(params?.audio ?? null).toBe(audio);
       expect(params?.prompt ?? '').toBe('');
+    });
+
+    it('sends a recording larger than the model takes, which is made an MP3 it takes (inner#2134)', async () => {
+      const create = vi.spyOn(canvasApi, 'createTask').mockResolvedValue({} as never);
+      const url = 'https://x/line.mp3';
+      await openPanel({ ...CHANGING, sourceRecording: { url } }, undefined, {
+        nodes: [{ id: 'src', type: 'audio', data: { handling: false, content: url, sizeBytes: 60_000_000, mimeType: 'audio/mpeg' } }],
+      });
+      fireEvent.click(screen.getByTestId('generate-audio-execute'));
+      await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+      expect(create.mock.calls[0]?.[0]?.params).toMatchObject({ source_audio: url });
     });
 
     it('shows the first cloning model on a node that stored a model no longer offered', async () => {

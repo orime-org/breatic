@@ -69,7 +69,7 @@ export async function admitModelCall(model: string, input: EstimateInput, keys: 
   }
   const refusal = await inputRefusalFor(model, input, route, held);
   // A vendor limit is refused as the tools' own range checks are (a 400 the panel shows), before anything is priced.
-  if (refusal !== null) throw new AppError(400, inputRefusalText(refusal, name));
+  if (refusal !== null) throw new AppError(400, inputRefusalText(refusal, name, { by: "tool" }));
   const estimate = await estimateModelCredits(model, input, route, held);
   // A servable call no upstream prices here (the gateway before it publishes the model's price) holds the floor every
   // unpriced run holds (inner#2339).

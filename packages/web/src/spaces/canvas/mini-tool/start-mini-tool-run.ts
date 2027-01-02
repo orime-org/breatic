@@ -34,6 +34,7 @@ import { DrawingEmptyError, type DrawingExport } from '@web/spaces/canvas/mini-t
 import { isJoinTool } from '@web/spaces/canvas/mini-tool/join';
 import { exportsBeforeRun } from '@web/spaces/canvas/mini-tool/mini-tool-view';
 import { outputPlacementOf, plannedOutputSizes, type PlacedOutput } from '@web/spaces/canvas/mini-tool/output-placement';
+import { reportMiniToolFailure } from '@web/spaces/canvas/mini-tool/report-failure';
 import { groupBackgroundFor } from '@web/spaces/canvas/group-background';
 import { planGroupAround } from '@web/spaces/canvas/group-creation';
 import { writeGroup } from '@web/spaces/canvas/group-write';
@@ -239,6 +240,17 @@ function uploadFailureMessage(err: unknown): UploadMarkMessage {
 }
 
 /**
+ * Stop a press whose browser work failed, and report why.
+ * @param err - What it failed with.
+ * @param run - The press.
+ * @returns What its nodes say.
+ */
+function exportFailed(err: unknown, run: MiniToolRun): Stopped {
+  reportMiniToolFailure(err, run.spec.id, 'export');
+  return { failed: { key: 'canvas.miniTool.panel.exportFailed' } };
+}
+
+/**
  * Export a drawing tool's images and upload them.
  * @param run - The press.
  * @param kind - Mask or sketch.
@@ -250,9 +262,8 @@ async function uploadDrawing(run: MiniToolRun, kind: DrawingKind, ops: readonly 
   try {
     made = await run.exportDrawing(run.snapshot.source.url, kind, ops);
   } catch (err) {
-    return {
-      failed: { key: err instanceof DrawingEmptyError ? 'canvas.miniTool.panel.drawingEmpty' : 'canvas.miniTool.panel.exportFailed' },
-    };
+    if (err instanceof DrawingEmptyError) return { failed: { key: 'canvas.miniTool.panel.drawingEmpty' } };
+    return exportFailed(err, run);
   }
   const prefix = outputTemplateOf(run.spec).namePrefix;
   /**
@@ -286,8 +297,8 @@ async function uploadExpand(
   let made: ExpandExport;
   try {
     made = await run.exportExpand(run.snapshot.source.url, frame, sourceSize);
-  } catch {
-    return { failed: { key: 'canvas.miniTool.panel.exportFailed' } };
+  } catch (err) {
+    return exportFailed(err, run);
   }
   const prefix = outputTemplateOf(run.spec).namePrefix;
   try {
@@ -315,9 +326,8 @@ async function prepare(run: MiniToolRun): Promise<{ files?: ExportedFile[]; uplo
     try {
       files = await run.exportFile(spec, snapshot, capture);
     } catch (err) {
-      return {
-        failed: { key: err instanceof ImageTooLargeError ? 'canvas.miniTool.panel.imageTooLarge' : 'canvas.miniTool.panel.exportFailed' },
-      };
+      if (err instanceof ImageTooLargeError) return { failed: { key: 'canvas.miniTool.panel.imageTooLarge' } };
+      return exportFailed(err, run);
     }
   }
   if (spec.drawing !== undefined && capture?.kind === 'strokes') {

@@ -18,7 +18,27 @@
         "default": "auto"
       }
     ],
-    "audios": [
+    "duration": [
+      {
+        "type": "integer",
+        "minimum": 3,
+        "maximum": 60,
+        "default": 5
+      }
+    ],
+    "generate_audio": [
+      {
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "prompt": [
+      {
+        "type": "string",
+        "maxLength": 20000
+      }
+    ],
+    "reference_audios": [
       {
         "type": "array",
         "maxItems": 5,
@@ -34,21 +54,7 @@
         }
       }
     ],
-    "duration": [
-      {
-        "type": "integer",
-        "minimum": 3,
-        "maximum": 60,
-        "default": 5
-      }
-    ],
-    "generate_audio": [
-      {
-        "type": "boolean",
-        "default": true
-      }
-    ],
-    "images": [
+    "reference_images": [
       {
         "type": "array",
         "maxItems": 30,
@@ -89,10 +95,20 @@
         }
       }
     ],
-    "prompt": [
+    "reference_videos": [
       {
-        "type": "string",
-        "maxLength": 20000
+        "type": "array",
+        "maxItems": 5,
+        "items": {
+          "fields": {
+            "": [
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "required": []
+        }
       }
     ],
     "resolution": [
@@ -112,22 +128,6 @@
         "type": "integer",
         "minimum": 0,
         "maximum": 2147483647
-      }
-    ],
-    "videos": [
-      {
-        "type": "array",
-        "maxItems": 5,
-        "items": {
-          "fields": {
-            "": [
-              {
-                "type": "string"
-              }
-            ]
-          },
-          "required": []
-        }
       }
     ]
   },

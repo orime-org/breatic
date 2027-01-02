@@ -285,12 +285,13 @@ models:
           provider.only:
             - seed
         # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
-        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size
-        # it lists for each resolution and aspect ratio (supported_sizes).
+        # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at ByteDance's
+        # own size for each resolution and aspect ratio: a real 1080p 1:1 run came out and was billed at 1440x1440, where
+        # OpenRouter lists 1080x1080 (supported_sizes).
         pricing:
           kind: formula
           base_price: 10.7
-          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 409920, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "1080p" ? 11.7 : base_price))}'
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 409920, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 2076672, "1:1": 2073600, "3:4": 2076672, "9:16": 2073600, "21:9": 2086876}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "1080p" ? 11.7 : base_price))}'
           discount_rate: 100
   seedance-2.6-text-to-video:
     rejects:
@@ -394,12 +395,12 @@ models:
           provider.only:
             - seed
         # OpenRouter's price per video token by resolution (videos/models pricing_skus for bytedance/seedance-2.6), times
-        # the tokens OpenRouter states for Seedance: width * height * duration * 24 / 1024 of the output, at the size it
-        # lists for each resolution and aspect ratio (supported_sizes).
+        # the tokens OpenRouter states for Seedance: width * height * duration * 24 / 1024 of the output, at
+        # ByteDance's own size for each resolution and aspect ratio, as Seedance 2.5's above.
         pricing:
           kind: formula
           base_price: 11.7
-          formula: '{"total_price": ($pixels := $lookup($lookup({"720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 1555200, "1:1": 1166400, "3:4": 1555200, "9:16": 2073600, "21:9": 2721600}, "4k": {"16:9": 8294400, "4:3": 6220800, "1:1": 4665600, "3:4": 6220800, "9:16": 8294400, "21:9": 10886400}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "4k" ? 5.2 : resolution = "1080p" ? 12.8 : base_price))}'
+          formula: '{"total_price": ($pixels := $lookup($lookup({"720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}, "1080p": {"16:9": 2073600, "4:3": 2076672, "1:1": 2073600, "3:4": 2076672, "9:16": 2073600, "21:9": 2086876}, "4k": {"16:9": 8294400, "4:3": 8295044, "1:1": 8294400, "3:4": 8295044, "9:16": 8294400, "21:9": 8294628}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * (resolution = "4k" ? 5.2 : resolution = "1080p" ? 12.8 : base_price))}'
           discount_rate: 100
   seedance-2.5-flash-text-to-video:
     rejects:
@@ -661,12 +662,13 @@ models:
           provider.only:
             - seed
         # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.0-fast), times the
-        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size it
-        # lists for each resolution and aspect ratio (supported_sizes).
+        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at
+        # ByteDance's own size for each resolution and aspect ratio: a real 480p 1:1 run came out and was billed at
+        # 640x640, where OpenRouter lists 480x480 (supported_sizes).
         pricing:
           kind: formula
           base_price: 5.6
-          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 409920, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * base_price)}'
+          formula: '{"total_price": ($pixels := $lookup($lookup({"480p": {"16:9": 428544, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 428544, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}}, resolution), aspect_ratio); duration * $pixels * 24 / 1024 * base_price)}'
           discount_rate: 100
   minimax-h3-text-to-video:
     rejects:
@@ -1037,14 +1039,14 @@ models:
           generate_audio:
             field: generate_audio
           images:
-            field: images
+            field: reference_images
             item_key: image
             item_fixed:
               ref_name: "image{n}"
           videos:
-            field: videos
+            field: reference_videos
           audios:
-            field: audios
+            field: reference_audios
         # PixVerse reads a reference as @name followed by a space, for every kind; WaveSpeed names videos and audio by place.
         mentions:
           images: "@image{n} "
@@ -1054,14 +1056,14 @@ models:
           - when: $length(prompt) > 20000
             limit: { field: prompt, measure: characters, max: 20000 }
             reason: WaveSpeed prompt maxLength 20000
-          - when: $count(audios) > 0 and $count(images) = 0 and $count(videos) = 0
+          - when: $count(reference_audios) > 0 and $count(reference_images) = 0 and $count(reference_videos) = 0
             reason: "WaveSpeed PixVerse V7 references: at least one image or video, with audio alongside"
         # WaveSpeed's pages: $0.04, $0.08, $0.16 and $0.30 a second at 480p, 720p, 1080p and 2k; reference video seconds
         # are billed with the output's.
         pricing:
           kind: formula
           base_price: 40000
-          formula: '{"total_price": (resolution = "2k" ? 300000 : resolution = "1080p" ? 160000 : resolution = "720p" ? 80000 : base_price) * (duration + $ceil(get_duration(videos)))}'
+          formula: '{"total_price": (resolution = "2k" ? 300000 : resolution = "1080p" ? 160000 : resolution = "720p" ? 80000 : base_price) * (duration + $ceil(get_duration(reference_videos)))}'
           discount_rate: 100
   kling-v4.0-text-to-video:
     rejects:
@@ -1126,9 +1128,7 @@ models:
           base_price: 94000
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
-  # MAGI-2.5 runs on our gateway alone, which serves it through ToAPIs (docs.toapis.com videos/magi-2.5/generation).
   magi-2.5-text-to-video:
-    gateway_only: true
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
@@ -1137,12 +1137,41 @@ models:
         limit: { field: prompt, measure: characters, max: 15000 }
         reason: "MAGI-2.5 prompt: 1-15000 characters"
         source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation
-    upstreams: []
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2.5/text-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+        drops:
+          relaxed_moderation:
+            - false
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   magi-2-text-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2 duration: Requested video duration in whole seconds, from 4 to 30."
         source: https://wavespeed.ai/models/sand-ai/magi-2/text-to-video
+      - when: resolution in ["540p", "720p"] and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 at 540p and 720p: a prompt of at most 8000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: relaxed_moderation = true and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 with relaxed moderation: a prompt of at most 8000 characters"
+        relaxed: prompt
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1156,6 +1185,12 @@ models:
           generate_audio:
             field: generate_audio
         drops:
+          resolution:
+            values:
+              - 1080p
+            equivalent: WaveSpeed makes MAGI-2 at 1080p and takes no resolution
+          relaxed_moderation:
+            - false
           shots: "*"
         rejects:
           - when: $length(prompt) > 15000
@@ -1309,12 +1344,12 @@ models:
             - seed
         # OpenRouter's price per video token, 1080p apart (videos/models pricing_skus for bytedance/seedance-2.5), times
         # the tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output. The input
-        # image decides the output's shape, so each resolution is priced at its largest size (supported_sizes: 21:9 at
-        # 480p and 1080p, 4:3 at 720p) and the price is an upper bound (inner#2160).
+        # image decides the output's shape, so each resolution is priced at ByteDance's largest size (21:9 at 480p
+        # and 1080p, 4:3 at 720p) and the price is an upper bound (inner#2160).
         pricing:
           kind: formula
           base_price: 10.7
-          formula: '{"total_price": duration * (resolution = "1080p" ? 2721600 * 11.7 : (resolution = "480p" ? 428544 : 927408) * base_price) * 24 / 1024}'
+          formula: '{"total_price": duration * (resolution = "1080p" ? 2086876 * 11.7 : (resolution = "480p" ? 428544 : 927408) * base_price) * 24 / 1024}'
           discount_rate: 100
           bound: at_most
   seedance-2.6-image-to-video:
@@ -1390,12 +1425,12 @@ models:
           provider.only:
             - seed
         # OpenRouter's price per video token by resolution (videos/models pricing_skus for bytedance/seedance-2.6), times
-        # the tokens of the output. The input image decides the output's shape, so each resolution is priced at its
-        # largest size (supported_sizes: 4:3 at 720p, 21:9 at 1080p and 4K) and the price is an upper bound.
+        # the tokens of the output. The input image decides the output's shape, so each resolution is priced at
+        # ByteDance's largest size (4:3 at 720p and 4K, 21:9 at 1080p) and the price is an upper bound.
         pricing:
           kind: formula
           base_price: 11.7
-          formula: '{"total_price": duration * (resolution = "4k" ? 10886400 * 5.2 : resolution = "1080p" ? 2721600 * 12.8 : 927408 * base_price) * 24 / 1024}'
+          formula: '{"total_price": duration * (resolution = "4k" ? 8295044 * 5.2 : resolution = "1080p" ? 2086876 * 12.8 : 927408 * base_price) * 24 / 1024}'
           discount_rate: 100
           bound: at_most
   seedance-2.5-flash-image-to-video:
@@ -1589,13 +1624,14 @@ models:
           provider.only:
             - seed
         # OpenRouter's price per video token (videos/models pricing_skus for bytedance/seedance-2.0-fast), times the
-        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at the size it
-        # lists for the chosen resolution and aspect ratio (supported_sizes). A ratio left to the input image is priced
-        # at the resolution's largest size (21:9), so the price is an upper bound.
+        # tokens OpenRouter states for Seedance 2.0: width * height * duration * 24 / 1024 of the output, at ByteDance's
+        # own size for the chosen resolution and aspect ratio: a real 480p 1:1 run came out and was billed at 640x640,
+        # where OpenRouter lists 480x480. A ratio left to the input image is priced at the resolution's largest size, so
+        # the price is an upper bound.
         pricing:
           kind: formula
           base_price: 5.6
-          formula: '{"total_price": ($sized := $lookup($lookup({"480p": {"16:9": 409920, "4:3": 307200, "1:1": 230400, "3:4": 307200, "9:16": 409920, "21:9": 537600}, "720p": {"16:9": 921600, "4:3": 691200, "1:1": 518400, "3:4": 691200, "9:16": 921600, "21:9": 1209600}}, resolution), aspect_ratio); $pixels := $exists($sized) ? $sized : (resolution = "480p" ? 537600 : 1209600); duration * $pixels * 24 / 1024 * base_price)}'
+          formula: '{"total_price": ($sized := $lookup($lookup({"480p": {"16:9": 428544, "4:3": 421120, "1:1": 409600, "3:4": 421120, "9:16": 428544, "21:9": 428544}, "720p": {"16:9": 921600, "4:3": 927408, "1:1": 921600, "3:4": 927408, "9:16": 921600, "21:9": 926100}}, resolution), aspect_ratio); $pixels := $exists($sized) ? $sized : (resolution = "480p" ? 428544 : 927408); duration * $pixels * 24 / 1024 * base_price)}'
           discount_rate: 100
           bound: at_most
   kling-v4.0-image-to-video:
@@ -1682,7 +1718,6 @@ models:
           formula: '{"total_price": base_price * duration}'
           discount_rate: 100
   magi-2.5-image-to-video:
-    gateway_only: true
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
@@ -1691,12 +1726,49 @@ models:
         limit: { field: prompt, measure: characters, max: 15000 }
         reason: "MAGI-2.5 prompt: 1-15000 characters"
         source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation
-    upstreams: []
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2.5/image-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+            absent_value: auto
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          image:
+            field: image
+          end_image:
+            field: last_image
+        drops:
+          relaxed_moderation:
+            - false
+          shots: "*"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   magi-2-image-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2 duration: Requested video duration in whole seconds, from 4 to 30."
         source: https://wavespeed.ai/models/sand-ai/magi-2/image-to-video
+      - when: resolution in ["540p", "720p"] and $exists(end_image)
+        reason: "MAGI-2 last frame: at 1080p alone"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: resolution in ["540p", "720p"] and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 at 540p and 720p: a prompt of at most 8000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: relaxed_moderation = true and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 with relaxed moderation: a prompt of at most 8000 characters"
+        relaxed: prompt
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1715,6 +1787,12 @@ models:
           end_image:
             field: last_image
         drops:
+          resolution:
+            values:
+              - 1080p
+            equivalent: WaveSpeed makes MAGI-2 at 1080p and takes no resolution
+          relaxed_moderation:
+            - false
           shots: "*"
         rejects:
           - when: $length(prompt) > 15000
@@ -1782,11 +1860,11 @@ models:
           keep_original_sound:
             field: keep_original_sound
           audios:
-            field: audios
+            field: reference_audios
           images:
-            field: images
+            field: reference_images
           videos:
-            field: videos
+            field: reference_videos
         drops:
           style_images: "*"
           shots: "*"
@@ -1799,7 +1877,7 @@ models:
         pricing:
           kind: formula
           base_price: 157000
-          formula: '{"total_price": ($refs := $ceil(get_duration(videos, min=0, max=30, total=30)); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
+          formula: '{"total_price": ($refs := $ceil(get_duration(reference_videos, min=0, max=30, total=30)); ($refs > 0 ? (resolution = "4k" ? 658000 : resolution = "1080p" ? 282000 : 188000) * (duration + $max([duration, $refs])) / 2 : (resolution = "4k" ? 549000 : resolution = "1080p" ? 235000 : base_price) * duration) + (dynamic_range = "hdr" ? (resolution = "4k" ? 78000 : resolution = "1080p" ? 47000 : 0) : 0) * duration)}'
           discount_rate: 90
   kling-v4.0-flash-reference-to-video:
     rejects:
@@ -1830,9 +1908,9 @@ models:
           keep_original_sound:
             field: keep_original_sound
           images:
-            field: images
+            field: reference_images
           videos:
-            field: videos
+            field: reference_videos
         drops:
           style_images: "*"
           shots: "*"
@@ -1844,10 +1922,9 @@ models:
         pricing:
           kind: formula
           base_price: 94000
-          formula: '{"total_price": ($count(videos) > 0 ? 126000 : base_price) * duration}'
+          formula: '{"total_price": ($count(reference_videos) > 0 ? 126000 : base_price) * duration}'
           discount_rate: 100
   magi-2.5-reference-to-video:
-    gateway_only: true
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
         reason: "MAGI-2.5 duration: whole seconds, from 4 to 30"
@@ -1870,7 +1947,38 @@ models:
         limit: { field: audios, measure: seconds, max: 30 }
         reason: "MAGI-2.5 reference audios: up to 10, 2-30 seconds each and 30 seconds together"
         source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2.5/generation
-    upstreams: []
+    upstreams:
+      - upstream: wavespeed
+        weight: 1
+        model_id: sand-ai/magi-2.5/reference-to-video
+        prompt_field: prompt
+        params:
+          aspect_ratio:
+            field: aspect_ratio
+          duration:
+            field: duration
+          generate_audio:
+            field: generate_audio
+          audios:
+            field: reference_audios
+          images:
+            field: reference_images
+          videos:
+            field: reference_videos
+        drops:
+          style_images: "*"
+          relaxed_moderation:
+            - false
+          shots: "*"
+        mentions:
+          audios: "@audio_{n}"
+          images: "@image_{n}"
+          videos: "@video_{n}"
+        pricing:
+          kind: formula
+          base_price: 100000
+          formula: '{"total_price": base_price * duration}'
+          discount_rate: 100
   magi-2-reference-to-video:
     rejects:
       - when: duration < 4 or duration > 30 or duration != $floor(duration)
@@ -1890,6 +1998,15 @@ models:
         limit: { field: audios, measure: seconds, max: 30 }
         reason: "MAGI-2 reference audios: up to 5, 2-30 seconds each and 30 seconds together; longer clips are trimmed."
         source: https://wavespeed.ai/models/sand-ai/magi-2/reference-to-video
+      - when: resolution in ["540p", "720p"] and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 at 540p and 720p: a prompt of at most 8000 characters"
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
+      - when: relaxed_moderation = true and $length(prompt) > 8000
+        limit: { field: prompt, measure: characters, max: 8000 }
+        reason: "MAGI-2 with relaxed moderation: a prompt of at most 8000 characters"
+        relaxed: prompt
+        source: https://docs.toapis.com/docs/en/api-reference/videos/magi-2/generation
     upstreams:
       - upstream: wavespeed
         weight: 1
@@ -1903,13 +2020,19 @@ models:
           generate_audio:
             field: generate_audio
           audios:
-            field: audios
+            field: reference_audios
           images:
-            field: images
+            field: reference_images
           videos:
-            field: videos
+            field: reference_videos
         drops:
           style_images: "*"
+          resolution:
+            values:
+              - 1080p
+            equivalent: WaveSpeed makes MAGI-2 at 1080p and takes no resolution
+          relaxed_moderation:
+            - false
           shots: "*"
         mentions:
           audios: Audio {n}
@@ -2111,7 +2234,7 @@ models:
           duration:
             field: duration
           images:
-            field: images
+            field: reference_images
           resolution:
             field: resolution
         drops:
@@ -2368,7 +2491,7 @@ models:
             field: resolution
         pricing:
           kind: formula
-          base_price: 1100000
+          base_price: 900000
           formula: '{"total_price": $max([4, $min([$ceil(get_duration(audio)), 120])]) / 5 * base_price * (resolution = "480p" ? 1 : 2)}'
           discount_rate: 90
   sync-lipsync-3:
@@ -2617,7 +2740,7 @@ models:
           fps:
             field: fps
           images:
-            field: images
+            field: reference_images
           resolution:
             field: resolution
           save_audio:

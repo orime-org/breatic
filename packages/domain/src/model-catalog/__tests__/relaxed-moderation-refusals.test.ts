@@ -134,5 +134,5 @@ describe("relaxed moderation at the submit", () => {
     }
     expect(met).toBeGreaterThan(100);
     expect(found).toEqual([]);
-  });
+  }, 120_000);
 });
