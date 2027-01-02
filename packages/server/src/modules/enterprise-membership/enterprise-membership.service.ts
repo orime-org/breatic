@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { changeMembershipTier, db, enterpriseMembershipOperationReadSchema, enterpriseMembershipResultSchema, getEnterpriseMembershipProfile, getEnterpriseMembershipList, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@breatic/core";
+import { changeMembershipTier, db, enterpriseMembershipOperationReadSchema, enterpriseMembershipResultSchema, getMembershipReadingForUser, getEnterpriseMembershipProfile, getEnterpriseMembershipList, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@breatic/core";
 import type { EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipOperationRead, EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@breatic/core";
 import { openNextRenewalStopRound, openRenewalStop, readRenewalStop } from "@breatic/domain";
 import { wakeCommerceRelay } from "@server/modules/commerce/commerce-relay.js";
@@ -86,13 +86,14 @@ export async function save(request: MembershipSaveRequest): Promise<MembershipAn
     } else if (before.storedTier !== request.body.expectedStoredTier || (before.enterprise?.revision ?? null) !== request.body.expectedRevision) {
       result = { status: "refused", operation: metadata, code: "revision_conflict", before, after: before };
     } else {
+      const effectiveBefore = (await getMembershipReadingForUser(request.userId, tx)).effectiveTier;
       const fallbackTier = before.storedTier === "enterprise"
         ? before.enterprise?.fallbackTier ?? "base"
         : before.storedTier === "self_hosted" ? "self_hosted" : "base";
       const enterprise = await writeEnterpriseMembershipRecord(request.userId, request.body, fallbackTier, (before.enterprise?.revision ?? 0) + 1, tx);
       await changeMembershipTier(request.userId, "enterprise", "manual", request.key, tx);
       result = { status: "applied", operation: metadata, before, after: { userId: request.userId, storedTier: "enterprise", enterprise } };
-      opened = await openRenewalStop({ conversionKey: request.key, userId: request.userId, fromTier: before.storedTier }, tx);
+      opened = await openRenewalStop({ conversionKey: request.key, userId: request.userId, effectiveTierBefore: effectiveBefore, expiresAt: request.body.expiresAt }, tx);
     }
     result = enterpriseMembershipResultSchema.parse(result);
     await operationRepo.insertOperation({ ...request, result }, tx);

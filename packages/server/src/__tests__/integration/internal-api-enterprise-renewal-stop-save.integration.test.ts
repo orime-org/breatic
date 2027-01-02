@@ -230,6 +230,27 @@ describe("a conversion opens one renewal stop (acceptance 1)", () => {
 });
 
 describe("nothing else opens a renewal stop (acceptance 2)", () => {
+  it("opens nothing when the agreement saved is already over, so the Pro subscription the account still uses keeps renewing", async () => {
+    const id = await account("pro");
+    const k = key();
+    const saved = await save(id, k, { expiresAt: "2020-01-01T00:00:00.000Z" });
+    expect(saved.json.status).toBe("applied");
+    expect(await stops(k)).toEqual([]);
+    expect(await outbox(k)).toEqual([]);
+  });
+
+  it("opens a task when an expired agreement is renewed while the account is on Pro through a live subscription", async () => {
+    const id = await account("pro");
+    await save(id, key());
+    await suite.sql`update enterprise_memberships set expires_at = now() - interval '1 day' where user_id = ${id}`;
+    await suite.sql`insert into subscriptions(user_id, stripe_subscription_id, tier, period, status, current_period_end, cancel_at_period_end)
+      values (${id}, ${`sub_${randomUUID()}`}, 'pro', 'month', 'active', now() + interval '20 days', false)`;
+    const renewal = key();
+    const saved = await save(id, renewal, { expectedStoredTier: "enterprise", expectedRevision: 1 });
+    expect(saved.json.status).toBe("applied");
+    expect(await stops(renewal)).toEqual([expect.objectContaining({ user_id: id, attempt: 1, status: "pending" })]);
+  });
+
   it("opens nothing for a refused save", async () => {
     const id = await account("pro");
     const stale = key();

@@ -22,18 +22,25 @@ const SELF_SERVICE_TIERS: ReadonlySet<string> = new Set(["pro", "team"]);
 
 /**
  * Open round 1 of a conversion's renewal stop, in the conversion's own
- * transaction. Nothing is opened for an account that was on no self-service
- * tier, nor while the deployment sells nothing.
+ * transaction: the account was on a self-service tier in effect before the
+ * save, an expired agreement's account with a Pro subscription included, and
+ * the agreement saved is in force now. Nothing is opened otherwise, nor while
+ * the deployment sells nothing.
  * @param conversion - The applied enterprise save.
  * @param conversion.conversionKey - Its operation key.
  * @param conversion.userId - The converted account.
- * @param conversion.fromTier - The account's stored tier before the save.
+ * @param conversion.effectiveTierBefore - The tier in effect for the account before the save.
+ * @param conversion.expiresAt - When the saved agreement ends.
  * @param tx - The save's transaction.
  * @returns Whether a round was opened, so the caller wakes the outbox relay.
  */
-export async function openRenewalStop(conversion: { conversionKey: string; userId: string; fromTier: string }, tx: DbTx): Promise<boolean> {
-  if (!SELF_SERVICE_TIERS.has(conversion.fromTier)) return false;
+export async function openRenewalStop(
+  conversion: { conversionKey: string; userId: string; effectiveTierBefore: string; expiresAt: string },
+  tx: DbTx,
+): Promise<boolean> {
+  if (!SELF_SERVICE_TIERS.has(conversion.effectiveTierBefore)) return false;
   const convertedAt = await renewalStopRepo.transactionInstant(tx);
+  if (Date.parse(conversion.expiresAt) <= convertedAt.getTime()) return false;
   const appended = await commerceOutboxRepo.appendEnterpriseRenewalStop(
     { conversionKey: conversion.conversionKey, userId: conversion.userId, convertedAt: convertedAt.toISOString(), attempt: 1 },
     tx,
