@@ -44,3 +44,10 @@ relay_backoff_max_seconds: 3600
 # a bought lot must have changed to be sent once more.
 lot_mirror_reconcile_cron: "0 3 * * *"
 lot_mirror_reconcile_window_days: 30
+
+# An enterprise conversion asks the billing service to stop the account's
+# self-service renewal (inner#2537). A round without the billing service's
+# receipt by this deadline becomes "needs reconciliation" and mails an alert;
+# the worker's sweep checks for overdue rounds and unsent alerts this often.
+renewal_stop_receipt_deadline_minutes: 30
+renewal_stop_sweep_seconds: 60

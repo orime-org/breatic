@@ -5,7 +5,7 @@
  * How the product talks to the billing service (inner#1993 §3.1, §5.2):
  * loads `config/commerce.yaml`, read by the server's calls to the billing
  * service (timeouts, the membership price cache, the outbox relay) and the
- * worker's daily lot-mirror reconcile.
+ * worker's daily lot-mirror reconcile and the enterprise renewal-stop sweep.
  */
 
 import { z } from "zod";
@@ -27,6 +27,8 @@ export const commerceConfigSchema = z.object({
   relay_backoff_max_seconds: positiveInt.default(3600),
   lot_mirror_reconcile_cron: z.string().min(1).default("0 3 * * *"),
   lot_mirror_reconcile_window_days: positiveInt.default(30),
+  renewal_stop_receipt_deadline_minutes: positiveInt.default(30),
+  renewal_stop_sweep_seconds: positiveInt.default(60),
 });
 
 export type CommerceConfig = z.infer<typeof commerceConfigSchema>;

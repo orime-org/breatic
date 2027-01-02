@@ -247,6 +247,14 @@
         "every_year": " La membresía se renueva cada año hasta que la canceles.",
         "cancel": "Si no quieres continuar, cancélala antes de esa fecha en la página de membresía. La conservas hasta que termine el periodo actual y no se te vuelve a cobrar.",
         "action": "Administrar membresía"
+      },
+      "renewal_stop_alert": {
+        "subject": "Cambio a Empresa: la renovación de la suscripción anterior requiere revisión ({conversionKey})",
+        "reason_no_receipt": "El servicio de cobros no envió confirmación antes del plazo.",
+        "reason_billing_failed": "El servicio de cobros no pudo confirmar que las suscripciones de autoservicio de la cuenta dejaron de renovarse.",
+        "body": "{reason} Revisa las suscripciones de la cuenta en Stripe y luego vuelve a intentar detener la renovación desde el panel de administración.",
+        "facts": "Cambio: {conversionKey}\nRonda: {round}\nEmpresa vigente desde: {convertedAtUtc} (UTC), {convertedAtBeijing} (hora de Pekín)\nPlazo de la confirmación: {deadline} (UTC)",
+        "link": "Registro en el panel de administración: {recordUrl}"
       }
     },
     "mini_tool": {

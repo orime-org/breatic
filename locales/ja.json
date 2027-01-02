@@ -247,6 +247,14 @@
         "every_year": "メンバーシップは解約するまで毎年更新されます。",
         "cancel": "継続しない場合は、それまでにメンバーシップページで解約してください。解約後も現在の期間の終わりまで利用でき、再度請求されることはありません。",
         "action": "メンバーシップを管理"
+      },
+      "renewal_stop_alert": {
+        "subject": "エンタープライズへの移行：元のサブスクリプションの更新停止を要確認（{conversionKey}）",
+        "reason_no_receipt": "期限までに決済サービスから受領通知が送信されませんでした。",
+        "reason_billing_failed": "決済サービスは、このアカウントのセルフサービスのサブスクリプションの更新停止を確認できませんでした。",
+        "body": "{reason}Stripe でこのアカウントのサブスクリプションを確認してから、管理画面で更新停止を再試行してください。",
+        "facts": "移行番号：{conversionKey}\nラウンド：{round}\nエンタープライズの開始：{convertedAtUtc}（UTC）、{convertedAtBeijing}（北京時間）\n受領通知の期限：{deadline}（UTC）",
+        "link": "管理画面の記録：{recordUrl}"
       }
     },
     "mini_tool": {

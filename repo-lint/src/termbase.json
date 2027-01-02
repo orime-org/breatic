@@ -14944,6 +14944,7 @@
       "roleTag.upgradeRequest.toast.failed",
       "roleTag.upgradeRequest.toast.sent",
       "server.idempotency.mismatch",
+      "server.mail.renewal_stop_alert.reason_no_receipt",
       "server.text_tool.document_too_long",
       "share.inviteButton",
       "share.inviteButtonCount",
@@ -17496,6 +17497,7 @@
       "membership.confirm.confirmYearly",
       "membership.confirm.pay",
       "membership.confirm.resumesUnchargedNote",
+      "server.mail.renewal_stop_alert.reason_billing_failed",
       "studio.container.settings.slugChangeMovesYou",
       "timeline.errors.permission_changed",
       "timeline.material.description"

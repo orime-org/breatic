@@ -247,6 +247,14 @@
         "every_year": " L’abonnement se renouvelle chaque année jusqu’à ce que vous l’annuliez.",
         "cancel": "Si vous ne souhaitez pas continuer, annulez-le avant cette date sur la page Abonnement. Vous le conservez jusqu’à la fin de la période en cours et vous n’êtes plus débité.",
         "action": "Gérer l’abonnement"
+      },
+      "renewal_stop_alert": {
+        "subject": "Passage à Entreprise : le renouvellement de l’abonnement précédent est à vérifier ({conversionKey})",
+        "reason_no_receipt": "Le service de facturation n’a envoyé aucun accusé avant l’échéance.",
+        "reason_billing_failed": "Le service de facturation n’a pas pu confirmer que les abonnements en libre-service du compte ne se renouvellent plus.",
+        "body": "{reason} Vérifiez les abonnements du compte dans Stripe, puis réessayez depuis l’interface d’administration.",
+        "facts": "Passage : {conversionKey}\nTour : {round}\nEntreprise en vigueur : {convertedAtUtc} (UTC), {convertedAtBeijing} (heure de Pékin)\nÉchéance de l’accusé : {deadline} (UTC)",
+        "link": "Fiche dans l’interface d’administration : {recordUrl}"
       }
     },
     "mini_tool": {

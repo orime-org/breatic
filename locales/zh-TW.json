@@ -247,6 +247,14 @@
         "every_year": "會員每年續費一次，直到你取消。",
         "cancel": "不想繼續用，請在這之前到會員頁面取消。取消後用到本期結束，不再扣費。",
         "action": "管理會員"
+      },
+      "renewal_stop_alert": {
+        "subject": "企業版轉版：原訂閱續費待核對（{conversionKey}）",
+        "reason_no_receipt": "截止時間前收款服務沒有傳送回執。",
+        "reason_billing_failed": "收款服務無法確認該帳號的自助訂閱已停止續費。",
+        "body": "{reason}請在 Stripe 核對該帳號的訂閱，再於後台重試停止續費。",
+        "facts": "轉版編號：{conversionKey}\n輪次：{round}\n企業版生效時間：{convertedAtUtc}（UTC），{convertedAtBeijing}（北京時間）\n回執截止：{deadline}（UTC）",
+        "link": "後台紀錄：{recordUrl}"
       }
     },
     "mini_tool": {
