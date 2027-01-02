@@ -114,8 +114,8 @@ function writeCarried(): void {
 }
 
 /**
- * Drop what was written when the page itself comes back from the browser's cache: it holds everything still, and a
- * later reload would bring back words long since sent.
+ * Drop what was written when the page itself comes back from the browser's cache: it holds everything still, and if it
+ * then ends without `pagehide`, as in a crash, the next page would bring back words long since sent.
  * @param event - The `pageshow` event; `persisted` is true only on a restore.
  */
 function dropCarried(event: PageTransitionEvent): void {

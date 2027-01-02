@@ -38,7 +38,7 @@ function Stack({ after = 'there', ask = 'dialog' }: StackProps): React.JSX.Eleme
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogContent data-testid='question' aria-describedby={undefined}>
             <DialogTitle>Question</DialogTitle>
-            {/* A field that takes the focus as the question opens, as the New Project name does. */}
+            {/* A field that takes the focus as the question opens, as the New Space name does. */}
             {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
             <input autoFocus aria-label='Answer' />
           </DialogContent>

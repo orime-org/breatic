@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import { LOCALE_CATALOGS, readPath } from '@web/test-utils/locale-catalogs';
 
-// Every sentence a user reads when storage is full: the server's, the plan prompt's and the bell's. A language
-// without one shows a bare key.
+// The sentences that say a full storage refused an upload or a generation: the server's, the plan prompt's and the
+// bell's. A language without one shows a bare key.
 const STORAGE_FULL_KEYS = [
   'server.storage.quota_exceeded_upload',
   'server.storage.quota_exceeded_generate',

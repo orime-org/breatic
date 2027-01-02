@@ -20,7 +20,7 @@ declare module 'axios' {
     accountCheck?: boolean;
     /** The mark every request of one press carries, so a full storage is told once for a drop of many files. */
     press?: string;
-    /** This request starts a generation, which is what a full storage then stopped. */
+    /** Made by a press that generates rather than uploads, so a full storage is told as having stopped a generation. */
     generating?: boolean;
   }
 }

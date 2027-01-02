@@ -84,7 +84,7 @@ const LIMITS: MembershipLimits = {
   running_tasks_per_user: 5,
 };
 
-/** As long as a click waits for a page that is still loading. */
+/** How long a page that is still loading is waited for; a click by itself waits 15 seconds. */
 const PAGE_LOAD = { timeout: 20_000 };
 
 /** One picture of one pixel. */
@@ -139,7 +139,8 @@ function quote(change: boolean): SubscriptionQuote {
 }
 
 /**
- * Refuse every upload for a full storage, and paste a picture into the chat box while typing there.
+ * Refuse every upload for a full storage, and paste a picture into the chat box, which brings up the prompt wherever
+ * the user is typing.
  * @param page - The page.
  */
 async function pasteIntoFullStorage(page: Page): Promise<void> {

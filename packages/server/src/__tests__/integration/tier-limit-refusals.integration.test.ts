@@ -310,7 +310,7 @@ describe("the other writes that add a project or a collaborator", () => {
 });
 
 describe("GET /tier-limits while there is room", () => {
-  it.each(LIMITS)("%s: answers nothing one below the ceiling, and the ceiling's own number is the first refused", async (limit) => {
+  it.each(LIMITS)("%s: answers nothing one below the ceiling", async (limit) => {
     const s = await fullScene();
     if (limit === "team_studios") await sql`update studios set deleted_at = now() where id = ${s.studioId}`;
     if (limit === "projects") await sql`update projects set archived_at = now(), archived_by_user_id = ${s.admin.id} where id = ${s.projectId}`;

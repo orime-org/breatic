@@ -111,7 +111,7 @@ export function leaveTextUnderModal(): void {
 
 /**
  * Whether a modal is open over the page: Radix then takes the pointer away from everything under it.
- * @returns True while a Dialog, an AlertDialog, a modal Sheet or a menu is open.
+ * @returns True while a Dialog, an AlertDialog, a modal Sheet, a Select or a menu without `modal={false}` is open.
  */
 export function modalOpen(): boolean {
   return document.body.style.pointerEvents === 'none';
