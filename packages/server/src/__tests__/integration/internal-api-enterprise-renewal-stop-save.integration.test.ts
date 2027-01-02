@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import fc from "fast-check";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createInternalAuth, env, getRedis, initCore } from "@breatic/core";
+import { createInternalAuth, enterpriseMembershipOperationReadSchema, env, getRedis, initCore } from "@breatic/core";
 import { forwardNextCommerceEvent } from "@server/modules/commerce/commerce-relay.js";
 import { COMMERCE_SECRET, PREVIOUS_SECRET, SECRET, call, serveOnLoopback, useInternalApp, type RunningApp } from "./internal-api-harness.js";
 
@@ -350,6 +350,8 @@ describe("the operation read carries the stop (acceptance 5)", () => {
     const [stop] = await stops(k);
     const read = await operation(k);
     expect(read.status).toBe(200);
+    // The back office parses the read with the contract's schema.
+    expect(enterpriseMembershipOperationReadSchema.parse(read.json)).toEqual(read.json);
     const { renewalStop, ...result } = read.json;
     expect(result).toEqual(saved.json);
     expect(renewalStop).toMatchObject({
@@ -380,6 +382,7 @@ describe("the operation read carries the stop (acceptance 5)", () => {
       const read = await operation(k);
       expect(read.status).toBe(200);
       expect(read.json).not.toHaveProperty("renewalStop");
+      expect(enterpriseMembershipOperationReadSchema.parse(read.json)).toEqual(read.json);
     }
   });
 });

@@ -93,10 +93,43 @@ const operation = z.object({
   recordedAt: instant,
 }).strict();
 
-export const enterpriseMembershipResultSchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("applied"), operation, before: rawMembershipSnapshotSchema, after: rawMembershipSnapshotSchema }).strict(),
-  z.object({ status: z.literal("refused"), operation, code: z.enum(["revision_conflict", "account_not_found"]), before: rawMembershipSnapshotSchema.nullable(), after: rawMembershipSnapshotSchema.nullable() }).strict(),
-]).superRefine((value, ctx) => {
+/** Where stopping a converted account's self-service renewal stands (inner#2537). */
+export const RENEWAL_STOP_STATUSES = ["pending", "confirmed", "needs_reconciliation"] as const;
+
+/** Why a renewal stop needs reconciliation: no receipt by the deadline, or the billing service could not confirm. */
+export const RENEWAL_STOP_REASONS = ["no_receipt", "billing_failed"] as const;
+
+/**
+ * The `renewalStop` the back office reads beside an enterprise conversion's
+ * stored result, version 1 (inner#2537 §5.4): the current round, its receipt
+ * and how its alert went. `alert` is null until the round opens one.
+ */
+export const enterpriseRenewalStopSchema = z.object({
+  version: z.literal(1),
+  status: z.enum(RENEWAL_STOP_STATUSES),
+  reason: z.enum(RENEWAL_STOP_REASONS).nullable(),
+  attempt: z.number().int().positive(),
+  convertedAt: instant,
+  deadlineAt: instant,
+  receipt: renewalStopReceiptSchema.nullable(),
+  alert: z.object({ openedAt: instant, mailedAt: instant.nullable(), lastError: z.string().max(500).nullable() }).strict().nullable(),
+  retryable: z.boolean(),
+}).strict();
+
+/** The back office's request to open a new renewal-stop round; it carries nothing beyond its key. */
+export const enterpriseRenewalStopRetrySchema = z.object({}).strict();
+
+export type EnterpriseRenewalStop = z.infer<typeof enterpriseRenewalStopSchema>;
+
+const appliedResult = z.object({ status: z.literal("applied"), operation, before: rawMembershipSnapshotSchema, after: rawMembershipSnapshotSchema }).strict();
+const refusedResult = z.object({ status: z.literal("refused"), operation, code: z.enum(["revision_conflict", "account_not_found"]), before: rawMembershipSnapshotSchema.nullable(), after: rawMembershipSnapshotSchema.nullable() }).strict();
+
+/**
+ * Check that a stored result's snapshots belong to its account and agree with its status.
+ * @param value - The parsed result.
+ * @param ctx - The refinement context the issue is added to.
+ */
+function checkResultRelationship(value: z.infer<typeof appliedResult> | z.infer<typeof refusedResult>, ctx: z.RefinementCtx): void {
   const identity = [value.before, value.after].every((s) => s === null || s.userId === value.operation.accountId);
   let valid = identity;
   if (value.status === "applied") {
@@ -107,7 +140,21 @@ export const enterpriseMembershipResultSchema = z.discriminatedUnion("status", [
     valid = valid && value.before !== null && JSON.stringify(value.before) === JSON.stringify(value.after);
   }
   if (!valid) ctx.addIssue({ code: "custom", message: "Invalid membership operation relationship" });
-});
+}
+
+export const enterpriseMembershipResultSchema = z.discriminatedUnion("status", [appliedResult, refusedResult]).superRefine(checkResultRelationship);
+
+/**
+ * `GET /internal/v1/enterprise-membership-operations/:key`: the stored result
+ * as it was committed, with the conversion's renewal stop beside it when the
+ * save opened one (inner#2537 §5.4).
+ */
+export const enterpriseMembershipOperationReadSchema = z.discriminatedUnion("status", [
+  appliedResult.extend({ renewalStop: enterpriseRenewalStopSchema.optional() }).strict(),
+  refusedResult.extend({ renewalStop: enterpriseRenewalStopSchema.optional() }).strict(),
+]).superRefine(checkResultRelationship);
+
+export type EnterpriseMembershipOperationRead = z.infer<typeof enterpriseMembershipOperationReadSchema>;
 
 export const enterpriseMembershipReadingSchema = z.object({
   asOf: instant,
@@ -156,33 +203,6 @@ export const enterpriseMembershipListSchema = z.object({
   if (!validPage || !validAccounts) ctx.addIssue({ code: "custom", message: "Invalid enterprise membership page relationship" });
 });
 
-/** Where stopping a converted account's self-service renewal stands (inner#2537). */
-export const RENEWAL_STOP_STATUSES = ["pending", "confirmed", "needs_reconciliation"] as const;
-
-/** Why a renewal stop needs reconciliation: no receipt by the deadline, or the billing service could not confirm. */
-export const RENEWAL_STOP_REASONS = ["no_receipt", "billing_failed"] as const;
-
-/**
- * The `renewalStop` the back office reads beside an enterprise conversion's
- * stored result, version 1 (inner#2537 §5.4): the current round, its receipt
- * and how its alert went. `alert` is null until the round opens one.
- */
-export const enterpriseRenewalStopSchema = z.object({
-  version: z.literal(1),
-  status: z.enum(RENEWAL_STOP_STATUSES),
-  reason: z.enum(RENEWAL_STOP_REASONS).nullable(),
-  attempt: z.number().int().positive(),
-  convertedAt: instant,
-  deadlineAt: instant,
-  receipt: renewalStopReceiptSchema.nullable(),
-  alert: z.object({ openedAt: instant, mailedAt: instant.nullable(), lastError: z.string().max(500).nullable() }).strict().nullable(),
-  retryable: z.boolean(),
-}).strict();
-
-/** The back office's request to open a new renewal-stop round; it carries nothing beyond its key. */
-export const enterpriseRenewalStopRetrySchema = z.object({}).strict();
-
-export type EnterpriseRenewalStop = z.infer<typeof enterpriseRenewalStopSchema>;
 export type EnterpriseMembershipWrite = z.infer<typeof enterpriseMembershipWriteSchema>;
 export type EnterpriseRecord = z.infer<typeof enterpriseRecordSchema>;
 export type RawMembershipSnapshot = z.infer<typeof rawMembershipSnapshotSchema>;

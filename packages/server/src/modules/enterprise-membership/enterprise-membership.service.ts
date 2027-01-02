@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Orime, Inc.
 // SPDX-License-Identifier: LicenseRef-Breatic-Source-Available-2.0
 
-import { changeMembershipTier, db, enterpriseMembershipResultSchema, getEnterpriseMembershipProfile, getEnterpriseMembershipList, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@breatic/core";
-import type { EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipResult, EnterpriseMembershipWrite, EnterpriseRenewalStop } from "@breatic/core";
+import { changeMembershipTier, db, enterpriseMembershipOperationReadSchema, enterpriseMembershipResultSchema, getEnterpriseMembershipProfile, getEnterpriseMembershipList, lockRawMembershipSnapshot, writeEnterpriseMembershipRecord } from "@breatic/core";
+import type { EnterpriseMembershipProfile, EnterpriseMembershipList, EnterpriseMembershipOperationRead, EnterpriseMembershipResult, EnterpriseMembershipWrite } from "@breatic/core";
 import { openNextRenewalStopRound, openRenewalStop, readRenewalStop } from "@breatic/domain";
 import { wakeCommerceRelay } from "@server/modules/commerce/commerce-relay.js";
 import * as operationRepo from "@server/modules/enterprise-membership/enterprise-membership.repo.js";
@@ -23,9 +23,6 @@ export type MembershipAnswer<T> =
   | { status: 200; body: T }
   | { status: 404; body: { code: "not_found" } }
   | { status: 409; body: { code: "idempotency_conflict" } };
-
-/** A stored operation with its renewal stop, when the conversion opened one (inner#2537). */
-export type OperationRead = EnterpriseMembershipResult & { renewalStop?: EnterpriseRenewalStop };
 
 /**
  * Read current membership facts and effective entitlement from one snapshot.
@@ -54,14 +51,14 @@ export async function list(query: { page: number; pageSize: number }): Promise<M
 /**
  * Read the original committed result without recalculating current entitlement.
  * @param key - The request key retained by the back office.
- * @returns The original result or the currently missing record.
+ * @returns The original result, with the conversion's renewal stop beside it when the save opened one, or the currently missing record.
  * @throws {Error} When the database fails or the stored result is invalid.
  */
-export async function operation(key: string): Promise<MembershipAnswer<OperationRead>> {
+export async function operation(key: string): Promise<MembershipAnswer<EnterpriseMembershipOperationRead>> {
   const found = await operationRepo.findOperation(key);
   if (found === null) return { status: 404, body: { code: "not_found" } };
   const renewalStop = await readRenewalStop(key);
-  return { status: 200, body: renewalStop === null ? found.result : { ...found.result, renewalStop } };
+  return { status: 200, body: enterpriseMembershipOperationReadSchema.parse(renewalStop === null ? found.result : { ...found.result, renewalStop }) };
 }
 
 /**
