@@ -67,6 +67,11 @@ describe("the renewal-stop receipt", () => {
     expect(renewalStopReceiptSchema.safeParse(one).success).toBe(true);
   });
 
+  it.each(["stripe_unavailable", "stripe_rejected:resource_missing"])("accepts a failed round whose subscriptions could not be listed, with its own reason %s", (reason) => {
+    const unlisted = { ...RECEIPT, outcome: "failed", reason, subscriptions: [] };
+    expect(renewalStopReceiptSchema.parse(unlisted)).toEqual(unlisted);
+  });
+
   it("accepts a subscription whose price places no tier", () => {
     const unplaced = { ...RECEIPT, subscriptions: [{ subscriptionId: "sub_legacy", tier: null, result: "stopped" }] };
     expect(renewalStopReceiptSchema.parse(unplaced)).toEqual(unplaced);
@@ -82,6 +87,10 @@ describe("the renewal-stop receipt", () => {
     ["a reason on a subscription that did not fail", { subscriptions: [{ subscriptionId: "sub_1", tier: "pro", result: "stopped", reason: "stripe_unavailable" }] }],
     ["a failed subscription without its reason", { outcome: "failed", subscriptions: [{ subscriptionId: "sub_1", tier: "pro", result: "failed" }] }],
     ["a reason of another form", { outcome: "failed", subscriptions: [{ subscriptionId: "sub_1", tier: "pro", result: "failed", reason: "card_declined" }] }],
+    ["a failed round with no reason anywhere", { outcome: "failed", subscriptions: [] }],
+    ["a receipt's own reason on a round that did not fail", { reason: "stripe_unavailable" }],
+    ["a receipt's own reason beside a failed subscription", { outcome: "failed", reason: "stripe_unavailable", subscriptions: [{ subscriptionId: "sub_1", tier: "pro", result: "failed", reason: "stripe_unavailable" }] }],
+    ["a receipt's own reason of another form", { outcome: "failed", reason: "timeout", subscriptions: [] }],
   ])("refuses %s", (_case, over) => {
     expect(renewalStopReceiptSchema.safeParse({ ...RECEIPT, ...over }).success).toBe(false);
   });

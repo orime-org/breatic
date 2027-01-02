@@ -341,30 +341,40 @@ export type EnterpriseRenewalStopEvent = z.infer<typeof enterpriseRenewalStopEve
 /** What one subscription of a renewal-stop round came to. */
 export const RENEWAL_STOP_RESULTS = ["stopped", "already_stopping", "prepaid", "already_ended", "failed"] as const;
 
+/** Why the billing service could not confirm something: Stripe refused it with this code, or did not answer. */
+const renewalStopReason = z.string().regex(/^(stripe_rejected:[a-z0-9_]{1,100}|stripe_unavailable)$/);
+
 /**
  * The billing service's receipt for one renewal-stop round, version 1
  * (inner#2537 §5.4): whole, sent once every subscription of the round is
- * judged. `tier` is null for a price the billing service no longer sells;
- * `reason` is on a failed subscription and on nothing else.
+ * judged. `tier` is null for a price the billing service no longer sells; a
+ * subscription's `reason` is on a failed subscription and on nothing else.
+ * The receipt's own `reason` says why a failed round has no failed
+ * subscription: the account's subscriptions could not be listed at Stripe.
  */
 export const renewalStopReceiptSchema = z
   .object({
     version: z.literal(1),
     outcome: z.enum(["stopped", "no_action", "failed"]),
     decidedAt: instant,
+    reason: renewalStopReason.optional(),
     subscriptions: z.array(
       z
         .object({
           subscriptionId: z.string().min(1).max(255),
           tier: z.enum(SUBSCRIBABLE_MEMBERSHIP_TIERS).nullable(),
           result: z.enum(RENEWAL_STOP_RESULTS),
-          reason: z.string().regex(/^(stripe_rejected:[a-z0-9_]{1,100}|stripe_unavailable)$/).optional(),
+          reason: renewalStopReason.optional(),
         })
         .strict()
         .refine((entry) => (entry.result === "failed") === (entry.reason !== undefined), { message: "A reason is on a failed subscription and on nothing else" }),
     ).max(1000),
   })
-  .strict();
+  .strict()
+  .refine(
+    (receipt) => (receipt.reason !== undefined) === (receipt.outcome === "failed" && !receipt.subscriptions.some((entry) => entry.result === "failed")),
+    { message: "A receipt's own reason is on a failed round with no failed subscription, and on nothing else" },
+  );
 export type RenewalStopReceipt = z.infer<typeof renewalStopReceiptSchema>;
 
 /** The product's answer to a renewal-stop receipt; every one counts as delivered. */
